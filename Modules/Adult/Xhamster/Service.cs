@@ -17,26 +17,8 @@ namespace Xhamster;
 public static class XhamsterTo
 {
 
-    // Site chan TLS .NET tu IP may -> di qua worker relay (env XHAMSTER_RELAY / XNHAU_RELAY).
-    static readonly string relayBase = System.Environment.GetEnvironmentVariable("XHAMSTER_RELAY")?.TrimEnd('/')
-        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
 
-    public static string Relay(string url)
-    {
-        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
-            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            return url;
-        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
-            return url;
-        try
-        {
-            var u = new Uri(url);
-            if (!u.Host.EndsWith("xhamster.com", StringComparison.OrdinalIgnoreCase))
-                return url;
-            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
-        }
-        catch { return url; }
-    }
+    
     #region Uri
     public static string Uri(string host, string plugin, string search, string c, string q, string sort, int pg)
     {

@@ -37,7 +37,7 @@ public class HQpornerController : BaseSisiController
 
             List<PlaylistItem> playlists = null;
 
-            await httpHydra.GetSpan(HQpornerTo.Relay(HQpornerTo.Uri(init.host, search, sort, c, pg)), span =>
+            await httpHydra.GetSpan(HQpornerTo.Uri(init.host, search, sort, c, pg), span =>
             {
                 playlists = HQpornerTo.Playlist("hqr/vidosik", span);
             });
@@ -78,7 +78,7 @@ public class HQpornerController : BaseSisiController
         }
 
         string html = null;
-        await httpHydra.GetSpan(HQpornerTo.Relay(pageUrl), span =>
+        await httpHydra.GetSpan(pageUrl, span =>
         {
             html = span.ToString();
         },
@@ -154,7 +154,7 @@ public class HQpornerController : BaseSisiController
         if (playlists == null)
         {
             string html = null;
-            await httpHydra.GetSpan(HQpornerTo.Relay(pageUrl), span =>
+            await httpHydra.GetSpan(pageUrl, span =>
             {
                 html = span.ToString();
             },
@@ -221,7 +221,7 @@ public class HQpornerController : BaseSisiController
             return c;
 
         string html = null;
-        await httpHydra.GetSpan(HQpornerTo.Relay(pageUrl), span => { html = span.ToString(); },
+        await httpHydra.GetSpan(pageUrl, span => { html = span.ToString(); },
             addheaders: HeadersModel.Init(("referer", HQpornerTo.DesktopHost + "/")));
 
         var rec = HQpornerTo.PlaylistRelated("hqr/vidosik", html, uri) ?? new List<PlaylistItem>();

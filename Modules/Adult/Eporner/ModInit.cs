@@ -36,7 +36,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
     {
         const string browserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-        conf = ModuleInvoke.Init("Eporner", new SisiSettings("Eporner", "https://www.eporner.com")
+        conf = ModuleInvoke.Init("Eporner", new SisiSettings("Eporner", "https://jp.eporner.com")
         {
             httpversion = 2,
             displayindex = 26,
@@ -57,20 +57,20 @@ public class ModInit : IModuleLoaded, IModuleSisi
             rchstreamproxy = "web",
             headers = HeadersModel.Init(
                 ("User-Agent", browserUserAgent),
-                ("Referer", "https://www.eporner.com/"),
+                ("Referer", "https://jp.eporner.com/"),
                 ("Accept-Language", "en-US,en;q=0.9")
             ).ToDictionary(),
             headers_stream = HeadersModel.Init(
                 ("User-Agent", browserUserAgent),
-                ("Referer", "https://www.eporner.com/"),
-                ("Origin", "https://www.eporner.com"),
+                ("Referer", "https://jp.eporner.com/"),
+                ("Origin", "https://jp.eporner.com"),
                 ("Accept", "video/webm,video/mp4,video/*;q=0.9,*/*;q=0.5"),
                 ("Accept-Language", "en-US,en;q=0.9")
             ).ToDictionary(),
             headers_image = HeadersModel.Init(
                 ("Accept", "image/jpeg,image/png,image/*;q=0.8,*/*;q=0.5"),
                 ("User-Agent", browserUserAgent),
-                ("Referer", "https://www.eporner.com/"),
+                ("Referer", "https://jp.eporner.com/"),
                 ("Cache-Control", "max-age=0")
             ).ToDictionary()
         });

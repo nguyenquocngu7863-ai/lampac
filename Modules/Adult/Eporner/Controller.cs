@@ -39,8 +39,8 @@ public class EpornerController : BaseSisiController
             init.url_reserve = false;
             init.headers_stream = HeadersModel.Init(
                 ("User-Agent", browserUserAgent),
-                ("Referer", "https://www.eporner.com/"),
-                ("Origin", "https://www.eporner.com"),
+                ("Referer", "https://jp.eporner.com/"),
+                ("Origin", "https://jp.eporner.com"),
                 ("Accept", "video/webm,video/mp4,video/*;q=0.9,*/*;q=0.5"),
                 ("Accept-Language", "en-US,en;q=0.9")
             ).ToDictionary();

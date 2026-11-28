@@ -32,3 +32,10 @@
 - Verify: `/epr` 59 item, `/vidosik` 200 (`qualitys.480p/720p`) — **một số video** vẫn
   `stream_links` khi trang detail bị cloak (Chromium headless nhận trang rỗng), cache lỗi 20'
   giữ nguyên trạng thái đó; thử video khác hoặc chờ cache hết hạn.
+
+## 2026-11-28 — đổi domain sang `jp.eporner.com`
+
+- Việt Nam chặn `www.eporner.com`; mirror **`https://jp.eporner.com`** vào được bình thường
+  (user chỉ ra). Đã đổi `host` trong `ModInit` + `Referer`/`Origin` của Controller và
+  `host` trong `~/lampac-run/current.conf`.
+- Vẫn giữ `FetchTextAsync` (HTTP → Playwright) làm lưới an toàn; relay **không** dùng.

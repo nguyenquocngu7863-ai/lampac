@@ -78,7 +78,7 @@ public class XhamsterController : BaseSisiController
                 if (next)
                 {
                     string listHtml = await FetchTextAsync(
-                        XhamsterTo.Relay(XhamsterTo.Uri(init.host, plugin, search, c, q, sort, pg)));
+                        XhamsterTo.Uri(init.host, plugin, search, c, q, sort, pg));
                     if (!string.IsNullOrEmpty(listHtml))
                         playlists = XhamsterTo.Playlist("xmr/vidosik", listHtml);
 
@@ -138,7 +138,7 @@ public class XhamsterController : BaseSisiController
 
             StreamItem stream_links = null;
 
-            string detailHtml = await FetchTextAsync(XhamsterTo.Relay(url));
+            string detailHtml = await FetchTextAsync(url);
             if (!string.IsNullOrEmpty(detailHtml))
                 stream_links = XhamsterTo.StreamLinks(init.host, "xmr/vidosik", detailHtml);
 
@@ -158,7 +158,6 @@ public class XhamsterController : BaseSisiController
     }
 
     // ================= HTTP =================
-    // List qua worker relay chay duoc, nhung trang detail bi relay tra 503 (nginx):
     // lay bang Chromium cua Lampac khi HTTP khong ra HTML.
     async Task<string> FetchTextAsync(string url)
     {

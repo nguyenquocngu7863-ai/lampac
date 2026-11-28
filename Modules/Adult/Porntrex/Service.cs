@@ -149,26 +149,8 @@ public static class PorntrexTo
     }
     #endregion
 
-    // Site chan TLS .NET tu IP may -> di qua worker relay (env PORNTREX_RELAY / XNHAU_RELAY).
-    static readonly string relayBase = System.Environment.GetEnvironmentVariable("PORNTREX_RELAY")?.TrimEnd('/')
-        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
 
-    public static string Relay(string url)
-    {
-        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
-            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            return url;
-        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
-            return url;
-        try
-        {
-            var u = new Uri(url);
-            if (!u.Host.EndsWith("porntrex.com", StringComparison.OrdinalIgnoreCase))
-                return url;
-            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
-        }
-        catch { return url; }
-    }
+    
 
     // uri detail: bookmark trả path "video/<id>/<slug>" (tương đối) hoặc URL tuyệt đối.
     // Chặn SSRF: chỉ host porntrex.com.

@@ -68,6 +68,15 @@ Skill môi trường / công cụ:
   nghĩa là bước này đã bị bỏ — coi việc ghi là một phần của "xong".
 - KHÔNG dùng `curl` thường cho request ra site thật — dùng `curl_cffi` impersonate="chrome124"
 - `curl` chỉ hợp lệ: `127.0.0.1`/`localhost`, đo hạ tầng, hoặc đã hết cách
+- **"MODULE GỐC" = nhóm A + nhóm C, KHÔNG chỉ 14 module Adult**: nhóm A là 14 module Adult
+  của upstream (`BongaCams`, `Chaturbate`, `Ebalovo`, `Eporner`, `HQporner`, `PornHub`,
+  `Porntrex`, `Runetki`, `Spankbang`, `Tizam`, `Xhamster`, `Xnxx`, `Xvideos`, `XvideosRED`);
+  nhóm C là **`Modules/NextHUB`** (57 `sites/*.yaml`, ~51 đang enable). Mọi sweep/fix/khảo sát
+  phải **quét cả NextHUB**, không chỉ `Modules/Adult`. User đã phải nhắc việc này nhiều lần
+  (2026-11-28) — coi như mặc định, không cần nhắc lại.
+- **KHÔNG gắn relay vào module gốc** (user chốt 2026-11-28): worker relay chỉ dùng cho module
+  tự làm khi thật sự cần; module gốc để nguyên đường HTTP trực tiếp. Nếu site chặn thật thì
+  báo user quyết định, không tự thêm relay.
 - **MENU PHẢI LÀ TIẾNG VIỆT HOẶC TIẾNG ANH** (user chốt 2026-11-07): mọi `title` trong
   menu SISI (dòng 1/2/3/4, submenu) và popup nhấn giữ `/genres` **không được** để
   chữ Trung/Nhật/Nga/Hàn/Thái… Site nguồn tiếng khác thì phải dịch (bảng
