@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web;
 using Shared.Models.Base;
+using Shared.Services;
 
 namespace JavGuru;
 
@@ -593,6 +595,19 @@ public static class JavGuruTo
             return jc.Select(x => (x.url, x.tag, (string)null)).ToList();
         }
 
+        // Vidara/sufgbva (STREAM VI, rtype c): gateway tra trang trung gian co
+        // dong `var MIRROR = 'https://<mirror>/e/<filecode>'`; player that la
+        // trang embed goi `POST <mirror>/api/stream` (JSON) -> `streaming_url`
+        // HLS. Doc theo NOI DUNG trang de rtype khac dung chung cung chay.
+        if (player.Contains("MIRROR = '", StringComparison.Ordinal))
+        {
+            var vg = await VgSourceAsync(player, referer, deadline);
+            if (vg.Count == 0)
+                return res;
+
+            return vg.Select(x => (x.url, x.tag, x.referer)).ToList();
+        }
+
         // ROLLBACK ve dung nhu luc 1080p chay on (truoc khi lam JK):
         // chi player P.A.C.K.E.R (maxstream/JK) moi di duong giai-nen.
         // Turbo (TV) va server khac giu nguyen duong data-hash/m3u8 nhu cu —
@@ -968,6 +983,90 @@ public static bool IsVoServer(string label)
         catch (Exception ex)
         {
             Console.WriteLine($"JavGuru: juicycodes loi {ex.Message}");
+            return res;
+        }
+    }
+
+    // Vidara/sufgbva (STREAM VI, gateway rtype c): /searcho tra trang trung
+    // gian co dong
+    //   var MIRROR = 'https://sufgbva.com/e/<filecode>';
+    // Trang embed goi POST /api/stream {filecode,device,codecs} -> JSON
+    // {streaming_url: <master.m3u8>, thumbnail, subtitles}. Phai lay filecode
+    // tu MIRROR: token tren URL gateway chi la id da ma hoa, khong phai filecode.
+    public static async Task<List<(string url, string tag, string referer)>> VgSourceAsync(
+        string html, string referer, long deadline = 0)
+    {
+        var res = new List<(string url, string tag, string referer)>();
+        if (string.IsNullOrEmpty(html))
+            return res;
+
+        var m = Regex.Match(html, @"var\s+MIRROR\s*=\s*'([^']+)'");
+        if (!m.Success)
+            return res;
+
+        string mirror = m.Groups[1].Value.Trim();
+        if (!System.Uri.TryCreate(mirror, UriKind.Absolute, out var mu))
+            return res;
+
+        string origin = mu.GetLeftPart(UriPartial.Authority);
+        string path = mu.AbsolutePath.TrimEnd('/');
+        string filecode = path[(path.LastIndexOf('/') + 1)..];
+        if (string.IsNullOrEmpty(filecode))
+            return res;
+
+        int timeout = 10;
+        if (deadline > 0)
+        {
+            long left = deadline - Environment.TickCount64;
+            if (left < 2500)
+                return res;
+            timeout = Math.Max(3, Math.Min(timeout, (int)(left / 1000)));
+        }
+
+        string json = "{\"filecode\":\"" + filecode + "\",\"device\":\"android\",\"codecs\":[\"av1\",\"h265\"]}";
+
+        try
+        {
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            string resp = await Http.Post(
+                origin + "/api/stream",
+                content,
+                timeoutSeconds: timeout,
+                headers: HeadersModel.Init(
+                    ("Accept", "application/json"),
+                    ("User-Agent", ChromeUA),
+                    ("Referer", mirror),
+                    ("Origin", origin)
+                ));
+
+            if (string.IsNullOrEmpty(resp))
+                return res;
+
+            var su = Regex.Match(resp, "\"streaming_url\"\\s*:\\s*\"([^\"]+)\"");
+            if (!su.Success)
+                return res;
+
+            string stream = Regex.Unescape(su.Groups[1].Value);
+            if (!stream.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                return res;
+
+            string sref = origin + "/";
+
+            // Master 2 level (480/720/1080) -> tach variant nhu cac server khac.
+            var variants = await MasterVariants(stream, deadline: deadline, referer: sref);
+            if (variants.Count > 0)
+            {
+                foreach (var v in variants)
+                    res.Add((v.url, v.tag, sref));
+                return res;
+            }
+
+            res.Add((stream, "", sref));
+            return res;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"JavGuru: vidara loi {ex.Message}");
             return res;
         }
     }
