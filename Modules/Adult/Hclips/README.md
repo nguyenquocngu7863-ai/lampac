@@ -49,3 +49,10 @@ stream    /api/videofile.php?video_id=<id>&lifetime=8640000
 home 60 item tp=51951 · search "anal" 60 item tp=5084 · category Brunette
 60 item tp=14808 + `sort=longest` đổi thứ tự · genres 10 chip + Liên quan · `?rel=` 50 item ·
 popup.sh PASS · stream HD `206` qua `/proxy/`, ffprobe `h264 1280x720` + `aac`, ffmpeg decode ok.
+
+## 503 (2026-11-28) — TLS block
+
+- `hclips.com` chặn TLS .NET từ IP máy ⇒ 503. Fetch JSON API qua worker relay
+  (`XNHAU_RELAY`, env riêng `HCLIPS_RELAY`).
+- Verify: `/hclips` 60 item (tp 51685), `/vidosik` 200.
+

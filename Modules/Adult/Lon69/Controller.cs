@@ -313,6 +313,8 @@ public class Lon69Controller : BaseSisiController
     {
         if (string.IsNullOrEmpty(url)) return null;
 
+        url = Lon69To.Relay(url);
+
         // Site dùng bot-detection theo header: thiếu sec-ch-ua / sec-fetch-* thì trả bản "lite".
         var headers = HeadersModel.Init(
             ("User-Agent", Lon69To.ChromeUA),

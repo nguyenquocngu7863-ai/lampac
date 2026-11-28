@@ -98,3 +98,11 @@ shape rỗng HTTP 200 thay vì lỗi.
 
 Site không in thời lượng/chất lượng trên card list (site trả 503 khi đo (2026-11-28); markup không có duration/quality) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+## 503 (2026-11-28) — TLS block
+
+- `phe69.shop` chặn TLS .NET từ IP máy (curl_cffi vẫn qua) ⇒ `Phe69To.Relay()` đưa mọi
+  GET HTML qua worker relay (`XNHAU_RELAY`, env riêng `PHE69_RELAY`); host đã có trong
+  `Tools/cf-relay/hosts.txt`.
+- Verify: `/phe69` 20 item (home = `/phim-sex-moi/`), `?pg=2` 20 item, channel 20 item,
+  `/vidosik` 200 (`qualitys.Auto` -> `phe69/video.m3u8`).

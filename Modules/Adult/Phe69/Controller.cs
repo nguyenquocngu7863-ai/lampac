@@ -44,7 +44,7 @@ public class Phe69Controller : BaseSisiController
 
             string url = Phe69To.Uri(init.host, search, c, pg);
 
-            await httpHydra.GetSpan(url, span =>
+            await httpHydra.GetSpan(Phe69To.Relay(url), span =>
             {
                 string html = span.ToString();
                 playlists = Phe69To.Playlist("phe69/vidosik", html);
@@ -57,7 +57,7 @@ public class Phe69Controller : BaseSisiController
             {
                 await Task.Delay(800);
                 playlists = null;
-                await httpHydra.GetSpan(url, span =>
+                await httpHydra.GetSpan(Phe69To.Relay(url), span =>
                 {
                     string html = span.ToString();
                     playlists = Phe69To.Playlist("phe69/vidosik", html);
@@ -110,7 +110,7 @@ public class Phe69Controller : BaseSisiController
 
                 string iframe = null;
 
-                await httpHydra.GetSpan(url, span =>
+                await httpHydra.GetSpan(Phe69To.Relay(url), span =>
                 {
                     iframe = Phe69To.GetIframe(span.ToString());
                 });
@@ -136,7 +136,7 @@ public class Phe69Controller : BaseSisiController
 
                 string playerHtml = null;
 
-                await httpHydra.GetSpan(iframe, span =>
+                await httpHydra.GetSpan(Phe69To.Relay(iframe), span =>
                 {
                     playerHtml = span.ToString();
                 }, addheaders: HeadersModel.Init(
@@ -250,7 +250,7 @@ public class Phe69Controller : BaseSisiController
         string html = null;
         try
         {
-            await httpHydra.GetSpan(pageUrl, span => { html = span.ToString(); });
+            await httpHydra.GetSpan(Phe69To.Relay(pageUrl), span => { html = span.ToString(); });
         }
         catch { }
 
@@ -309,7 +309,7 @@ public class Phe69Controller : BaseSisiController
         string html = null;
         try
         {
-            await httpHydra.GetSpan(pageUrl, span => { html = span.ToString(); });
+            await httpHydra.GetSpan(Phe69To.Relay(pageUrl), span => { html = span.ToString(); });
         }
         catch { }
 
@@ -393,7 +393,7 @@ public class Phe69Controller : BaseSisiController
             string html = null;
             try
             {
-                await httpHydra.GetSpan(pageUrl, span => { html = span.ToString(); });
+                await httpHydra.GetSpan(Phe69To.Relay(pageUrl), span => { html = span.ToString(); });
             }
             catch { }
 

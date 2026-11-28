@@ -1,6 +1,6 @@
 # Lon69
 
-Site: **`https://lon69.ink`** (đổi từ `lon69.site` 2026-11-25 — `.site` chết TLS, markup cũng đổi sang theme **vlxx**).
+Site: **`https://lon69.biz`** (2026-11-28 `.biz` là canonical: HTML trả link `.biz`; `.ink` vẫn sống nhưng list trỏ `.biz` — trước đó `.site` chết TLS 2026-11-25, theme **vlxx**).
 Route: `/lon69` · `/lon69/vidosik` · `/lon69/video.m3u8` · `/lon69/video.mp4` · `/lon69/genres` · `/lon69?rel=`.
 
 ## Endpoint
@@ -62,3 +62,13 @@ MP4 route giữ cho video nguồn progressive (đã đo PASS 1280x720 · 31.2s t
 ```
 
 Module đang **bật** (`init.conf` trước đây để `"enable": false`).
+
+## 503 (2026-11-28) — link đổi sang `.biz`
+
+- HTML trang chủ giờ trả link `https://lon69.biz/...` (canonical `.biz`), nhưng
+  `Hosts` chỉ có `.ink/.site/.com` ⇒ `NormalizePageUrl` trả `null` ⇒ 0 item ⇒ 503.
+  Đã thêm `lon69.biz` + đổi `SiteHost` sang `.biz`.
+- Site chặn TLS .NET từ IP máy (curl_cffi vẫn qua) → fetch đi qua worker relay
+  (`XNHAU_RELAY`, env riêng `LON69_RELAY`); đã thêm `lon69.biz` vào ALLOW của `Tools/cf-relay`.
+- Verify: `/lon69` 30 item (tp 74), `?pg=3` 200, `/vidosik` → HLS.
+

@@ -142,7 +142,7 @@ public class SxyprnController : BaseSisiController
         try
         {
             string res = null;
-            await httpHydra.GetSpan(url, span => { res = span.ToString(); }, addheaders: HeadersModel.Init(
+            await httpHydra.GetSpan(SxyprnTo.Relay(url), span => { res = span.ToString(); }, addheaders: HeadersModel.Init(
                 ("User-Agent", SxyprnTo.ChromeUA),
                 ("Referer", SxyprnTo.SiteHost + "/"),
                 ("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")

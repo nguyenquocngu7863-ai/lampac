@@ -436,7 +436,8 @@ public static class EpornerTo
     #endregion
 
     #region StreamLinks
-    async public static Task<StreamItem> StreamLinks(HttpHydra http, string route, string host, string url)
+    async public static Task<StreamItem> StreamLinks(HttpHydra http, string route, string host, string url,
+        Func<string, Task<string>> fallback = null)
     {
         if (string.IsNullOrEmpty(url))
             return null;
@@ -444,30 +445,47 @@ public static class EpornerTo
         string vid = null, hash = null;
         List<PlaylistItem> recomends = null;
 
-        await http.GetSpan($"{host}/{url}", html =>
+        string pageHtml = null;
+        await http.GetSpan($"{host}/{url}", html => pageHtml = html.ToString());
+
+        // eporner chan TLS .NET tu IP may -> Controller truyen delegate lay bang Chromium.
+        if (string.IsNullOrEmpty(pageHtml) && fallback != null)
         {
-            vid = Rx.Match(html, "vid ?= ?'([^']+)'");
-            hash = Rx.Match(html, "hash ?= ?'([^']+)'");
+            try { pageHtml = await fallback($"{host}/{url}"); } catch { }
+        }
+
+        if (!string.IsNullOrEmpty(pageHtml))
+        {
+            vid = Rx.Match(pageHtml.AsSpan(), "vid ?= ?'([^']+)'").ToString();
+            hash = Rx.Match(pageHtml.AsSpan(), "hash ?= ?'([^']+)'").ToString();
 
             if (vid != null && hash != null)
-                recomends = Playlist(route, html);
-        });
+                recomends = Playlist(route, pageHtml);
+        }
 
         if (vid == null || hash == null)
             return null;
 
         var stream_links = new Dictionary<string, string>(5);
 
-        await http.GetSpan($"{host}/xhr/video/{vid}?hash={convertHash(hash)}&domain={Regex.Replace(host, "^https?://", "")}&fallback=false&embed=false&supportedFormats=dash,mp4&_={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}", json =>
+        string xhrUrl = $"{host}/xhr/video/{vid}?hash={convertHash(hash)}&domain={Regex.Replace(host, "^https?://", "")}&fallback=false&embed=false&supportedFormats=dash,mp4&_={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        string xhrJson = null;
+        await http.GetSpan(xhrUrl, json => xhrJson = json.ToString());
+        if (string.IsNullOrEmpty(xhrJson) && fallback != null)
         {
-            foreach (var row in Rx.Matches("\"src\":( +)?\"(https?://[^/]+/[^\"]+-([0-9]+p).mp4)\",", json).Rows())
+            try { xhrJson = await fallback(xhrUrl); } catch { }
+        }
+
+        if (!string.IsNullOrEmpty(xhrJson))
+        {
+            foreach (var row in Rx.Matches("\"src\":( +)?\"(https?://[^/]+/[^\"]+-([0-9]+p).mp4)\",", xhrJson).Rows())
             {
                 var g = row.Groups("\"src\":( +)?\"(https?://[^/]+/[^\"]+-([0-9]+p).mp4)\",");
 
                 if (!string.IsNullOrEmpty(g[3].Value))
                     stream_links.TryAdd(g[3].Value, g[2].Value);
             }
-        });
+        }
 
         return new StreamItem()
         {

@@ -65,7 +65,7 @@ public class YoupornController : BaseSisiController
         try
         {
             string html = null;
-            await httpHydra.GetSpan(url, span =>
+            await httpHydra.GetSpan(YoupornTo.Relay(url), span =>
             {
                 html = span.ToString();
             }, addheaders: HeadersModel.Init(
@@ -88,7 +88,7 @@ public class YoupornController : BaseSisiController
         try
         {
             string json = null;
-            await httpHydra.GetSpan(url, span =>
+            await httpHydra.GetSpan(YoupornTo.Relay(url), span =>
             {
                 json = span.ToString();
             }, addheaders: HeadersModel.Init(

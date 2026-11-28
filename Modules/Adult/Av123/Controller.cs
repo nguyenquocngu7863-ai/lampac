@@ -5,6 +5,7 @@ using Shared.Attributes;
 using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
+using Shared.Services.HTTP;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -197,7 +198,8 @@ public class Av123Controller : BaseSisiController
             isSearch || !string.IsNullOrWhiteSpace(c) ? 10 : 30, async e =>
         {
             string url = BuildUrl(search, c, sort, pg);
-            string html = await FetchHtmlAsync(url, marker: "card__cover");
+            string html = await FetchHtmlAsync(url, marker: "card__cover")
+                ?? await FetchHtmlPwAsync(url, "card__cover");
 
             var playlists = Av123To.Playlist("av123/vidosik", html);
             if (playlists == null || playlists.Count == 0)
@@ -691,6 +693,32 @@ public class Av123Controller : BaseSisiController
             if (marker != null && !html.Contains(marker, StringComparison.OrdinalIgnoreCase)) continue;
             return html;
         }
+
+        return null;
+    }
+
+    // 123av.com chan TLS .NET va ca worker relay (nginx 404) tu IP may, nhung Chrome
+    // that van vao duoc -> lay HTML bang Chromium cua Lampac (headless, view-source).
+    async Task<string> FetchHtmlPwAsync(string url, string marker = null)
+    {
+        try
+        {
+            string pw = null;
+            var headers = HeadersModel.Init(
+                ("User-Agent", Av123To.ChromeUA),
+                ("Referer", Av123To.SiteHost + "/"));
+
+            await PlaywrightHttp.GetSpan(init.plugin, init.cors(url, headers, requestInfo), span =>
+            {
+                pw = span.ToString();
+            }, headers, proxy_data);
+
+            if (!string.IsNullOrEmpty(pw) &&
+                (marker == null || pw.Contains(marker, StringComparison.OrdinalIgnoreCase)))
+                return pw;
+        }
+        catch { }
+
         return null;
     }
 

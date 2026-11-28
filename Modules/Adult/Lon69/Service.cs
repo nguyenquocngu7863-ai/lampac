@@ -10,11 +10,34 @@ namespace Lon69;
 
 public static class Lon69To
 {
-    public static string SiteHost = "https://lon69.ink";
+    public static string SiteHost = "https://lon69.biz";
     public const string ChromeUA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+
+    // Site chan TLS cua .NET tu IP may (curl_cffi van qua) -> di qua worker relay.
+    // Bat/tat: env LON69_RELAY (fallback XNHAU_RELAY).
+    static readonly string relayBase = System.Environment.GetEnvironmentVariable("LON69_RELAY")?.TrimEnd('/')
+        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
+
+    public static string Relay(string url)
+    {
+        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
+            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return url;
+        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
+            return url;
+        try
+        {
+            var u = new Uri(url);
+            if (!u.Host.EndsWith("lon69.biz", StringComparison.OrdinalIgnoreCase)
+                && !u.Host.EndsWith("lon69.ink", StringComparison.OrdinalIgnoreCase))
+                return url;
+            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
+        }
+        catch { return url; }
+    }
     public const string DesktopUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-    static readonly string[] Hosts = { "lon69.ink", "www.lon69.ink", "lon69.site", "www.lon69.site", "lon69.com", "www.lon69.com" };
+    static readonly string[] Hosts = { "lon69.biz", "www.lon69.biz", "lon69.ink", "www.lon69.ink", "lon69.site", "www.lon69.site", "lon69.com", "www.lon69.com" };
 
     // ========== Uri ==========
     public static string BuildUri(string host, string search, string c, int pg)

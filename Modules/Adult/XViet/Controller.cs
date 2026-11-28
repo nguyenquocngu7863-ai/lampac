@@ -132,14 +132,14 @@ public class XVietController : BaseSisiController
             ("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"));
         var t1 = Task.Run(async () =>
         {
-            try { await httpHydra.GetSpan(url, span => { a = span.ToString(); }, addheaders: headers); }
+            try { await httpHydra.GetSpan(XVietTo.Relay(url), span => { a = span.ToString(); }, addheaders: headers); }
             catch { }
         });
         var t2 = Task.Run(async () =>
         {
             try
             {
-                b = await Http.Get(url, timeoutSeconds: Math.Max(8, seconds), httpversion: init.httpversion, proxy: proxy, headers: headers);
+                b = await Http.Get(XVietTo.Relay(url), timeoutSeconds: Math.Max(8, seconds), httpversion: init.httpversion, proxy: proxy, headers: headers);
             }
             catch { }
         });

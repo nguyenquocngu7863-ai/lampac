@@ -119,3 +119,16 @@ thì so `len(slug)` và so HTML thô vs DOM trước khi đụng vào parser pla
 
 Site không in thời lượng/chất lượng trên card list (site trả 503 khi đo (2026-11-28), chưa xác nhận được badge) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+## 503 (2026-11-28) — domain đổi + markup đổi
+
+- Domain chính chuyển `xheovl.sbs` → **`sexheovl.net`** (canonical trong HTML; `.sbs` giờ
+  trả trang chủ cho `/video/<slug>` nên detail rỗng, `/vidosik` 503). `SiteHost` đã đổi,
+  `NormalizePageUrl` rewrite uri `.sbs/.site/.lat` cũ về host mới.
+- List đổi sang template HeoVL: `<a class="movie-item m-block" title="…" href="/video/…">`
+  (carousel dùng `movie-name-1`). Parser đọc `title` attr + fallback `movie-title-1`,
+  bài cũ `vb-card` giữ làm fallback.
+- Phân trang: site bỏ chữ "trang X/Y", chỉ còn `<link rel="next">` → `Pages()` trả
+  `0` (SISI hiểu là còn trang) khi có `rel=next`, ngược lại `1`.
+- Verify: `/xheovl` 27 item, `/vidosik` → HLS, `play.sh` **PHÁT ĐƯỢC** (m3u8 17.7 KB).
+

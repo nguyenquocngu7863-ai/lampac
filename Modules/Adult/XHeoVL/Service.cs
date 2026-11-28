@@ -16,7 +16,7 @@ namespace XHeoVL;
 
 public static class XHeoVLTo
 {
-    public static string SiteHost = "https://xheovl.sbs";
+    public static string SiteHost = "https://sexheovl.net";
     public const string PlayerHost = "https://player.vstream.uk";
     public const string ChromeUA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
@@ -75,6 +75,59 @@ public static class XHeoVLTo
         if (string.IsNullOrEmpty(html)) return list;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // Markup moi (do 2026-11-28, site doi sang template HeoVL):
+        //   <li><a class="movie-item m-block" title="TEN" href="/video/<slug>">
+        //         <div class="movie-thumbnail ..."><img class="public-film-item-thumb" src="/uploads/..." alt="TEN"></div>
+        //         <div class="movie-meta"><div class="movie-title-1">TEN</div>...</div></a></li>
+        // Carousel dau trang dung <h3 class="movie-name-1"> nen phai loc theo class movie-item,
+        // khong lay moi href="/video/" (se lan carousel + link lien quan).
+        foreach (Match m in Regex.Matches(html,
+            @"<a([^>]*\bclass=""[^""]*movie-item[^""]*""[^>]*)>((?:(?!</a>).)*)</a>",
+            RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        {
+            string attrs = m.Groups[1].Value;
+            var hm = Regex.Match(attrs, @"\bhref=""(/video/[^""]+)""");
+            if (!hm.Success) continue;
+            string href = hm.Groups[1].Value;
+
+            string videoUrl = SiteHost + href;
+            if (!seen.Add(videoUrl)) continue;
+
+            string title = "";
+            var tm = Regex.Match(attrs, @"\btitle=""([^""]+)""");
+            if (tm.Success)
+                title = HttpUtility.HtmlDecode(tm.Groups[1].Value.Trim());
+            if (string.IsNullOrEmpty(title))
+            {
+                var mt = Regex.Match(m.Groups[2].Value, @"class=""movie-title-1""[^>]*>([^<]+)");
+                if (mt.Success)
+                    title = HttpUtility.HtmlDecode(mt.Groups[1].Value.Trim());
+            }
+            if (string.IsNullOrEmpty(title)) continue;
+
+            string poster = null;
+            var im = Regex.Match(m.Groups[2].Value, @"<img[^>]*\bsrc=""([^""]+)""");
+            if (im.Success)
+            {
+                poster = im.Groups[1].Value;
+                if (poster.StartsWith("/"))
+                    poster = SiteHost + poster;
+            }
+
+            list.Add(new PlaylistItem()
+            {
+                video = route + "?uri=" + HttpUtility.UrlEncode(videoUrl),
+                name = title,
+                picture = poster,
+                json = true,
+                bookmark = new Bookmark() { site = "xheovl", href = videoUrl, image = poster }
+            });
+        }
+
+        if (list.Count > 0)
+            return list;
+
+        // Fallback markup cu (vb-card) — giu de khong hoi quy neu site doi lai.
         foreach (Match m in Regex.Matches(html,
             @"<a[^>]*href=""(/video/[^""]+)""[^>]*>(.*?)</a>",
             RegexOptions.Singleline))
@@ -109,8 +162,10 @@ public static class XHeoVLTo
 
     public static int Pages(string html)
     {
-        var m = Regex.Match(html, @"trang \d+/(\d+)");
-        return m.Success ? int.Parse(m.Groups[1].Value) : 1;
+        // Site khong in "trang X/Y"; chi co <link rel="next" href=".../page/N">.
+        // 0 = SISI hieu la "con trang" (tu goi tiep toi khi list rong), 1 = het.
+        if (string.IsNullOrEmpty(html)) return 1;
+        return Regex.IsMatch(html, @"<link[^>]+rel=""next""", RegexOptions.IgnoreCase) ? 0 : 1;
     }
 
     public static string UriMethod(string host, string search, string c, int pg)
@@ -249,12 +304,14 @@ public static class XHeoVLTo
         else if (!value.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             value = SiteHost + "/" + value.TrimStart('/');
         if (!Uri.TryCreate(value, UriKind.Absolute, out var parsed)) return null;
-        if (!parsed.Host.EndsWith("xheovl.sbs", StringComparison.OrdinalIgnoreCase) &&
+        // 2026-11-28: domain chính chuyển sang sexheovl.net; xheovl.sbs giờ trả
+        // trang chủ cho /video/<slug> (detail rỗng) nên phải rewrite về host mới.
+        if (!parsed.Host.EndsWith("sexheovl.net", StringComparison.OrdinalIgnoreCase) &&
+            !parsed.Host.EndsWith("xheovl.sbs", StringComparison.OrdinalIgnoreCase) &&
             !parsed.Host.EndsWith("xheovl.site", StringComparison.OrdinalIgnoreCase) &&
             !parsed.Host.EndsWith("xheovl.lat", StringComparison.OrdinalIgnoreCase)) return null;
 
-        // .site/.lat đã chết (TLS đóng) → uri cũ trong lịch sử/bookmark vẫn phát được
-        if (!parsed.Host.EndsWith("xheovl.sbs", StringComparison.OrdinalIgnoreCase))
+        if (!parsed.Host.EndsWith("sexheovl.net", StringComparison.OrdinalIgnoreCase))
             return SiteHost + parsed.PathAndQuery;
 
         return value;

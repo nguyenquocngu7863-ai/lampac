@@ -55,34 +55,34 @@ public static class MankoTo
         {
             string s = System.Uri.EscapeDataString(search.Trim());
             string key = byActor ? "actor=" : "keyword=";
-            return ApiHost + "/swx/movie/search?" + key + s + "&size=" + Size + "&page=" + pg + "&can18=true";
+            return ApiHost + "/swx/movie/search?" + key + s + "&size=" + Size + "&page=" + pg + "&can_manko=true";
         }
         string cat = (c ?? "").Trim().Trim('/');
         if (string.IsNullOrEmpty(cat))
-            return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&most_popular=true&can18=true";
+            return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&most_popular=true&can_manko=true";
         if (cat.StartsWith("genre/", StringComparison.OrdinalIgnoreCase))
-            return ApiHost + "/swx/movie/search?size=" + Size + "&page=" + pg + "&can18=true&genre=" + System.Uri.EscapeDataString(cat.Substring(6));
+            return ApiHost + "/swx/movie/search?size=" + Size + "&page=" + pg + "&can_manko=true&genre=" + System.Uri.EscapeDataString(cat.Substring(6));
         if (cat.StartsWith("country/", StringComparison.OrdinalIgnoreCase))
-            return ApiHost + "/swx/movie/search?size=" + Size + "&page=" + pg + "&can18=true&country=" + System.Uri.EscapeDataString(cat.Substring(8));
+            return ApiHost + "/swx/movie/search?size=" + Size + "&page=" + pg + "&can_manko=true&country=" + System.Uri.EscapeDataString(cat.Substring(8));
         if (cat.StartsWith("type/", StringComparison.OrdinalIgnoreCase))
         {
             // type/person_id/4N1Z -> person_id=4N1Z (chip dien vien + "lien quan")
             var parts = cat.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length >= 3)
-                return ApiHost + "/swx/movie/search?size=" + Size + "&page=" + pg + "&can18=true&"
+                return ApiHost + "/swx/movie/search?size=" + Size + "&page=" + pg + "&can_manko=true&"
                     + System.Uri.EscapeDataString(parts[1]) + "=" + System.Uri.EscapeDataString(string.Join("/", parts.Skip(2)));
-            return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&most_popular=true&can18=true";
+            return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&most_popular=true&can_manko=true";
         }
         switch (cat.ToLowerInvariant())
         {
-            case "popular": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can18=true&most_popular=true";
-            case "top_rated": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can18=true&top_rated=true";
-            case "new": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can18=true";
-            case "subtitle": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can18=true&subtitle_link=true";
-            case "random": return ApiHost + "/swx/movie/random-list?page=" + pg + "&size=" + Size + "&can18=true";
-            case "censored": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&category=Censored&can18=true";
-            case "uncensored": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&category=Uncensored&can18=true";
-            default: return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&most_popular=true&can18=true";
+            case "popular": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can_manko=true&most_popular=true";
+            case "top_rated": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can_manko=true&top_rated=true";
+            case "new": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can_manko=true";
+            case "subtitle": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&can_manko=true&subtitle_link=true";
+            case "random": return ApiHost + "/swx/movie/random-list?page=" + pg + "&size=" + Size + "&can_manko=true";
+            case "censored": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&category=Censored&can_manko=true";
+            case "uncensored": return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&category=Uncensored&can_manko=true";
+            default: return ApiHost + "/swx/movie/search?page=" + pg + "&size=" + Size + "&most_popular=true&can_manko=true";
         }
     }
 

@@ -4,6 +4,7 @@ using Shared.Attributes;
 using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
+using Shared.Services.HTTP;
 using Shared.Services.Hybrid;
 using System;
 using System.Collections.Generic;
@@ -97,10 +98,9 @@ public class EpornerController : BaseSisiController
                 {
                     string url = EpornerTo.Uri(init.host, search, sort, c, pg, t);
 
-                    await httpHydra.GetSpan(url, span =>
-                    {
-                        playlists = EpornerTo.Playlist("epr/vidosik", span);
-                    });
+                    string listHtml = await FetchTextAsync(url);
+                    if (!string.IsNullOrEmpty(listHtml))
+                        playlists = EpornerTo.Playlist("epr/vidosik", listHtml);
 
                     if (playlists == null || playlists.Count == 0)
                     {
@@ -159,10 +159,9 @@ public class EpornerController : BaseSisiController
 
         try
         {
-            await httpHydra.GetSpan(PageUrl(uri), span =>
-            {
-                chips = EpornerTo.Chips(span);
-            });
+            string chipHtml = await FetchTextAsync(PageUrl(uri));
+            if (!string.IsNullOrEmpty(chipHtml))
+                chips = EpornerTo.Chips(chipHtml);
         }
         catch
         {
@@ -250,10 +249,9 @@ public class EpornerController : BaseSisiController
 
             try
             {
-                await httpHydra.GetSpan(PageUrl(rel), span =>
-                {
-                    playlists = EpornerTo.Playlist("epr/vidosik", span);
-                });
+                string relHtml = await FetchTextAsync(PageUrl(rel));
+                if (!string.IsNullOrEmpty(relHtml))
+                    playlists = EpornerTo.Playlist("epr/vidosik", relHtml);
             }
             catch
             {
@@ -284,7 +282,8 @@ public class EpornerController : BaseSisiController
     rhubFallback:
         var cache = await InvokeCacheResult(ipkey($"eporner:view:{uri}"), 20, jsonContext.StreamItem, async e =>
         {
-            var stream_links = await EpornerTo.StreamLinks(httpHydra, "epr/vidosik", init.host, uri);
+            var stream_links = await EpornerTo.StreamLinks(httpHydra, "epr/vidosik", init.host, uri,
+                async u => await FetchTextAsync(u));
 
             if (stream_links?.qualitys == null || stream_links.qualitys.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);
@@ -300,4 +299,40 @@ public class EpornerController : BaseSisiController
 
         return OnResult(cache);
     }
+
+    // ================= HTTP =================
+    // eporner chan TLS .NET va ca curl_cffi tu IP may, worker relay tra trang
+    // chuyen huong gia -> phai lay bang Chromium cua Lampac (headless, van qua).
+    async Task<string> FetchTextAsync(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return null;
+
+        string html = null;
+        try
+        {
+            await httpHydra.GetSpan(url, span => { html = span.ToString(); },
+                addheaders: httpHeaders(init));
+        }
+        catch { }
+
+        if (!string.IsNullOrEmpty(html) && html.Length > 2000)
+            return html;
+
+        try
+        {
+            string pw = null;
+            await PlaywrightHttp.GetSpan(init.plugin, init.cors(url, httpHeaders(init), requestInfo), span =>
+            {
+                pw = span.ToString();
+            }, httpHeaders(init), proxy_data);
+
+            if (!string.IsNullOrEmpty(pw) && pw.Length > 500)
+                return pw;
+        }
+        catch { }
+
+        return html;
+    }
+
 }

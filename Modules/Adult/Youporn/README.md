@@ -51,3 +51,10 @@ home 36 item `tp=5` · `?pg=2` khác trang 1 · 3 sort khác thứ tự · categ
 popup 3 nhóm (Thể loại 2 · Thẻ 16 · Liên quan 1) · `?rel=` 9 item `tp=1` · `popup.sh youporn`
 **PASS** · stream `1080p` qua `/proxy/` `206 video/mp4`, ffprobe `h264 1920x1080` + `aac`,
 ffmpeg decode ok · `check.sh` 0 error.
+
+## 503 (2026-11-28) — TLS block
+
+- `youporn.com` chặn TLS .NET từ IP máy ⇒ 503. Fetch HTML/JSON qua worker relay
+  (`XNHAU_RELAY`, env riêng `YOUPORN_RELAY`).
+- Verify: `/youporn` 36 item (tp 5), `/vidosik` 200.
+

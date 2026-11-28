@@ -14,6 +14,27 @@ namespace XViet;
 
 public static class XVietTo
 {
+
+    // Site chan TLS .NET tu IP may -> di qua worker relay (env XVIET_RELAY / XNHAU_RELAY).
+    static readonly string relayBase = System.Environment.GetEnvironmentVariable("XVIET_RELAY")?.TrimEnd('/')
+        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
+
+    public static string Relay(string url)
+    {
+        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
+            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return url;
+        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
+            return url;
+        try
+        {
+            var u = new Uri(url);
+            if (!u.Host.EndsWith("xviet.live", StringComparison.OrdinalIgnoreCase))
+                return url;
+            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
+        }
+        catch { return url; }
+    }
     public static string SiteHost = "https://xviet.live";
     public const string ChromeUA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
@@ -361,9 +382,9 @@ public static class XVietTo
             ("Referer", referer ?? SiteHost + "/"),
             ("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"));
         string html = null;
-        try { html = await Http.Get(url, timeoutSeconds: timeoutSeconds, headers: headers, httpversion: httpversion); } catch { }
+        try { html = await Http.Get(Relay(url), timeoutSeconds: timeoutSeconds, headers: headers, httpversion: httpversion); } catch { }
         if (!string.IsNullOrEmpty(html) && html.Length > 2000) return html;
-        try { html = await Http.Get(url, timeoutSeconds: timeoutSeconds, headers: headers, proxy: proxy, httpversion: httpversion); } catch { return null; }
+        try { html = await Http.Get(Relay(url), timeoutSeconds: timeoutSeconds, headers: headers, proxy: proxy, httpversion: httpversion); } catch { return null; }
         if (string.IsNullOrEmpty(html)) return null;
         return html;
     }

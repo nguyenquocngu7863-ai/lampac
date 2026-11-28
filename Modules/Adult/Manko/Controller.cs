@@ -674,10 +674,10 @@ public class MankoController : BaseSisiController
             string apiUrl = null;
             if (!string.IsNullOrEmpty(pid))
                 apiUrl = MankoTo.ApiHost + "/swx/movie/search?person_id=" + System.Uri.EscapeDataString(pid)
-                    + "&page=1&size=13&can18=true";
+                    + "&page=1&size=13&can_manko=true";
             else if (!string.IsNullOrEmpty(country))
                 apiUrl = MankoTo.ApiHost + "/swx/movie/search?country=" + System.Uri.EscapeDataString(country)
-                    + "&page=1&size=13&can18=true";
+                    + "&page=1&size=13&can_manko=true";
             else
                 return e.Success((new List<PlaylistItem>(), 1));
 

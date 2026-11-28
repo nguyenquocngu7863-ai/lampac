@@ -50,3 +50,10 @@ GET /hqr/genres?uri=<host lạ>|<rỗng>            -> groups [] (200)
 GET /hqr/vidosik?uri=hdporn/128735-…            -> 1080p/720p/360p (bigcdn.cc)
 play.sh (720p)                                  -> PHÁT ĐƯỢC, HTTP 206, mp4 960 MB
 ```
+
+## 503 (2026-11-28) — TLS block
+
+- `hqporner.com` chặn TLS fingerprint của .NET từ IP máy ⇒ 503. Fetch list/detail đi qua
+  worker relay (`XNHAU_RELAY`, env riêng `HQPORNER_RELAY`); host đã có trong ALLOW.
+- Verify: `/hqr` 46 item, `/vidosik` 200.
+

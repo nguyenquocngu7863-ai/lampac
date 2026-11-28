@@ -14,6 +14,27 @@ public static class HclipsTo
 
     public static string ChromeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
+    // Site chan TLS .NET tu IP may -> di qua worker relay (env HCLIPS_RELAY / XNHAU_RELAY).
+    static readonly string relayBase = System.Environment.GetEnvironmentVariable("HCLIPS_RELAY")?.TrimEnd('/')
+        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
+
+    public static string Relay(string url)
+    {
+        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
+            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return url;
+        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
+            return url;
+        try
+        {
+            var u = new Uri(url);
+            if (!u.Host.EndsWith("hclips.com", StringComparison.OrdinalIgnoreCase))
+                return url;
+            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
+        }
+        catch { return url; }
+    }
+
     // ===== URL =====
     // API list (do bang Chrome that): /api/json/videos2/14400/str/{sort}/60/{section}.{object_id}.{page}.all...json
     //   home     -> section=""          object_id=""      => ..{page}.all...json

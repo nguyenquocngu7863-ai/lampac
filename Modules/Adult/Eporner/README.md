@@ -22,3 +22,11 @@
 ## Файлы
 
 **`ModInit.cs`**, **`Controller.cs`**.
+
+## 503 (2026-11-28) — TLS block + relay bị cloak
+
+- `eporner.com` chặn TLS .NET từ IP máy; worker relay nhận trang chuyển hướng giả
+  (XOR ra `https://www.eporner.com/`) ⇒ HTTP thuần không lấy được gì.
+- Đã thêm `FetchTextAsync` (HTTP trước, sau đó `PlaywrightHttp.GetSpan` với Chromium của
+  Lampac) và cho `StreamLinks` nhận delegate fetch dự phòng (trang detail + `xhr/video`).
+- Verify: `/epr` 59 item, `/vidosik` 200 (`qualitys.720p`).

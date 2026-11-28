@@ -18,6 +18,27 @@ public static class SxyprnTo
     public const string ChromeUA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+    // Site chan TLS .NET tu IP may -> di qua worker relay (env SXYPRN_RELAY / XNHAU_RELAY).
+    static readonly string relayBase = System.Environment.GetEnvironmentVariable("SXYPRN_RELAY")?.TrimEnd('/')
+        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
+
+    public static string Relay(string url)
+    {
+        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
+            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return url;
+        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
+            return url;
+        try
+        {
+            var u = new Uri(url);
+            if (!u.Host.EndsWith("sxyprn.com", StringComparison.OrdinalIgnoreCase))
+                return url;
+            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
+        }
+        catch { return url; }
+    }
+
     public const string TopUrl = SiteHost + "/popular/top-pop.html";
     public const string ViewedUrl = SiteHost + "/popular/top-viewed.html";
 

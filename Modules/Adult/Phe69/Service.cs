@@ -7,6 +7,27 @@ namespace Phe69;
 
 public static class Phe69To
 {
+
+    // Site chan TLS .NET tu IP may -> di qua worker relay (env PHE69_RELAY / XNHAU_RELAY).
+    static readonly string relayBase = System.Environment.GetEnvironmentVariable("PHE69_RELAY")?.TrimEnd('/')
+        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
+
+    public static string Relay(string url)
+    {
+        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
+            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return url;
+        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
+            return url;
+        try
+        {
+            var u = new Uri(url);
+            if (!u.Host.EndsWith("phe69.shop", StringComparison.OrdinalIgnoreCase))
+                return url;
+            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
+        }
+        catch { return url; }
+    }
     public static string Uri(string host, string search, string c, int pg)
     {
         var url = new System.Text.StringBuilder();

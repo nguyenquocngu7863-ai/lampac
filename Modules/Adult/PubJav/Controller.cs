@@ -4,6 +4,7 @@ using Shared.Attributes;
 using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
+using Shared.Services.HTTP;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -602,6 +603,21 @@ public class PubJavController : BaseSisiController
             if (!string.IsNullOrEmpty(page))
                 return page;
         }
+
+        // HTTP thuan bi TLS-reset tu IP may (curl_cffi cung vay) nhung Chrome that van
+        // vao duoc -> lay HTML bang Chromium cua Lampac (headless), co cache 30'.
+        try
+        {
+            string pwPage = null;
+            await PlaywrightHttp.GetSpan(init.plugin, init.cors(url, httpHeaders(init, PageHeaders()), requestInfo), span =>
+            {
+                pwPage = span.ToString();
+            }, httpHeaders(init, PageHeaders()), proxy_data);
+
+            if (!string.IsNullOrEmpty(pwPage) && pwPage.Length > 2000)
+                return pwPage;
+        }
+        catch { }
 
         return null;
     }

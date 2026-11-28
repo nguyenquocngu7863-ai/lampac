@@ -55,3 +55,9 @@ stream    /api/videofile.php?video_id=<id>&lifetime=8640000
 home 60 item · `?pg=3` khác trang 1 · search "anal" 60 item tp=8907 · category Brunette
 60 item + `sort=longest` đổi thứ tự · genres 9 chip + Liên quan · `?rel=` 50 item ·
 popup.sh PASS · stream HD `206` qua `/proxy/`, ffprobe `h264 1280x720` + `aac`, ffmpeg decode ok.
+
+## 503 (2026-11-28) — TLS block
+
+- `txxx.com` chặn TLS .NET từ IP máy ⇒ fetch API/list đi qua worker relay
+  (`XNHAU_RELAY`, env riêng `TXXX_RELAY`).
+- Verify: `/txxx` 60 item (tp 62914), `/vidosik` 200 (`qualitys.HD`).

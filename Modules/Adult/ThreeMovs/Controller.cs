@@ -67,7 +67,7 @@ public class ThreeMovsController : BaseSisiController
         try
         {
             string html = null;
-            await httpHydra.GetSpan(url, span =>
+            await httpHydra.GetSpan(ThreeMovsTo.Relay(url), span =>
             {
                 html = span.ToString();
             }, addheaders: HeadersModel.Init(

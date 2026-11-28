@@ -74,7 +74,7 @@ public class TxxxController : BaseSisiController
             string json = null;
             try
             {
-                await httpHydra.GetSpan(url, span =>
+                await httpHydra.GetSpan(TxxxTo.Relay(url), span =>
                 {
                     json = span.ToString();
                 }, addheaders: headers);

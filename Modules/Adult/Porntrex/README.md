@@ -54,3 +54,10 @@ GET /ptx?rel=…                                  -> 12 item, tp=1; pg=2 rỗng
 GET /ptx/genres?uri=<host lạ>|<rỗng>            -> groups [] (200)
 play.sh (720p)                                  -> PHÁT ĐƯỢC h264 1280x720 1113.2s (decode 5s đầu/cuối)
 ```
+
+## 503 (2026-11-28) — TLS block
+
+- `porntrex.com` chặn TLS .NET từ IP máy ⇒ 503. Fetch qua worker relay
+  (`XNHAU_RELAY`, env riêng `PORNTREX_RELAY`).
+- Verify: `/ptx` 85 item, `/vidosik` 200 (`qualitys` 1080p…).
+

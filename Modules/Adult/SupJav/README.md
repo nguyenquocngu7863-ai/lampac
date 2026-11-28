@@ -67,3 +67,10 @@ master `200` → variant `200` (12 119 B) → segment `200` (1 915 156 B, sync `
 
 Site không in thời lượng/chất lượng trên card list (PAUSED (Cloudflare chặn toàn site)) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+## 503 (2026-11-28) — Cloudflare chặn toàn site (PAUSED)
+
+- `supjav.com` challenge `Just a moment...` ở mọi đường: curl_cffi (TLS), Chrome headful
+  45 s, và worker relay (403). Không có path nào lấy được list ⇒ giữ PAUSED.
+- Đã tắt trong `~/lampac-run/init.conf` (`"SupJav": { "enable": false }`); đã gỡ
+  `supjav.com` khỏi allowlist `Tools/cf-relay/hosts.txt` (relay không giải được CF).

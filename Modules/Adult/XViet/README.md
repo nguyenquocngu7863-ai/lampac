@@ -37,3 +37,9 @@ cache `xviet:rel:{uri}` 20 phút (dùng chung `GetPageAsync` retry 30s).
 
 Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+## 503 (2026-11-28) — TLS block
+
+- `xviet.live` chặn TLS .NET từ IP máy ⇒ mọi GET đi qua worker relay
+  (`XNHAU_RELAY`, env riêng `XVIET_RELAY`); host đã có trong allowlist.
+- Verify: `/xviet` 20 item (tp 301), `/vidosik` 200 (`Server 1` -> `xviet/video.m3u8`).

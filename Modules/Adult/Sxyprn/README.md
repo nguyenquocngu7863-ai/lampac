@@ -53,3 +53,10 @@ Menu: `Sắp xếp: …` (chỉ listing tag/All — site không sort ở top/vie
 - `popup.sh sxyprn` **PASS**
 - Stream: `ffprobe` `h264 1280x720 + aac`, duration 7307 s; `ffmpeg -ss 0` và `-ss 7200` decode 3 s exit 0
 - `check.sh` 0 error
+
+## 503 (2026-11-28) — TLS block
+
+- `sxyprn.com` chặn TLS .NET từ IP máy ⇒ 503. Mọi GET (list, tag, detail, stream) đi qua
+  worker relay (`XNHAU_RELAY`, env riêng `SXYPRN_RELAY`).
+- Verify: `/sxyprn` 30 item (tp 301), `/vidosik` trả `qualitys.MP4`.
+

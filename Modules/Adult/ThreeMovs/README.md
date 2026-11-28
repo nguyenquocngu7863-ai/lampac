@@ -58,3 +58,10 @@ rel                 16 item · tp=1
 vidosik             HD + SD · ffprobe h264 1280x720 + aac · decode 5 s OK
 popup.sh threemovs  PASS
 ```
+
+## 503 (2026-11-28) — TLS block
+
+- `3movs.com` chặn TLS .NET từ IP máy ⇒ 503. Fetch HTML qua worker relay
+  (`XNHAU_RELAY`, env riêng `THREEMOVS_RELAY`).
+- Verify: `/threemovs` 36 item (tp 3667), `/vidosik` 200.
+
