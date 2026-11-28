@@ -28,11 +28,12 @@
 
 **`ModInit.cs`**, **`Controller.cs`**.
 
-## 503 (2026-11-28) — TLS block + stream do JS sinh
+## 2026-11-28 — dùng mirror `vi.xhstream.com`
 
-- Index: `xhamster.com` chặn TLS .NET từ IP máy ⇒ list đi qua worker relay
-  (`XNHAU_RELAY`, env riêng `XHAMSTER_RELAY`). Verify `/xmr` 46 item.
-- **`/xmr/vidosik` vẫn 503**: trang detail qua relay bị origin trả `503` (nginx), còn
-  link `m3u8` chỉ xuất hiện sau khi JS chạy. `PlaywrightHttp` dùng `view-source:` nên
-  không có link; đã thử `PlaywrightBrowser` + `ContentAsync` (chờ 3 s) vẫn rỗng ⇒ tạm
-  chưa resolve được stream. List + popup chạy bình thường.
+- VN chặn `xhamster.com`; mirror **`https://vi.xhstream.com`** vào bình thường, **không cần relay**.
+  (user chỉ ra).
+- Markup giống hệt bản gốc: list vẫn đọc `window.initials` → `layoutPage.videoThumbProps`;
+  trang detail có sẵn `rel="preload" href="…m3u8"` nên `StreamLinks` chạy như cũ.
+- Đã đổi `host` trong `ModInit` + `~/lampac-run/current.conf`; gỡ toàn bộ relay của module.
+- Localhost đo được: `/xmr` 200 · 46 item; `/xmr/vidosik` 200 (`qualitys.auto` = m3u8 trực tiếp,
+  trước đó là `503 stream_links`). Tiêu đề card là tiếng Việt do mirror `vi.`.
