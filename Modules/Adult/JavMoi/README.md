@@ -100,3 +100,23 @@ Route **không** có tiền tố `/lite` (`/lite/javmoi` → 404).
 
 Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+## Ảnh (poster) — markup đổi 2026-11-28
+
+Trước: thumbnail nằm ở `/storage/images/<slug>/thumb.webp` (`data-original`/`src`/`background-image`).
+Từ 2026-11-28 host `javchat.blog` (và `z.javmoi.blog`) trả markup mới:
+
+```html
+<img src="https://<host>/media-cache/p1/<hash>-480.webp"
+     srcset="...-240.webp 240w, ...-480.webp 410w" ...>
+```
+
+Regex chỉ khớp `/storage/images/` ⇒ list ra `picture: ""` (lỗi ảnh toàn bộ).
+Đã sửa trong `Service.cs` → `Items()` khớp cả hai:
+
+```csharp
+src="([^"]*(?:/storage/images/|/media-cache/)[^"]*)"
+```
+
+Đo sau khi sửa (localhost): `/javmoi`, `?pg=4/5/6` → 24 item, **0 picture rỗng**;
+`/proxyimg:...` trả `200 image/jpeg` ~11 KB.

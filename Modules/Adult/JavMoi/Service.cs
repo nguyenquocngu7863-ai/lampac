@@ -183,7 +183,11 @@ public static class JavMoiTo
             if (string.IsNullOrEmpty(poster))
             {
                 // markup moi: <img src="https://<host>/storage/images/<slug>/thumb.webp">
-                var ig = Regex.Match(tail, "src=\"([^\"]*/storage/images/[^\"]+)\"");
+                // Do 2026-11-28: javchat.blog bo /storage/images/, thumbnail gio la
+                // <img src="https://<host>/media-cache/p1/<hash>-480.webp" srcset=...>
+                // => phai khop ca /media-cache/ neu khong list ra picture rong (loi anh).
+                var ig = Regex.Match(tail,
+                    "src=\"([^\"]*(?:/storage/images/|/media-cache/)[^\"]*)\"");
                 if (ig.Success)
                 {
                     string v = ig.Groups[1].Value;
