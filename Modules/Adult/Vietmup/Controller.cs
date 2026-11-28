@@ -5,6 +5,7 @@ using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
 using System;
+using System.Net.Http;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -279,10 +280,14 @@ public class VietmupController : BaseSisiController
         return tags;
     }
 
+    // cache RAM tinh: recomends (playlist player) cắt từ trang detail lúc resolve links
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime at, List<PlaylistItem> rel)> _relCache = new();
+    static readonly TimeSpan RelTtl = TimeSpan.FromHours(3);
+
     // value trong dict có tiền tố loại nguồn: "hls|<url>", "mp4|<url>", "abyss|<url>"
     async Task<Dictionary<string, string>> ResolveLinksAsync(string uri)
     {
-        string memKey = ipkey($"vietmup:view:v2:{uri}");
+        string memKey = ipkey($"vietmup:view:v4:{uri}");
         if (hybridCache.TryGetValue(memKey, out Dictionary<string, string> cache)
             && cache != null && cache.Count > 0)
             return cache;
@@ -317,7 +322,37 @@ public class VietmupController : BaseSisiController
                 else if (kind == "direct")
                     links.TryAdd(key, "mp4|" + url);
                 else if (kind == "embed")
-                    continue;   // iframe bên thứ ba: không resolve được
+                {
+                    // Blogger: video.g?token= -> batchexecute lấy URL googlevideo
+                    // (công thức F14 bên mbbg — URL nhúng trong trang video.g đã 403).
+                    // Embed còn lại (emb.cd-vs.com — shell không player JS) bỏ.
+                    string token = url.Contains("blogger.com", StringComparison.OrdinalIgnoreCase)
+                        ? VietmupTo.BloggerToken(url) : null;
+
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        string bresp = await Http.Post(
+                            VietmupTo.BloggerBatchUrl,
+                            VietmupTo.BloggerBatchBody(token),
+                            headers: HeadersModel.Init(
+                                ("User-Agent", VietmupTo.ChromeUA),
+                                ("Referer", "https://www.blogger.com/"),
+                                ("X-Same-Domain", "1")
+                            ),
+                            timeoutSeconds: 15,
+                            httpversion: 1);
+
+                        var bstreams = VietmupTo.BloggerFormats(bresp ?? "");
+                        foreach (var (blabel, bu) in bstreams)
+                        {
+                            string bkey = blabel;
+                            int bn = 2;
+                            while (links.ContainsKey(bkey))
+                                bkey = blabel + " " + bn++;
+                            links.TryAdd(bkey, "blogger|" + bu);
+                        }
+                    }
+                }
                 else
                     links.TryAdd(key, "hls|" + url);
             }
@@ -337,8 +372,33 @@ public class VietmupController : BaseSisiController
         if (links.Count == 0)
             return null;
 
-        hybridCache.Set(memKey, links, cacheTime(20));
+        // recomends cho player: cắt luôn từ pageHtml vừa fetch (nếu có)
+        if (!string.IsNullOrEmpty(pageHtml))
+        {
+            var rel = VietmupTo.PlaylistRelated("vietmup/vidosik", pageHtml);
+            if (rel.Count > 0)
+                _relCache[uri] = (DateTime.UtcNow, rel);
+        }
+
+        // URL googlevideo (blogger) do Google cấp theo phiên và chết sau ~15 phút
+        // (đo 2026-11-28: URL 18 phút tuổi -> 403, URL vừa cấp -> 206) nên cache
+        // ngắn như mbbg (5 phút). Link hls/abyss/mp4 khác không bị ảnh hưởng.
+        hybridCache.Set(memKey, links, cacheTime(5));
         return links;
+    }
+
+    List<PlaylistItem> RecomendsFor(string uri)
+    {
+        if (_relCache.TryGetValue(uri, out var hit)
+            && DateTime.UtcNow - hit.at < RelTtl && hit.rel != null)
+            return hit.rel;
+
+        // popup Genres có thể đã cắt related trước đó -> tái dùng
+        if (_infoCache.TryGetValue(uri, out var info)
+            && DateTime.UtcNow - info.at < InfoTtl && info.rel != null && info.rel.Count > 0)
+            return info.rel;
+
+        return null;
     }
 
     [HttpGet, Staticache(manually: true)]
@@ -352,17 +412,27 @@ public class VietmupController : BaseSisiController
         if (links == null || links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
+        // Shape { qualitys, recomends } như AnySex: sisi.js đọc data.qualitys làm nguồn
+        // phát và data.recomends làm playlist "tiếp theo" trong player.
+        var rel = RecomendsFor(uri);
+
         // Duoi route phai khop dang that cua nguon: app Lampa chi bat hls.js khi
         // URL co `.m3u8` (SISI/plugins/sisi.js applyHlsType). Thieu duoi ->
         // player dua thang URL vao <video> -> "The element has no supported
         // sources" (va tua la khong the). Abyss la mp4 -> di route `.mp4`.
         // Route phải khớp dạng thật: hls.js chỉ bật khi URL có .m3u8 (sisi.js applyHlsType);
         // mp4/abyss đi route .mp4 để <video> nhận file trực tiếp.
-        return Json(links.ToDictionary(k => k.Key, v =>
+        var qualitys = links.ToDictionary(k => k.Key, v =>
         {
             string route = v.Value.StartsWith("hls|", StringComparison.Ordinal) ? "video.m3u8" : "video.mp4";
             return $"{host}/vietmup/{route}?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}";
-        }));
+        });
+
+        return Json(new
+        {
+            qualitys,
+            recomends = rel ?? new List<PlaylistItem>()
+        });
     }
 
     [HttpGet]
@@ -392,11 +462,68 @@ public class VietmupController : BaseSisiController
         if (kind == "abyss")
             return Redirect($"{host}/vietmup/abyss.mp4?p={HttpUtility.UrlEncode(link)}");
 
+        // googlevideo (blogger) phải có User-Agent + Range thì mới trả 200/206;
+        // thiếu UA -> 403 text/plain (đo 2026-11-28 với URL lấy từ batchexecute).
+        // `/proxy/` của Lampac bị 403 ở host này -> stream thẳng bằng HttpClient.
+        if (kind == "blogger")
+            return await BloggerStreamAsync(link);
+
         var headers = httpHeaders(init, HeadersModel.Init(
             ("User-Agent", VietmupTo.ChromeUA),
             ("Referer", VietmupTo.SiteHost + "/")
         ));
         return Redirect(HostStreamProxy(link, headers));
+    }
+
+
+    // Passthrough googlevideo (blogger): gửi UA + Range, KHÔNG qua /proxy/.
+    // Host này từ chối request không có User-Agent (403 text/plain) và không nhận
+    // link proxy của Lampac (đo 2026-11-28). Range được chuyển tiếp để app tua được.
+    static readonly HttpClient bloggerClient = new HttpClient
+    {
+        Timeout = TimeSpan.FromSeconds(40)
+    };
+
+    async Task<ActionResult> BloggerStreamAsync(string url)
+    {
+        if (string.IsNullOrEmpty(url) || !url.StartsWith("https://", StringComparison.Ordinal))
+            return OnError("stream_links", refresh_proxy: true);
+
+        var ctx = HttpContext;
+        string range = ctx.Request.Headers["Range"].ToString();
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.TryAddWithoutValidation("User-Agent", VietmupTo.ChromeUA);
+        if (!string.IsNullOrEmpty(range))
+            req.Headers.TryAddWithoutValidation("Range", range);
+
+        using var resp = await bloggerClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
+        if (!resp.IsSuccessStatusCode)
+        {
+            Console.WriteLine($"Vietmup: blogger {(int)resp.StatusCode}");
+            return OnError("stream_links", refresh_proxy: true);
+        }
+
+        ctx.Response.StatusCode = (int)resp.StatusCode;
+        ctx.Response.ContentType = resp.Content.Headers.ContentType?.ToString() ?? "video/mp4";
+        ctx.Response.Headers["Accept-Ranges"] = "bytes";
+
+        if (resp.Content.Headers.ContentRange != null)
+            ctx.Response.Headers["Content-Range"] = resp.Content.Headers.ContentRange.ToString();
+        if (resp.Content.Headers.ContentLength.HasValue)
+            ctx.Response.ContentLength = resp.Content.Headers.ContentLength.Value;
+
+        await using var input = await resp.Content.ReadAsStreamAsync(ctx.RequestAborted);
+        byte[] buf = new byte[65536];
+        while (true)
+        {
+            int n = await input.ReadAsync(buf.AsMemory(0, buf.Length), ctx.RequestAborted);
+            if (n <= 0)
+                break;
+            await ctx.Response.Body.WriteAsync(buf.AsMemory(0, n), ctx.RequestAborted);
+        }
+
+        return new EmptyResult();
     }
 
     [HttpGet]

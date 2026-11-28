@@ -65,7 +65,30 @@ Trang watch/films: `<button data-server-index data-server-type data-server-url>`
 | `m3u8`, `hls` | HLS `/api/stream?t=…` → `video.m3u8` qua proxy (Referer site) |
 | `direct` | mp4 → `video.mp4` |
 | `abyss` | `player.abyssplayer.com/<slug>` → `/vietmup/abyss.mp4` (Abyss.cs) |
-| `embed` | iframe bên thứ ba → bỏ |
+| `embed` (Blogger `video.g?token=`) | token → batchexecute rpc `WcwnYd` → formats googlevideo (`Google 360p/720p`) → passthrough `BloggerStreamAsync` |
+| `embed` khác (`emb.cd-vs.com`) | shell không player JS → bỏ |
+
+**Blogger (2026-11-28, công thức F14 bên `Mbbg`)** — trang `video.g` chỉ mang MÃ; URL
+googlevideo nhúng sẵn trong trang **đã chết** (403 mọi client). Đường đúng:
+
+```
+video.g?token=<TOKEN>
+  → POST https://www.blogger.com/_/BloggerVideoPlayerUi/data/batchexecute?rpcids=WcwnYd&source-path=%2Fvideo.g&hl=en-US&rt=c
+    body f.req=[[["WcwnYd","[\"<TOKEN>\",null,0]",null,"generic"]]]&   (X-Same-Domain: 1)
+  → XSSI ")]}'" + <len> + [["wrb.fr","WcwnYd","<json string>"]]
+  → inner [1,null,[[url,[itag]],…]]  (itag 18 = 360p, 22 = 720p)
+```
+
+Bẫy đã đo:
+
+- Response có **nhiều giá trị JSON nối tiếp** → `JsonDocument.Parse` fail (formats rỗng); phải
+  `Utf8JsonReader` + `ParseValue` (đọc 1 giá trị), nếu không sẽ ra 0 quality.
+- URL googlevideo **cần `User-Agent`** (thiếu UA → 403 text/plain 0B) và cần `Range` để có 206;
+  `/proxy/` của Lampac bị 403 ở host này → stream thẳng bằng `HttpClient` (`BloggerStreamAsync`),
+  chuyển tiếp `Range` + `Content-Range` để app tua được.
+- URL gắn IP và **chết sau ~15 phút** (đo: URL 18 phút tuổi → 403, URL vừa cấp → 206) →
+  cache resolve của vidosik hạ còn **5 phút** (giống `Mbbg`).
+
 
 Trang tập phim ngắn: `data-manifest-url` (HLS) / `data-direct-url` (mp4) trên `div[data-drama-player]`.
 

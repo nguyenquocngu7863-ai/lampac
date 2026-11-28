@@ -175,6 +175,117 @@ public static class VietmupTo
         return m.Success ? m.Groups[1].Value : null;
     }
 
+    // ===== SERVER "Google" (blogger) — công thức F14 của mbbg =====
+    // video.g?token= chỉ mang MÃ; URL googlevideo nhúng sẵn trong trang video.g
+    // đã chết: 403 với mọi client/UA, kể cả Chrome thật (đo 2026-11-28).
+    // Đường đúng: token -> batchexecute rpc WcwnYd -> danh sách formats MP4
+    // (itag 18 = 360p, 22 = 720p). URL đó gắn IP + hết hạn ~8h -> cache ngắn.
+    // Embed còn lại (emb.cd-vs.com) là trang shell không có player JS -> bỏ.
+    public static string BloggerToken(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return null;
+
+        var m = Regex.Match(url, @"[?&]token=([^&]+)", RegexOptions.IgnoreCase);
+        return m.Success ? HttpUtility.UrlDecode(m.Groups[1].Value) : null;
+    }
+
+    public static string BloggerBatchUrl =
+        "https://www.blogger.com/_/BloggerVideoPlayerUi/data/batchexecute"
+        + "?rpcids=WcwnYd&source-path=%2Fvideo.g&hl=en-US&rt=c";
+
+    // f.req=[[[["WcwnYd","[\"<TOKEN>\",null,0]",null,"generic"]]]]&
+    public static string BloggerBatchBody(string token)
+    {
+        string inner = "[\"" + token + "\",null,0]";
+        string fReq = "[[[\"WcwnYd\"," + System.Text.Json.JsonSerializer.Serialize(inner)
+            + ",null,\"generic\"]]]";
+        return "f.req=" + HttpUtility.UrlEncode(fReq) + "&";
+    }
+
+    // Response là XSSI: ")]}'" + "\n\n" + <len> + "\n" + JSON.
+    // JSON: [["wrb.fr","WcwnYd","<json dạng string>"], …]
+    // inner: [1, null, [[url,[itag]], …], thumb, "BLOGGER-video-…", id]
+    public static List<(string label, string url)> BloggerFormats(string resp)
+    {
+        var list = new List<(string, string)>();
+        if (string.IsNullOrEmpty(resp))
+            return list;
+
+        try
+        {
+            string body = resp;
+            int p = body.IndexOf(")]}'", StringComparison.Ordinal);
+            if (p >= 0)
+                body = body.Substring(p + 4);
+
+            int s = body.IndexOf('[');
+            if (s < 0)
+                return list;
+            body = body.Substring(s);
+
+            // Response XSSI có thể chứa NHIỀU giá trị JSON nối tiếp
+            // ("…]\n<len>\n[…]") -> đọc đúng 1 giá trị (ParseValue), không Parse cả chuỗi.
+            var rd = new System.Text.Json.Utf8JsonReader(
+                System.Text.Encoding.UTF8.GetBytes(body));
+            using var root = System.Text.Json.JsonDocument.ParseValue(ref rd);
+            if (root.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array
+                || root.RootElement.GetArrayLength() == 0)
+                return list;
+
+            // [["wrb.fr","WcwnYd","<json dạng string>"], …] — lấy phần tử đầu tiên
+            // có chuỗi inner (rpc trả về đúng 1 phần tử; phần còn lại là bookkeeping).
+            string inner = null;
+            foreach (var part in root.RootElement.EnumerateArray())
+            {
+                if (part.ValueKind == System.Text.Json.JsonValueKind.Array
+                    && part.GetArrayLength() > 2
+                    && part[2].ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    inner = part[2].GetString();
+                    if (!string.IsNullOrEmpty(inner))
+                        break;
+                }
+            }
+            if (string.IsNullOrEmpty(inner))
+                return list;
+
+            var rd2 = new System.Text.Json.Utf8JsonReader(
+                System.Text.Encoding.UTF8.GetBytes(inner));
+            using var doc = System.Text.Json.JsonDocument.ParseValue(ref rd2);
+            var fmts = doc.RootElement[2];
+            if (fmts.ValueKind != System.Text.Json.JsonValueKind.Array)
+                return list;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var it in fmts.EnumerateArray())
+            {
+                if (it.ValueKind != System.Text.Json.JsonValueKind.Array
+                    || it.GetArrayLength() < 2)
+                    continue;
+
+                string url = it[0].GetString();
+                int itag = it[1][0].GetInt32();
+
+                if (string.IsNullOrEmpty(url) || !seen.Add(itag.ToString()))
+                    continue;
+
+                string q = itag switch
+                {
+                    37 => " 1080p",
+                    22 => " 720p",
+                    18 => " 360p",
+                    _ => " itag " + itag,
+                };
+
+                list.Add(("Google" + q, url));
+            }
+        }
+        catch { }
+
+        return list;
+    }
+
     // Trang tập phim ngắn: <div data-drama-player data-manifest-url="/api/stream?t=..." data-direct-url="">
     public static (string manifest, string direct) DramaManifest(string html)
     {
