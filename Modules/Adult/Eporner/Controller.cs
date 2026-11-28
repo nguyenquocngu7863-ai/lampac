@@ -4,6 +4,8 @@ using Shared.Attributes;
 using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
+using Shared.PlaywrightCore;
+using Microsoft.Playwright;
 using Shared.Services.HTTP;
 using Shared.Services.Hybrid;
 using System;
@@ -319,18 +321,33 @@ public class EpornerController : BaseSisiController
         if (!string.IsNullOrEmpty(html) && html.Length > 2000)
             return html;
 
-        try
+        // view-source khong chay JS; eporner co trang detail can DOM that (vid/hash) ->
+        // mo bang Chromium headless roi lay ContentAsync.
+        if (Chromium.Status != PlaywrightStatus.disabled)
         {
-            string pw = null;
-            await PlaywrightHttp.GetSpan(init.plugin, init.cors(url, httpHeaders(init), requestInfo), span =>
+            try
             {
-                pw = span.ToString();
-            }, httpHeaders(init), proxy_data);
+                using var browser = new PlaywrightBrowser();
+                var page = await browser.NewPageAsync(init.plugin, new Dictionary<string, string>
+                {
+                    ["Accept-Language"] = "en-US,en;q=0.9"
+                }, keepopen: true, imitationHuman: true);
 
-            if (!string.IsNullOrEmpty(pw) && pw.Length > 500)
-                return pw;
+                if (page != null)
+                {
+                    await page.GotoAsync(url, new PageGotoOptions
+                    {
+                        Timeout = 45_000,
+                        WaitUntil = WaitUntilState.DOMContentLoaded
+                    });
+                    await page.WaitForTimeoutAsync(1500);
+                    string dom = await page.ContentAsync();
+                    if (!string.IsNullOrEmpty(dom) && dom.Length > 500)
+                        return dom;
+                }
+            }
+            catch { }
         }
-        catch { }
 
         return html;
     }

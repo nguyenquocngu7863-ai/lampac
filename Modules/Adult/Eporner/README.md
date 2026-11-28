@@ -29,4 +29,6 @@
   (XOR ra `https://www.eporner.com/`) ⇒ HTTP thuần không lấy được gì.
 - Đã thêm `FetchTextAsync` (HTTP trước, sau đó `PlaywrightHttp.GetSpan` với Chromium của
   Lampac) và cho `StreamLinks` nhận delegate fetch dự phòng (trang detail + `xhr/video`).
-- Verify: `/epr` 59 item, `/vidosik` 200 (`qualitys.720p`).
+- Verify: `/epr` 59 item, `/vidosik` 200 (`qualitys.480p/720p`) — **một số video** vẫn
+  `stream_links` khi trang detail bị cloak (Chromium headless nhận trang rỗng), cache lỗi 20'
+  giữ nguyên trạng thái đó; thử video khác hoặc chờ cache hết hạn.
