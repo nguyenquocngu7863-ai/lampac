@@ -37,7 +37,7 @@ public class PorntrexController : BaseSisiController
 
             List<PlaylistItem> playlists = null;
 
-            await httpHydra.GetSpan(PorntrexTo.Uri(init.host, search, sort, c, pg), span =>
+            await httpHydra.GetSpan(PorntrexTo.Relay(PorntrexTo.Uri(init.host, search, sort, c, pg)), span =>
             {
                 playlists = PorntrexTo.Playlist("ptx/vidosik", span);
             });
@@ -81,7 +81,7 @@ public class PorntrexController : BaseSisiController
         }
 
         string html = null;
-        await httpHydra.GetSpan(pageUrl, span =>
+        await httpHydra.GetSpan(PorntrexTo.Relay(pageUrl), span =>
         {
             html = span.ToString();
         });
@@ -158,7 +158,7 @@ public class PorntrexController : BaseSisiController
         if (playlists == null)
         {
             string html = null;
-            await httpHydra.GetSpan(pageUrl, span =>
+            await httpHydra.GetSpan(PorntrexTo.Relay(pageUrl), span =>
             {
                 html = span.ToString();
             });
@@ -216,7 +216,7 @@ public class PorntrexController : BaseSisiController
                 if (url == null)
                     return OnError("uri");
 
-                await httpHydra.GetSpan(url, span =>
+                await httpHydra.GetSpan(PorntrexTo.Relay(url), span =>
                 {
                     cache.links = PorntrexTo.StreamLinks(span);
                 });
@@ -272,7 +272,7 @@ public class PorntrexController : BaseSisiController
         string html = null;
         try
         {
-            await httpHydra.GetSpan(pageUrl, span => { html = span.ToString(); });
+            await httpHydra.GetSpan(PorntrexTo.Relay(pageUrl), span => { html = span.ToString(); });
         }
         catch { }
 

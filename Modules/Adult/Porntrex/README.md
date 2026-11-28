@@ -57,7 +57,8 @@ play.sh (720p)                                  -> PHÁT ĐƯỢC h264 1280x720 
 
 ## 503 (2026-11-28) — TLS block
 
-- `porntrex.com` chặn TLS .NET từ IP máy ⇒ 503. Fetch qua worker relay
-  (`XNHAU_RELAY`, env riêng `PORNTREX_RELAY`).
+- Site **không chặn Việt Nam** và **không có mirror** khác; lỗi là .NET bị cắt TLS
+  (curl_cffi 200, HttpClient rỗng). **User chốt 2026-11-28: cho phép dùng relay riêng cho
+  module này** ⇒ fetch qua worker relay (`XNHAU_RELAY`, env riêng `PORNTREX_RELAY`).
 - Verify: `/ptx` 85 item, `/vidosik` 200 (`qualitys` 1080p…).
 
