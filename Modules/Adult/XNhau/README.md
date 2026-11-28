@@ -285,3 +285,17 @@ player trắng/không phát. Đo trực tiếp: TLS từ IP máy tới `xnhau.pi
 **Nếu media nằm host khác** (CDN riêng): worker trả `403 host not allowed: <host>` → thêm host đó vào
 allowlist rồi deploy lại: `python3 deploy.py --allow "xnhau.pink,<cdn-host>"`.
 (Đổi domain thì dùng `xnhau-domain.sh`, nó tự truyền `--allow` gồm domain mới + host cũ.)
+
+## Đổi domain 2026-11-28: `xnhau.plus` → `xnhau.ski`
+
+`https://xnhau.plus/` giờ trả **302 → `https://xnhau.ski/`** (200, 362 KB).
+Module dùng `XNHAU_RELAY` cho mọi request nên chỉ đổi `SiteHost` chưa đủ — worker còn
+allowlist cũ và trả `403 host not allowed: xnhau.ski` ⇒ app ra `503 msg:"playlists"`.
+
+Đã sửa: `ModInit.cs` (host + 2 referer), `Service.cs` (`SiteHost` mặc định),
+`Tools/cf-relay/hosts.txt` + `deploy.py --add xnhau.ski` (worker 37 host).
+
+Đo lại (localhost): `/xnhau` **200 · 28 item** (menu 7 dòng, `total_pages` 14432) ·
+`/xnhau/vidosik` 200 → `{720p, 480p}` · `/xnhau/strem` 302 → `/proxy/...`
+**206 Partial Content**, `ftypisom`, 400 KB/184 MB (Range OK) ·
+`/xnhau/genres?uri=` 3 nhóm (Người đăng / Thể loại / Liên quan, `plain:true`).
