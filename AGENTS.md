@@ -68,6 +68,10 @@ Skill môi trường / công cụ:
   nghĩa là bước này đã bị bỏ — coi việc ghi là một phần của "xong".
 - KHÔNG dùng `curl` thường cho request ra site thật — dùng `curl_cffi` impersonate="chrome124"
 - `curl` chỉ hợp lệ: `127.0.0.1`/`localhost`, đo hạ tầng, hoặc đã hết cách
+- **NGÂN SÁCH THỜI GIAN VERIFY ≤ 60 GIÂY/LỆNH** (user chốt 2026-11-28: "wifi nhanh rồi,
+  được là được, không là không"): không `sleep` dài, không chờ 2 phút; lệnh quá ~60 s thì
+  dừng và **báo user test trực tiếp**, đừng ngồi đợi. Restart dùng `lampac nrestart` (tự chờ
+  `/sisi` 200).
 - **"MODULE GỐC" = nhóm A + nhóm C, KHÔNG chỉ 14 module Adult**: nhóm A là 14 module Adult
   của upstream (`BongaCams`, `Chaturbate`, `Ebalovo`, `Eporner`, `HQporner`, `PornHub`,
   `Porntrex`, `Runetki`, `Spankbang`, `Tizam`, `Xhamster`, `Xnxx`, `Xvideos`, `XvideosRED`);
