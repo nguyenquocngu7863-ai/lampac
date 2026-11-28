@@ -137,10 +137,25 @@ public static class XszAvTo
             if (string.IsNullOrEmpty(name))
                 name = "Video " + m.Groups[2].Value;
             string poster = NormalizeMediaUrl(m.Groups[3].Value);
+
+            // The duration badge sits AFTER the poster anchor in the same card:
+            //   <a href="/video/210839"><span class="absolute bottom-1 right-1
+            //   ..."> 3:22:50 </span></a>
+            // Cut the card (up to the next card's aspect-w-16 wrapper) before
+            // matching, otherwise the first duration of the page wins for all.
+            int next = html.IndexOf("aspect-w-16", m.Index + m.Length, StringComparison.OrdinalIgnoreCase);
+            int cut = next > 0 ? next : Math.Min(html.Length, m.Index + 3000);
+            string block = html.Substring(m.Index, cut - m.Index);
+            string time = null;
+            var md = Regex.Match(block, @"<span[^>]*>\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*</span>", RegexOptions.IgnoreCase);
+            if (md.Success)
+                time = md.Groups[1].Value;
+
             list.Add(new PlaylistItem()
             {
                 video = route + "?uri=" + HttpUtility.UrlEncode(pageUrl),
                 name = name,
+                time = time,
                 picture = poster,
                 json = true,
                 bookmark = new Bookmark() { site = "xszav", href = pageUrl, image = poster }

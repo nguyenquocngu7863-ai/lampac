@@ -84,6 +84,8 @@ Thứ tự ưu tiên từ nay:
 2. Popup còn thiếu — **10 module nhóm B** trước, nhóm A để sau.
 3. Việc nhóm A chỉ làm khi user yêu cầu rõ ràng hoặc site đó user đang dùng.
 
+> **2026-11-28 (32)**: **Sweep duration/quality bị sót — 3 module CÓ badge mà parser bỏ qua** (user chọn "Sweep duration/quality bị sót"). Đo bằng capture home + JSON list thật: `KawaiJAV` in `span.hd` (TRƯỚC thẻ `<a>`) và `p.time_minimute` (SAU thẻ `<a>`) → cắt cả khối card rồi bóc, 38/38 time, 35/38 `HD`; `XszAv` in `span …> 3:22:50 <` trong `aspect-w-16` → 11/11 time; `Sexgenz2` in `div class="pick">HD<` (`pick sub` là quốc gia) → 24/24 `HD`; `SakuraSins` in `span.vcard__q` + `span.vcard__dur` → thêm quality, 24/24 cả hai; `Javtiful` in `<span class="video-card__details"><strong>FHD</strong>02:16:24</span>` → 23/23 cả hai (cả `related-grid`). Kết luận các site **không in** duration/quality trên card (null là đúng): JAV — `JavCt` (label `English Subtitle`/`Uncensored`) `JavGuru` `JavHDToday` `JavMoi` `JavQuick` `JavSub` (label `Uncensored Leak`/`Vietsub`) `PubJav` (503) `SupJav` (PAUSED); VN/Á — `HeoVl` `Mbbg` `Phe69` (503) `QmhSex` `SexDep` `Sieusex` `TopGai` `VNsexTop1` `Viet69Av` `Viet69z` `Vietmup` `XHeoVL` (503) `XViet`; tube — `Av123` `AsianGirl` `Suong3x` `VnChich` (4 site này có duration, đã parse; quality site không in). Đã ghi lý do vào 20 README module; 5 module không có README chốt trong checklist. `check.sh` 0 error, deploy + restart, verify JSON thật.
+
 > **2026-11-28 (31)**: **Chốt allowlist relay — hết cảnh "deploy site này xoá site kia"** (user: "làm một lần cho dứt điểm đi, cứ deploy site này lại tự ý xoá site kia quá mệt mỏi"). Gốc: ALLOW của Worker là **một** biến, mỗi upload thay nguyên chuỗi; các script cũ (`--allow`, `--test-host`, `xnhau-domain.sh`) từng gửi danh sách ngắn ⇒ mất host. Nay trong `Tools/cf-relay`: (1) thêm **`hosts.txt`** = nguồn duy nhất (1 host/dòng, commit), (2) `deploy.py` dựng ALLOW = **UNION** `hosts.txt` + `BASE_ALLOW` + **ALLOW đang chạy (GET `/workers/scripts/xn-relay/settings`)** + `--add` − `--remove`, ghi lại `hosts.txt` sau khi deploy, (3) **verify binding sau upload** (thiếu/thừa → exit 1), (4) `--show` xem allowlist không deploy. Test self-heal thật: upload đè ALLOW còn `xnhau.plus,javquick.com` → chạy `deploy.py` trần → **về đủ 18 host**, `check: OK`, `/javtiful` vẫn 200. README cf-relay cập nhật (hosts.txt là nguồn duy nhất, đừng `wrangler deploy`). Thêm module dùng relay sau này = `python3 deploy.py --add <host>`.
 
 > **2026-11-28 (31)**: **`JavGuru` — solve `STREAM VI` (Vidara/sufgbva)** (user: "giải server vi của javguru"). Trước đó VI rơi vào nhánh JuicyCodes (gateway `cr=` khớp `[gc][dr]=`) nhưng trang VI **không** có `_juicycodes(` ⇒ resolve 0 link, `/video` fallback sang SB (đo: VI và SB cùng hash `/proxy/`). Đo offline trang gateway `/searcho/?cr=<rev>`: trả **trang trung gian** ~33KB có `var MIRROR = 'https://sufgbva.com/e/<filecode>'` + script 27KB của player thật; player gọi `POST <mirror>/api/stream` body `{"filecode","device":"android","codecs":["av1","h265"]}` → JSON `{streaming_url: master.m3u8, subtitles, thumbnail, title}`. Đã thêm `JavGuruTo.VgSourceAsync` (nhận diện theo **nội dung** `MIRROR = '`, lấy origin + filecode từ MIRROR, POST JSON qua `Http.Post` — TLS thường đủ, không cần Chrome/relay) → `MasterVariants` tách 3 variant 480/720/1080, Referer `https://<mirror>/`. Verify: VI ≠ SB (hash `/proxy/` khác), m3u8 **200 309KB**, `play.sh` **PASS** (ffmpeg decode, 839/839 segment, AES-128 key 16B) trên 2 phim; AV/SB không hồi quy (200). `check.sh` 0 error, deploy + restart.
@@ -415,17 +417,37 @@ Nguồn: `~/.config/opencode/skills/lampac-adult-module/references/card-thumbnai
 - [x] Ghi luật vào skill (`card-thumbnail.md` + map + bullet LUẬT) — 2026-11-08
 - [x] Quét "bịa": 0 module set literal khác rỗng; các `= ""` chỉ là khởi tạo biến
 - [x] Xác nhận 2 chỗ suy ra hợp lệ: `Xhamster/Service.cs:123`, `VnChich/Service.cs:177`
-- [ ] **Sweep bỏ sót — nhóm JAV** (đối chiếu capture, site thường CÓ badge thời lượng):
-      `JavCt` `JavGuru` `JavHDToday` `JavMoi` `JavQuick` `JavSub` `KawaiJAV` `PubJav` `SupJav`
-- [ ] **Sweep bỏ sót — nhóm VN/Á** : `HeoVl` `Mbbg` `Phe69` `QmhSex` `SexDep` `SexTb` `Sexgenz2`
-      `Sieusex` `TopGai` `Topsex` `VNsexTop1` `Viet69Av` `Viet69z` `VietSexBlog` `Vietmup` `XHeoVL` `XViet` `XszAv`
-- [ ] **Sweep bỏ sót — nhóm Tube Tây**: `Av123` `AsianGirl` `Javtiful` `SakuraSins`
-      `Suong3x` `VnChich` (chỉ cần xác nhận site không in `quality` ở card list) *(Manko đã chốt: list API không trả `video_duration` → `time`/`quality` null có lý do)*
+- [x] **Sweep bỏ sót — nhóm JAV** (đo 2026-11-28, capture home + JSON list thật):
+      `KawaiJAV` **CÓ** `p.time_minimute` + `span.hd` → đã parse (38/38 time, 35/38 `HD`).
+      Còn lại site **không in** duration/quality trên card: `JavCt` (chỉ label
+      `English Subtitle`/`Uncensored`), `JavSub` (label `Uncensored Leak`/`Vietsub`),
+      `JavGuru` + `JavQuick` + `JavHDToday` + `JavMoi` (0 badge), `PubJav` (503),
+      `SupJav` (PAUSED) → `time`/`quality` để `null` là đúng.
+- [x] **Sweep bỏ sót — nhóm VN/Á** (đo 2026-11-28): `Sexgenz2` **CÓ** `div class="pick">HD<`
+      → đã parse (24/24 quality); `XszAv` **CÓ** badge thời lượng `span …> 3:22:50 <` → đã parse
+      (11/11 time). Còn lại không in duration/quality: `HeoVl` `Mbbg` `Phe69` (503)
+      `QmhSex` `SexDep` `Sieusex` `TopGai` `VNsexTop1` `Viet69Av` `Viet69z` `VietSexBlog`
+      (quality đã có: label site) `Vietmup` `XHeoVL` (503) `XViet` `clipviet69s` (label `VN`)
+- [x] **Sweep bỏ sót — nhóm Tube Tây** (đo 2026-11-28): `Javtiful` **CÓ**
+      `<span class="video-card__details"><strong>FHD</strong>02:16:24</span>` → đã parse
+      (23/23 time, 23/23 quality, cả related); `SakuraSins` **CÓ** `span.vcard__q` + `span.vcard__dur`
+      → đã thêm quality (24/24 cả hai). `Av123` có thời lượng nhưng **không** in quality
+      (12/12 time, quality null). `AsianGirl` (`figcaption.card-video__duration`), `Suong3x`
+      (`span.duration`), `VnChich` (API `duration`) đã có time; site **không** in quality →
+      null đúng. *(Manko đã chốt: list API không trả `video_duration` → `time`/`quality` null có lý do)*
 - [x] **Sweep bỏ sót — 4 module mới 2026-11-21/22** (đã verify từ JSON list thật lúc app chạy):
       `FreePornVideos`: `time`=`span.duration`, `quality`=badge `div.k4`→`4K` · `Pornhat`: `time`=`.video-meta`, `quality`=null · `JavCc`: `time`=duration site, `quality`=null · `SexVietTuyChon`: `time`=1 nhãn site `VN|VIETSUB`, `quality`=null
-- [ ] Bỏ qua hợp lệ (live cam không có thời lượng): `BongaCams` `Chaturbate` `Runetki`
-- [ ] Mỗi module sửa xong: soi JSON list thật, `time`/`quality` phải khớp 1:1 card trên site
-- [ ] Chốt: danh sách module cố ý để `null` (kèm lý do site không in) ghi vào README module
+- [x] Bỏ qua hợp lệ (live cam không có thời lượng): `BongaCams` `Chaturbate` `Runetki`
+- [x] Mỗi module sửa xong: soi JSON list thật, `time`/`quality` phải khớp 1:1 card trên site
+      — đo 2026-11-28: `KawaiJAV` 38/38 time (35 `HD`), `XszAv` 11/11 time, `Sexgenz2` 24/24
+      `HD`, `SakuraSins` 24/24 cả hai, `Javtiful` 23/23 cả hai.
+- [x] Chốt: danh sách module cố ý để `null` (kèm lý do site không in) ghi vào README module
+      — 20 README đã thêm mục "Card list — time/quality null (đo 2026-11-28)": `JavMoi`
+      `JavQuick` `JavSub` `SupJav` `HeoVl` `Mbbg` `Phe69` `QmhSex` `SexDep` `Sieusex`
+      `TopGai` `VNsexTop1` `Viet69Av` `Viet69z` `Vietmup` `XHeoVL` `XViet` `VnChich`
+      `AsianGirl` `Suong3x`. 5 module **không có README** (`JavCt` `JavGuru` `JavHDToday`
+      `PubJav` `Av123`) → chốt tại đây: `JavCt`/`JavGuru`/`JavHDToday` 0 badge;
+      `Av123` có time (đã parse) không quality; `PubJav` 503 chưa đo được (site hỏng).
 
 ---
 

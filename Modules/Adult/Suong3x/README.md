@@ -87,3 +87,8 @@ Cách chữa: `RecomendsAsync` → `PlayableAsync` kiểm từng item qua `M3u8A
 4 item/lượt, kết quả (kể cả false) cache RAM `_aliveCache` 6 giờ; item chết bị bỏ khỏi
 `recomends` và `?rel=`. Đo: 10 → **5 item**, 5/5 trả `qualitys`, `?rel=` 5 `tp=1`,
 cold 2.6s → warm 0.002s, `play.sh` MP4 **PASS** (h264 444x250 · 979.4s).
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (duration có (đã parse 40/40), site không in quality) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

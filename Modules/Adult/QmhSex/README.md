@@ -30,3 +30,8 @@ Module Adult route `qmhsex`. Host đổi: `qmhsex.shop` → **`qmhsex.guru`** (2
 ## Đã đo (2026-11-27)
 - `/qmhsex` 34 item `tp=102` · `vidosik` `{qualitys: DP 1/DP 2, recomends: 10}` ·
   `ffprobe` route `DP 1`: h264 720x1280 + aac, decode 6s đầu OK.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

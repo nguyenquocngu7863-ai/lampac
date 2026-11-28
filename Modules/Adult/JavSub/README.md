@@ -132,3 +132,8 @@ Lampa chọn player theo **đuôi URL** (`app.min.js`: `if (/\.m3u8/.test(src))`
 
 - `manifest.json`: module Adult, `dynamic: true` (compile runtime, không cần csproj)
 - `ModInit.cs`: `SisiSettings("JavSub", https://javsub.blog)` — đọc `init.conf` nếu có `JavSub.host`
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (chỉ có label `Uncensored Leak`/`Vietsub`, không có duration/quality) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

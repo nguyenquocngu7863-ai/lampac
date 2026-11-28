@@ -28,3 +28,8 @@ Module Adult route `mbbg`. Site đổi host liên tục: `.gay` → `.hair` → 
 ## Đã đo (2026-11-27)
 - `/mbbg` 20 item · `vidosik` `{qualitys: 360p/720p, recomends}` · `ffprobe` route 720p:
   h264 404x720 + aac 64.9s.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

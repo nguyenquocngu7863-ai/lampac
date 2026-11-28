@@ -32,3 +32,8 @@ cache `xviet:rel:{uri}` 20 phút (dùng chung `GetPageAsync` retry 30s).
   module đã có sẵn `RaceGetAsync` (httpHydra chạy song song `Http.Get`) + retry 30s nên
   vẫn lấy được trang; **không cần relay**.
 - Trang detail không có pornstar/studio (chỉ thể loại + tag) nên popup không có nhóm đó.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

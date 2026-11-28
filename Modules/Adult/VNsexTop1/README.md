@@ -27,3 +27,8 @@ Module Adult route `vnsextop1`. Site SSR (Blade) + Alpine cho block "Xem Thêm".
 
 ## Cache & Build
 - Compile runtime từ `module/Adult/VNsexTop1/` + restart, không cần `dotnet build`.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

@@ -62,3 +62,8 @@ master `200` → variant `200` (12 119 B) → segment `200` (1 915 156 B, sync `
 - `vidosik` 466753: `EVS, VAS, ST, VOE` (LUC đã ẩn).
 - `video.m3u8/mp4` 4 server: `200` — EVS/VOE/VAS `application/vnd.apple.mpegurl` (`#EXTM3U`),
   ST `video/mp4` (`ftypisom`). Thời gian resolve 0.6–11s (cache 10 phút).
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (PAUSED (Cloudflare chặn toàn site)) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

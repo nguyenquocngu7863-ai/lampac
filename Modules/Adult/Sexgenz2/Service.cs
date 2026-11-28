@@ -86,6 +86,8 @@ public static class Sexgenz2To
             if (row.Contains("/phim/") == false)
                 continue;
 
+            string rowHtml = row.ToString();
+
             string link = row.Match("<a href=\"([^\"]+)\"");
             if (string.IsNullOrWhiteSpace(link) || !link.Contains("/phim/"))
                 continue;
@@ -104,10 +106,19 @@ public static class Sexgenz2To
             if (!string.IsNullOrWhiteSpace(img) && img.StartsWith("/"))
                 img = "https://x.sexgenz.blog" + img;
 
+            // Card in badge chat luong: <div class="pick">HD</div>.
+            // `pick sub` la quoc gia (Việt Nam), `pick time` de trong khi site
+            // khong co thoi luong — chi lay div class chinh xac "pick".
+            string quality = null;
+            var mq = Regex.Match(rowHtml, "<div class=\"pick\">\\s*([^<]{1,12}?)\\s*</div>");
+            if (mq.Success)
+                quality = WebUtility.HtmlDecode(mq.Groups[1].Value).Trim();
+
             var pl = new PlaylistItem()
             {
                 name = WebUtility.HtmlDecode(title).Trim(),
                 video = $"{uri}?uri={WebUtility.UrlEncode(link)}",
+                quality = string.IsNullOrEmpty(quality) ? null : quality,
                 picture = img,
                 json = true,
                 related = true,

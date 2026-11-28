@@ -86,3 +86,8 @@ lampac nstop; rm -rf ~/lampac-run/cache/fdb ~/lampac-run/cache/static; lampac ns
 
 Env `JAVQUICK_RELAY` đã pin trong `termux-run-lampac.sh` / `~/lampac-native/run-lampac.sh`.
 Tắt relay: `JAVQUICK_RELAY=''`.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

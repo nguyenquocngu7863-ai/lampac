@@ -26,6 +26,17 @@ chỉ trong khoảng này mới có link của chính video (12 `/search/videos/
 Cache: `xszav:info:{uri}` 360 phút, `xszav:rel:{uri}` 20 phút; `?rel=` không thêm request
 nào cho `vidosik` (route stream vẫn đọc `xszav:servers:{uri}` như cũ).
 
+## Card list — 3 slot (đo 2026-11-28)
+
+Card in **thời lượng** ở badge góc phải poster (sau thẻ `<a>` chứa ảnh, trong cùng khối
+`aspect-w-16`):
+
+```html
+<a href="/video/210839"><span class="absolute bottom-1 right-1 …"> 3:22:50 </span></a>
+```
+
+→ `time` = `3:22:50`. Site **không** in nhãn chất lượng trên card ⇒ `quality` = `null`.
+
 ## Đã đo (2026-11-24)
 
 - home 11 item · `tp=4289`; `pg2` 11; `search=teen` 11 · `tp=4`; `c=videos/uncensored` 11 · `tp=767`

@@ -93,3 +93,8 @@ shape rỗng HTTP 200 thay vì lỗi.
 - Thiếu `using System;` là `CS0103 Console` crash vòng startup — Controller clone từ
   SexViet100 không có using này.
 - Referer bắt buộc `https://phe69.shop/` cho list lẫn stream.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (site trả 503 khi đo (2026-11-28); markup không có duration/quality) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

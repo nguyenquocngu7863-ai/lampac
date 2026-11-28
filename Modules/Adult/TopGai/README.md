@@ -59,3 +59,8 @@ Clone HeoVl (cùng embed streamforester/vcast).
   (`title`, `url`, `thumbnail_file_url`) → `?rel=<uri>` trả 20 item, `total_pages: 1`.
 - Detail không có tag/diễn viên riêng (chỉ `meta.code`), nên popup chỉ có Thể loại + Liên quan.
 - Cache chip+rel trong RAM 6h theo pageUrl.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

@@ -119,3 +119,8 @@ count, items = d.get("count", 0), d.get("list", [])
 ```
 
 Đọc `items` → luôn 0, kết luận oan "module lỗi".
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

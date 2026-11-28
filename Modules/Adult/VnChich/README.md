@@ -61,3 +61,8 @@ Thẻ lấy động cho popup đến từ `tags` của API chi tiết.
   không có thì thẻ đầu tiên)
 
 Cache detail 30 phút, cache liên quan 180 phút (RAM).
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (API không trả quality ở card list (duration có, đã parse)) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

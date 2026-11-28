@@ -117,12 +117,19 @@ public static class SakuraSinsTo
             if (dm.Success)
                 dur = HttpUtility.HtmlDecode(dm.Groups[1].Value.Trim());
 
+            // Chat luong: <span class="vcard__q" data-q="HD">HD</span>
+            string quality = "";
+            var qm = Regex.Match(b, @"<span class=""vcard__q""[^>]*>([^<]+)</span>");
+            if (qm.Success)
+                quality = HttpUtility.HtmlDecode(qm.Groups[1].Value.Trim());
+
             list.Add(new Shared.Models.SISI.Base.PlaylistItem()
             {
                 video = route + "?uri=" + HttpUtility.UrlEncode(href),
                 name = name,
                 picture = poster,
                 time = dur,
+                quality = quality,
                 json = true,
                 bookmark = new Shared.Models.SISI.Base.Bookmark()
                 {

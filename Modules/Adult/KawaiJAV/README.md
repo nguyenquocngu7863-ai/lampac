@@ -49,6 +49,21 @@ Code cũ dùng `?q=` ⇒ tìm kiếm luôn ra danh sách mặc định.
 | `GET /kawaijav/vidosik?uri=` | `{"HD": url, "SD": url}` |
 | `GET /kawaijav/video?uri=&q=hd\|sd` | 302 → `/proxy/<token>.mp4` |
 
+## Card list — 3 slot (đo 2026-11-28)
+
+Card in cả thời lượng và chất lượng:
+
+```html
+<div class="col-xs-6 col-md-4 image-left">
+  <div class="col_img text-center">
+    <span class="hd">HD</span>                              <!-- quality -->
+    <a href="…/en/watch/<id>/<slug>.html"><img …></a>
+    <div class="position_text"><p class="time_minimute">1:00:35</p></div>  <!-- time -->
+```
+
+`span.hd` nằm **trước** thẻ `<a>`, `p.time_minimute` nằm **sau** ⇒ phải cắt cả khối card
+(từ `image-left` trước anchor tới card kế tiếp) rồi mới bóc, không regex toàn trang.
+
 ## Popup long-press
 
 Trang chi tiết **không có** khối diễn viên riêng. Trong tab thông tin, giữa `Channel:` và

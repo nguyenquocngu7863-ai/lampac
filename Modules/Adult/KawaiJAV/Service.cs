@@ -147,10 +147,31 @@ public static class KawaiJAVTo
             string poster = NormalizeMediaUrl(m.Groups[2].Value);
             if (!string.IsNullOrEmpty(poster) && poster.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
                 poster = "https:" + poster.Substring(5);
+
+            // Card in kem 2 badge: <span class="hd">HD</span> (chat luong, nam
+            // TRUOC the <a>) va <p class="time_minimute">1:00:35</p> (thoi
+            // luong, nam SAU the <a>). Cat ca khoi card (tu "image-left" truoc
+            // anchor toi card ke tiep) roi moi boc.
+            int prev = html.LastIndexOf("image-left", m.Index, StringComparison.OrdinalIgnoreCase);
+            int next = html.IndexOf("image-left", m.Index + m.Length, StringComparison.OrdinalIgnoreCase);
+            int from = prev >= 0 ? prev : m.Index;
+            int cut = next > from ? next : Math.Min(html.Length, m.Index + 4000);
+            string block = html.Substring(from, cut - from);
+
+            string time = null, quality = null;
+            var mt = Regex.Match(block, @"class=""time_minimute""[^>]*>\s*([^<]+?)\s*<", RegexOptions.IgnoreCase);
+            if (mt.Success)
+                time = Clean(mt.Groups[1].Value);
+            var mq = Regex.Match(block, @"<span class=""hd""[^>]*>\s*([^<]+?)\s*<", RegexOptions.IgnoreCase);
+            if (mq.Success)
+                quality = Clean(mq.Groups[1].Value);
+
             list.Add(new PlaylistItem()
             {
                 video = route + "?uri=" + HttpUtility.UrlEncode(pageUrl),
                 name = name,
+                time = string.IsNullOrEmpty(time) ? null : time,
+                quality = string.IsNullOrEmpty(quality) ? null : quality,
                 picture = poster,
                 json = true,
                 bookmark = new Bookmark() { site = "kawaijav", href = pageUrl, image = poster }

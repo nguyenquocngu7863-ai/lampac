@@ -50,3 +50,8 @@ GET /viet69av?rel=<detail>        -> 16 item, tp=1
 GET /viet69av/vidosik?uri=<detail>-> {"qualitys":{"auto":"/proxy/….m3u8"}}
 play.sh                           -> PASS h264 1920x1080 138.9s
 ```
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (chỉ có label `VN` (quốc gia), không có duration/quality) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

@@ -26,6 +26,17 @@ Module Lampac cho `https://sakurasins.com` (JAV/Asian uncensored).
 - **Sort**: `recent` (mặc định), `views`, `rating`, `longest` — đo tại home và category
   (`?sort=views` đổi thứ tự). Search/studio/performer không xác nhận sort → ẩn dòng 2.
 
+## Card list — 3 slot (đo 2026-11-28)
+
+`html` fragment của feed chứa badge ngay trong thẻ `a.vcard__thumb`:
+
+```html
+<span class="vcard__q" data-q="HD">HD</span>   <!-- quality -->
+<span class="vcard__dur">7:42</span>           <!-- time -->
+```
+
+→ parse cả `time` (`vcard__dur`) lẫn `quality` (`vcard__q`). JSON thật 24/24 cả hai.
+
 ## Player
 
 1. Trang detail có `data-mid="<id>"` trên `#player-wrap`.

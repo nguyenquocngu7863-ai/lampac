@@ -21,3 +21,8 @@ Module Adult route `heovl`, displayindex 14.
 - List cache 10p, resolve cache 20p (hybridCache).
 - Copy `.cs` vào `/root/lampac/module/Adult/HeoVl/` + restart, không cần `dotnet build`.
 - Verify: `/heovl?pg=1` có list, `heovl/vidosik?uri=` ra link, `heovl/video.m3u8` 302 về `/proxy/`.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (chỉ có label thể loại `Không Che`/`Việt Nam`/`Vietsub`, không có duration/quality) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

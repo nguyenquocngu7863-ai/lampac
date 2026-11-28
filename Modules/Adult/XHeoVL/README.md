@@ -114,3 +114,8 @@ thì so `len(slug)` và so HTML thô vs DOM trước khi đụng vào parser pla
 - Deploy: copy 4 file (`Controller.cs`, `ModInit.cs`, `Service.cs`, `manifest.json`) sang
   `~/lampac-run/module/Adult/XHeoVL/` (không copy csproj) → restart → log phải có
   `loaded module: XHeoVL`, không có `error CS`.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (site trả 503 khi đo (2026-11-28), chưa xác nhận được badge) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

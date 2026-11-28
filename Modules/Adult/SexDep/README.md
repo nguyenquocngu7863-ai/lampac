@@ -53,3 +53,8 @@ Module Adult route `sexdep`, displayindex 16.
   · `play.sh` **PASS** (41/41 segment, h264 720×1280 + aac, 810 s).
 - Stream Blogger: `sexdep/video.mp4?q=Blogger` → 302 `/proxy/…` → `206 video/mp4` 11 644 349 B,
   `play.sh` **PASS** (`decode 5s đầu ✔ · 5s cuối ✔`, h264 406×720 + aac, 87 s); phim Blogger thứ 2: `206` h264 540×720.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (chỉ có label `Việt Nam` (Blogger), không có duration/quality) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

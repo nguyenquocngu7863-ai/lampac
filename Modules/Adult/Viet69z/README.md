@@ -37,3 +37,8 @@ Module Adult cho nguồn viet69z.to (Việt, WordPress).
 
 ## Cache & Build
 - `hybridCache` resolve 20p. Module compile runtime từ `module/Adult/Viet69z/` + restart.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

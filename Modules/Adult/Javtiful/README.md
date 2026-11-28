@@ -37,6 +37,16 @@ Công thức player: skill `lampac-deobfuscate` (MP4 direct, không cần giải
 - Trang list còn có container `data-endpoint="/vn/foryou/impressions"` + `data-token` (feed gợi ý
   phía client) — **không cần**, server vẫn render + phân trang bình thường.
 
+### Card — 3 slot (đo 2026-11-28)
+
+```html
+<span class="video-card__details"><strong>FHD</strong>02:16:24</span>
+```
+
+→ `quality` = `<strong>` (`FHD`/`HD`), `time` = phần text sau `</strong>` (`02:16:24`).
+Trước 2026-11-28 module chỉ bỏ qua khối này nên JSON trả `null` cả hai; nay 23/23 cả hai
+(related-grid cũng parse cùng khối).
+
 ## Danh mục
 
 - `Thể loại`: **hardcode 21 genre** (`?c=category/{slug}`) — không phụ thuộc parse, không hỏng khi site đổi class.

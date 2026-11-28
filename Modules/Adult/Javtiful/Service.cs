@@ -143,11 +143,27 @@ public static class JavtifulTo
             if (pv.Success)
                 preview = pv.Groups[1].Value;
 
+            // Card in: <span class="video-card__details"><strong>FHD</strong>02:16:24</span>
+            // -> quality = FHD (nhan chat luong site in), time = 02:16:24.
+            string quality = null, dur = null;
+            var dt = Regex.Match(b, @"<span class=""video-card__details"">(.*?)</span>", RegexOptions.Singleline);
+            if (dt.Success)
+            {
+                var mq = Regex.Match(dt.Groups[1].Value, @"<strong>\s*([^<]{1,12}?)\s*</strong>");
+                if (mq.Success)
+                    quality = HttpUtility.HtmlDecode(mq.Groups[1].Value).Trim();
+                var md = Regex.Match(dt.Groups[1].Value, @"(\d{1,2}:\d{2}(?::\d{2})?)");
+                if (md.Success)
+                    dur = md.Groups[1].Value;
+            }
+
             var item = new Shared.Models.SISI.Base.PlaylistItem()
             {
                 video = uri + "?uri=" + HttpUtility.UrlEncode(href),
                 name = name,
                 picture = poster,
+                time = dur,
+                quality = quality,
                 json = true,
                 bookmark = new Shared.Models.SISI.Base.Bookmark()
                 {
@@ -649,7 +665,7 @@ public static class JavtifulTo
         string block = html.Substring(i, Math.Min(80000, html.Length - i));
 
         foreach (Match m in Regex.Matches(block,
-            "<article class=\"video-card\">.*?<a[^>]+href=\"(/vi/video/\\d+/[^\"\\s]+)\"[^>]*class=\"video-card__thumbnail\"[^>]*>.*?<img[^>]+data-front-lazy-src=\"([^\"]+)\"[^>]*>.*?<span class=\"video-card__details\"><strong>[^<]*</strong>([^<]+)</span>.*?<a[^>]+class=\"video-card__title\"[^>]*>([^<]+)</a>",
+            "<article class=\"video-card\">.*?<a[^>]+href=\"(/vi/video/\\d+/[^\"\\s]+)\"[^>]*class=\"video-card__thumbnail\"[^>]*>.*?<img[^>]+data-front-lazy-src=\"([^\"]+)\"[^>]*>.*?<span class=\"video-card__details\"><strong>([^<]*)</strong>([^<]+)</span>.*?<a[^>]+class=\"video-card__title\"[^>]*>([^<]+)</a>",
             RegexOptions.Singleline | RegexOptions.IgnoreCase))
         {
             string href = m.Groups[1].Value.Trim();
@@ -658,8 +674,9 @@ public static class JavtifulTo
             string poster = HttpUtility.HtmlDecode(m.Groups[2].Value.Trim());
             if (poster.StartsWith("/")) poster = SiteHost + poster;
 
-            string dur = HttpUtility.HtmlDecode(m.Groups[3].Value.Trim()).Trim();
-            string title = HttpUtility.HtmlDecode(m.Groups[4].Value.Trim());
+            string quality = HttpUtility.HtmlDecode(m.Groups[3].Value.Trim()).Trim();
+            string dur = HttpUtility.HtmlDecode(m.Groups[4].Value.Trim()).Trim();
+            string title = HttpUtility.HtmlDecode(m.Groups[5].Value.Trim());
             if (string.IsNullOrEmpty(title)) continue;
             if (title.Length > 150) title = title.Substring(0, 147) + "...";
 
@@ -669,7 +686,8 @@ public static class JavtifulTo
                 name = title,
                 video = route + "?uri=" + HttpUtility.UrlEncode(detail),
                 picture = poster,
-                time = dur,
+                time = string.IsNullOrEmpty(dur) ? null : dur,
+                quality = string.IsNullOrEmpty(quality) ? null : quality,
                 json = true,
                 bookmark = new Shared.Models.SISI.Base.Bookmark
                 {

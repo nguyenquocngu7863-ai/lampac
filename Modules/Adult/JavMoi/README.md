@@ -95,3 +95,8 @@ Route **không** có tiền tố `/lite` (`/lite/javmoi` → 404).
   không phải stream. Chạy lại với `PATH=/data/data/com.termux/files/usr/bin:$PATH`.)*
   Lưu ý: `ffprobe` **thẳng vào URL playlist** vẫn báo `not in allowed_segment_extensions` do
   segment qua `/proxy/<hash>` không đuôi — đó là giới hạn của ffprobe, không phải của route.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

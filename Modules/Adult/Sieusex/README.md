@@ -108,3 +108,8 @@ Lưu ý: search không có kết quả → list rỗng → framework trả 503
 - **Liên quan**: `<h2 class="breadcrumb">Phim liên quan</h2>` → `?rel=<uri>`, `total_pages: 1` (10 item).
 - Chip trả URL tuyệt đối (site xoay domain `sieusex.net` → `xemphim3x.pro`/`biphim.net`), `Uri()` giữ nguyên khi `c` bắt đầu `http`.
 - Cache chip+rel trong RAM 6h.
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.

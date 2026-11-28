@@ -34,3 +34,8 @@ Module Adult route `asiangirl`, displayindex 37. Parse tĩnh `httpHydra` + regex
   `list_videos_related_videos_items` + `list_videos_recommended_videos_items`.
 - HLS: AES-128, key URI là file `.ts` 16B — Core proxy rewrite `EXT-X-KEY` nên chạy bình thường.
   `play.sh` → **PASS** (decode 5s đầu/cuối, h264 1280x720).
+
+## Card list — time/quality null (đo 2026-11-28)
+
+Site không in thời lượng/chất lượng trên card list (duration có (đã parse 24/24), site không in quality) ⇒
+`time`/`quality` để `null` là đúng, không bịa hằng số.
