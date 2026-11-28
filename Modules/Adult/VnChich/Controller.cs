@@ -152,7 +152,7 @@ public class VnChichController : BaseSisiController
         if (links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
-        return Json(links);
+        return Json(new { qualitys = links, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]
@@ -258,6 +258,16 @@ public class VnChichController : BaseSisiController
             await MenuAsync(null, null, null, related: true), total_pages: 1);
     }
     #endregion
+
+    // "Tiep theo" trong player: cung API lien quan cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        var det = await DetailAsync(uri);
+        if (det == null)
+            return new List<PlaylistItem>();
+
+        return await RelatedAsync(uri, det) ?? new List<PlaylistItem>();
+    }
 
     static bool IsId(string id)
         => !string.IsNullOrWhiteSpace(id)

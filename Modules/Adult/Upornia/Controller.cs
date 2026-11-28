@@ -127,7 +127,11 @@ public class UporniaController : BaseSisiController
             if (qualitys == null || qualitys.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);
 
-            return e.Success(new StreamItem() { qualitys = qualitys });
+            return e.Success(new StreamItem()
+            {
+                qualitys = qualitys,
+                recomends = await RecomendsAsync(videoId)
+            });
         });
 
         return OnResult(cache);
@@ -214,6 +218,27 @@ public class UporniaController : BaseSisiController
             await MenuAsync(null, null, null), total_pages: 1);
     }
     #endregion
+
+    // "Tiep theo" trong player: cung khoi related cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string videoId)
+    {
+        string key = ipkey($"upornia:rec:{videoId}");
+        if (hybridCache.TryGetValue(key, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string json = await FetchAsync(
+            UporniaTo.RelatedUrl(UporniaTo.SiteHost, videoId, 1),
+            $"{UporniaTo.SiteHost}/videos/{videoId}/");
+
+        var (playlists, _) = UporniaTo.Playlist("upornia/vidosik", json ?? "");
+        if (playlists == null)
+            return new List<PlaylistItem>();
+
+        if (playlists.Count > 0)
+            hybridCache.Set(key, playlists, cacheTime(30));
+
+        return playlists;
+    }
 
     // uri = "/videos/18145559/tarzan-x-shame-of-jane/" hoac URL tuyet doi
     static string VideoId(string uri)

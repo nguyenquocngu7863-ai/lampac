@@ -285,6 +285,15 @@ public class VietSexBlogController : BaseSisiController
         return VietSexBlogTo.ExtractMp4s(html);
     }
 
+    // "Tiep theo" trong player: dung lai cache related cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = VietSexBlogTo.NormalizePageUrl(uri);
+        return pageUrl == null
+            ? new List<PlaylistItem>()
+            : await GetRelatedAsync(pageUrl);
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("vietsexblog/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -308,9 +317,11 @@ public class VietSexBlogController : BaseSisiController
 
         // HLS di route .m3u8, MP4 (Blogger/googlevideo) di route .mp4 —
         // app bao "no EXTM3U delimiter" neu lan lon.
-        return Json(links.ToDictionary(k => k.Key, v =>
+        var qualitys = links.ToDictionary(k => k.Key, v =>
             $"{host}/vietsexblog/{(v.Value.IndexOf(".m3u8", StringComparison.OrdinalIgnoreCase) >= 0 ? "video.m3u8" : "video.mp4")}"
-            + $"?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"));
+            + $"?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

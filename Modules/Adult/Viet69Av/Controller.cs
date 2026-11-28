@@ -108,6 +108,9 @@ public class Viet69AvController : BaseSisiController
             if (stream_links?.qualitys == null || stream_links.qualitys.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);
 
+            stream_links.recomends = Viet69AvTo.PlaylistRelated(
+                "viet69av/vidosik", detail, decodedUri);
+
             return e.Success(stream_links);
         });
 

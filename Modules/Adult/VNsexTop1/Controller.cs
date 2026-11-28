@@ -413,6 +413,31 @@ public class VNsexTop1Controller : BaseSisiController
         }
     }
 
+    // "Tiep theo" trong player: cung ajax suggestions cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = VNsexTop1To.NormalizePageUrl(uri);
+        string slug = SlugFromPage(pageUrl);
+        if (string.IsNullOrEmpty(pageUrl) || string.IsNullOrEmpty(slug))
+            return new List<PlaylistItem>();
+
+        string key = ipkey($"vnsextop1:rec:{slug}");
+        if (hybridCache.TryGetValue(key, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string json = await FetchHtmlAsync(
+            $"{VNsexTop1To.SiteHost}/ajax/suggestions/{slug}",
+            "application/json, text/plain, */*");
+
+        var playlists = VNsexTop1To.Suggestions("vnsextop1/vidosik", json)
+            ?? new List<PlaylistItem>();
+
+        if (playlists.Count > 0)
+            hybridCache.Set(key, playlists, cacheTime(60));
+
+        return playlists;
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("vnsextop1/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -428,8 +453,10 @@ public class VNsexTop1Controller : BaseSisiController
         if (userch)
             return OnResult(links);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
-            $"{host}/vnsextop1/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"));
+        var qualitys = links.ToDictionary(k => k.Key, v =>
+            $"{host}/vnsextop1/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

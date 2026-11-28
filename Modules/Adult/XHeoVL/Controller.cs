@@ -216,6 +216,15 @@ public class XHeoVLController : BaseSisiController
         return dict;
     }
 
+    // "Tiep theo" trong player: dung lai cache related cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = XHeoVLTo.NormalizePageUrl(uri);
+        return pageUrl == null
+            ? new List<PlaylistItem>()
+            : await GetRelatedAsync(pageUrl);
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("xheovl/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -233,7 +242,7 @@ public class XHeoVLController : BaseSisiController
         {
             ["HLS"] = $"{host}/xheovl/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q=HLS"
         };
-        return Json(outDict);
+        return Json(new { qualitys = outDict, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

@@ -244,6 +244,27 @@ public class Viet69zController : BaseSisiController
         }
     }
 
+    // "Tiep theo" trong player: cung khoi related cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = Viet69To.NormalizePageUrl(uri);
+        if (string.IsNullOrEmpty(pageUrl))
+            return new List<PlaylistItem>();
+
+        string key = ipkey($"viet69z:rec:{pageUrl}");
+        if (hybridCache.TryGetValue(key, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string page = await FetchHtmlAsync(pageUrl);
+        var playlists = Viet69To.Related("viet69z/vidosik", page ?? "", pageUrl)
+            ?? new List<PlaylistItem>();
+
+        if (playlists.Count > 0)
+            hybridCache.Set(key, playlists, cacheTime(30));
+
+        return playlists;
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("viet69z/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -259,8 +280,10 @@ public class Viet69zController : BaseSisiController
         if (userch)
             return OnResult(links);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
-            $"{host}/viet69z/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"));
+        var qualitys = links.ToDictionary(k => k.Key, v =>
+            $"{host}/viet69z/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

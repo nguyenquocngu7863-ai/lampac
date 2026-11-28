@@ -270,6 +270,27 @@ public class XVietController : BaseSisiController
         return tokens;
     }
 
+    // "Tiep theo" trong player: cung khoi related cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = XVietTo.NormalizePageUrl(uri);
+        if (string.IsNullOrEmpty(pageUrl))
+            return new List<PlaylistItem>();
+
+        string key = ipkey($"xviet:rec:{pageUrl}");
+        if (hybridCache.TryGetValue(key, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string page = await GetPageAsync(pageUrl);
+        var playlists = XVietTo.Related("xviet/vidosik", page ?? "")
+            ?? new List<PlaylistItem>();
+
+        if (playlists.Count > 0)
+            hybridCache.Set(key, playlists, cacheTime(30));
+
+        return playlists;
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("xviet/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -288,7 +309,7 @@ public class XVietController : BaseSisiController
                 $"{host}/xviet/video.m3u8"
               + $"?uri={HttpUtility.UrlEncode(uri)}&srv={HttpUtility.UrlEncode(server)}";
         }
-        return Json(dict);
+        return Json(new { qualitys = dict, recomends = await RecomendsAsync(uri) });
     }
 
     // ========== RESOLVE: token -> play page -> embed -> jwplayer m3u8 ==========

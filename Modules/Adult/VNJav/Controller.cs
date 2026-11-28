@@ -221,6 +221,26 @@ public class VNJavController : BaseSisiController
         return links;
     }
 
+    // "Tiep theo" trong player: cung khoi related cua popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string key = ipkey($"vnjav:rec:{uri}");
+        if (hybridCache.TryGetValue(key, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string pageUrl = uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? uri : VNJavTo.SiteHost + "/" + uri.Trim('/');
+
+        string html = await FetchTextAsync(pageUrl, ListHeaders());
+        var playlists = VNJavTo.PlaylistRelated("vnjav/vidosik", html ?? "", uri)
+            ?? new List<PlaylistItem>();
+
+        if (playlists.Count > 0)
+            hybridCache.Set(key, playlists, cacheTime(30));
+
+        return playlists;
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("vnjav/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -232,14 +252,16 @@ public class VNJavController : BaseSisiController
         if (links == null || links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
+        var qualitys = links.ToDictionary(k => k.Key, v =>
         {
             // LoadVid = HLS -> cần đuôi .m3u8 để app chọn hls.js;
             // StreamTape = mp4 -> giữ route video trần.
             string route = v.Value.StartsWith("loadvid|", StringComparison.OrdinalIgnoreCase)
                 ? "vnjav/video.m3u8" : "vnjav/video";
             return $"{host}/{route}?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}";
-        }));
+        });
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

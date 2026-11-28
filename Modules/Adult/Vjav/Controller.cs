@@ -323,6 +323,27 @@ public class VjavController : BaseSisiController
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache, null, total_pages: 1);
     }
 
+    // "Tiep theo" trong player: cung khối related của popup.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string id = VideoId(uri);
+        if (string.IsNullOrEmpty(id))
+            return new List<PlaylistItem>();
+
+        string key = ipkey($"vjav:rec:{id}");
+        if (hybridCache.TryGetValue(key, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string json = await GetJsonAsync(VjavTo.Relay(VjavTo.RelatedApiUrl(id)), 15);
+        var playlists = string.IsNullOrEmpty(json) ? null : VjavTo.Playlist(json);
+
+        if (playlists == null || playlists.Count == 0)
+            return new List<PlaylistItem>();
+
+        hybridCache.Set(key, playlists, cacheTime(30));
+        return playlists;
+    }
+
     // ───────── STREAM ─────────
     // /videos/<id>/<dir>/ -> /api/videofile.php?video_id=<id>
     //   -> [{ "format":"_hq.mp4", "video_url":"<MA HOA>" }]
@@ -340,9 +361,11 @@ public class VjavController : BaseSisiController
         if (links == null || links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
-        return Json(links.ToDictionary(k => k.Key,
+        var qualitys = links.ToDictionary(k => k.Key,
             k => $"{host}/vjav/video.mp4?uri={HttpUtility.UrlEncode(uri)}"
-                + $"&q={HttpUtility.UrlEncode(k.Key)}"));
+                + $"&q={HttpUtility.UrlEncode(k.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]
