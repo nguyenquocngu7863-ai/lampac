@@ -157,5 +157,11 @@ vsee <đường-dẫn-ảnh> [prompt] [--model M]
   Source of truth: repo `termux-openchamber-env.sh` → deploy `cp ~/lampac-clean/termux-openchamber-env.sh ~/bin/oc-env-fix`.
 - `proot-distro login ubuntu -- bash -lc 'cd ~/lampac && dotnet build Modules/Adult/<Name>/<Name>.csproj -c Release --nologo'` — build thật (~23 s)
 - `dotnet build ...` trực tiếp trong Termux — **KHÔNG dùng**: máy không có SDK (`dotnet --list-sdks` rỗng)
-- `nstop` / `nstart` / `nrestart` / `nstatus` — điều khiển app (script `/data/data/com.termux/files/usr/bin/lampac`)
+- `nstop` / `nstart` / `nrestart` / `nstatus` — điều khiển app (script `/data/data/com.termux/files/usr/bin/lampac`).
+  Từ 2026-11-28 script **tự chờ sẵn sàng** (poll `/sisi` tới khi 200, in tiến độ, trả về ngay):
+  **KHÔNG dùng `sleep 40/60` thủ công nữa**. Tùy biến: `LAMPAC_READY_PATH=/vietmup`,
+  `LAMPAC_READY_TIMEOUT=150`.
+- `nwait [giây]` — chỉ chờ app sẵn sàng (không restart).
+- `nreload <Module>` — copy `*.cs` (+`manifest.json`) từ repo sang `~/lampac-run/module/Adult/<Module>`
+  rồi restart + chờ sẵn sàng, gộp đúng chuỗi "copy → restart → sleep" cũ.
 - `git status --short` — kiểm tra thay đổi
