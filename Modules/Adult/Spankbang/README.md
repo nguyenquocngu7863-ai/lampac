@@ -33,5 +33,9 @@
 
 - `spankbang.com`, `www.`, `ru.` đều trả challenge `Just a moment...`; Chrome thật
   (x.sh headful 16 s) cũng chỉ nhận challenge, relay cũng 403 ⇒ không có đường lấy list.
+- 2026-11-28 (thử theo gợi ý user): mirror **`jp.spankbang.com`** cũng bị **Cloudflare
+  managed challenge** — curl_cffi `403 cf-mitigated: challenge`, Chrome headful 20 s vẫn
+  dừng ở `Just a moment...`. Đây là challenge chứ không phải chặn khu vực ⇒ không có mirror
+  nào cứu được, giữ PAUSED.
 - Đã tắt trong `~/lampac-run/init.conf` (`"Spankbang": { "enable": false }`) để app không
   hiện module trả 503. Bật lại khi Cloudflare nhả.
