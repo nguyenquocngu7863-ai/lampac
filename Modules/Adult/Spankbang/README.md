@@ -37,5 +37,9 @@
   managed challenge** — curl_cffi `403 cf-mitigated: challenge`, Chrome headful 20 s vẫn
   dừng ở `Just a moment...`. Đây là challenge chứ không phải chặn khu vực ⇒ không có mirror
   nào cứu được, giữ PAUSED.
+- 2026-11-28 (đo tiếp): Chrome headful 50 s trên `www.spankbang.com` trả **docHtml rỗng**
+  (`title = www.spankbang.com`), `/api/videos/new/0`, `/new/1/`, `m.spankbang.com` đều
+  **timeout 12 s**; các lần trước là `403 cf-mitigated: challenge`. Đường mạng tới host này
+  không ổn định từ máy ⇒ không có cách server-side nào lấy được list.
 - Đã tắt trong `~/lampac-run/init.conf` (`"Spankbang": { "enable": false }`) để app không
   hiện module trả 503. Bật lại khi Cloudflare nhả.
