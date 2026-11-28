@@ -54,3 +54,19 @@ Module Adult route `av01`, displayindex 82. Site: **av01.tv** (SPA Vite + REST A
 - Segment gốc ở `customers.iw01.xyz` → trả thẳng thì web/TV chết vì CORS; đã chuyển qua `/proxy/` (đo 146/146 segment qua Lampac, 900/993 với 1080p).
 - `access_token` gắn với IP + hết hạn 60 phút; giữ cache playlist ngắn (20 phút).
 - `IP` là IPv6 (Viettel), phải truyền nguyên (không URL-encode dấu `:`) như trình duyệt.
+
+## 2026-11-28 — site đổi domain, 503 "playlists"
+
+- `av01.tv` giờ trả **301 → `https://www.av01.media`** (đo bằng Chrome). Module cũ vẫn gọi
+  host cũ nên list/stream chết (`{"msg":"playlists"}`), dù code không ai sửa từ 27/11.
+- Đã đổi `Av01To.SiteHost`, `manifest.site`, `ModInit` (host + Referer) và `host` trong
+  `~/lampac-run/current.conf` sang `https://www.av01.media`.
+- List/menu đi qua worker relay (`Av01To.Relay()`, env `AV01_RELAY` / `XNHAU_RELAY`) vì host
+  mới chặn TLS .NET; host đã có trong `Tools/cf-relay/hosts.txt`.
+- **Bẫy mới**: playlist API ký `access_token` theo **IP của máy gọi**. Đi qua relay thì token
+  bind IP worker Cloudflare → segment trả `403 Access Denied: IP Validation Failed`.
+  `PlaylistJsonAsync` vì vậy lấy playlist bằng Chromium (Playwright, cùng IP nhà) rồi mới
+  fallback HTTP trực tiếp, cuối cùng mới tới relay.
+- Đo: `/av01` 200 · 48 item · tp 209; `/av01/vidosik` 200; segment 200 (643 KB);
+  `play.sh` **PHÁT ĐƯỢC** (ffmpeg decode 5 s đầu OK).
+- "Liên quan" chốt 1 trang (`?rel=&pg=2` rỗng) theo hợp đồng popup.

@@ -37,7 +37,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     void updateConf()
     {
-        conf = ModuleInvoke.Init("Av01", new SisiSettings("Av01", "https://av01.tv")
+        conf = ModuleInvoke.Init("Av01", new SisiSettings("Av01", "https://www.av01.media")
         {
             displayindex = 82,
             streamproxy = true,
@@ -46,11 +46,11 @@ public class ModInit : IModuleLoaded, IModuleSisi
             stream_access = "apk",
             headers_stream = HeadersModel.Init(
                 ("User-Agent", Av01To.ChromeUA),
-                ("Referer", "https://av01.tv/")
+                ("Referer", "https://www.av01.media/")
             ).ToDictionary(),
             headers_image = HeadersModel.Init(
                 ("User-Agent", Av01To.ChromeUA),
-                ("Referer", "https://av01.tv/")
+                ("Referer", "https://www.av01.media/")
             ).ToDictionary()
         });
     }

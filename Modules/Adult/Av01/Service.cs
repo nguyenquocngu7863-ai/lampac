@@ -10,7 +10,29 @@ namespace Av01;
 
 public static class Av01To
 {
-    public const string SiteHost = "https://av01.tv";
+    public const string SiteHost = "https://www.av01.media";
+    // av01.tv 301 -> www.av01.media; host moi chan TLS .NET tu IP may (curl_cffi van 200)
+    // -> GET JSON di qua worker relay (env AV01_RELAY / XNHAU_RELAY).
+    static readonly string relayBase = System.Environment.GetEnvironmentVariable("AV01_RELAY")?.TrimEnd('/')
+        ?? System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
+
+    public static string Relay(string url)
+    {
+        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url)
+            || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return url;
+        if (url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
+            return url;
+        try
+        {
+            var u = new Uri(url);
+            if (!u.Host.EndsWith("av01.media", StringComparison.OrdinalIgnoreCase))
+                return url;
+            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
+        }
+        catch { return url; }
+    }
+
     public const string GeoUrl = "https://files.iw01.xyz/edge/geo.js?json";
     public const string ImgHost = "https://img1.iw01.xyz";
     public const string Lang = "vn";

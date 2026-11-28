@@ -4,6 +4,9 @@ using Shared.Attributes;
 using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
+using Shared.Services.HTTP;
+using Shared.PlaywrightCore;
+using Microsoft.Playwright;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -104,11 +107,11 @@ public class Av01Controller : BaseSisiController
 
             if (data == null)
             {
-                await httpHydra.GetSpan(url, span => { res = span.ToString(); }, addheaders: headers);
+                await httpHydra.GetSpan(Av01To.Relay(url), span => { res = span.ToString(); }, addheaders: headers);
             }
             else
             {
-                await httpHydra.PostSpan(url, data, span => { res = span.ToString(); }, addheaders: headers);
+                await httpHydra.PostSpan(Av01To.Relay(url), data, span => { res = span.ToString(); }, addheaders: headers);
             }
 
             return res;
@@ -254,19 +257,24 @@ public class Av01Controller : BaseSisiController
 
         if (pg < 1) pg = 1;
 
+        // "Liên quan" la 1 trang (hop dong popup: ?rel=&pg=2 phai rong).
+        if (pg > 1)
+            return PlaylistResult(new List<PlaylistItem>(), true,
+                await MenuAsync(null, "latest"), total_pages: 1);
+
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
             ipkey($"av01:rel:{id}:{pg}"), 20, async e =>
         {
             string json = await GetJsonAsync(Av01To.SimilarsUrl(id, pg));
             var pl = Av01To.Playlist(json, "av01/vidosik", host);
-            return e.Success((pl, Av01To.Pages(json)));
+            return e.Success((pl, 1));
         });
 
         if (!cache.IsSuccess)
             return OnError(cache.ErrorMsg);
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            await MenuAsync(null, "latest"), total_pages: cache.Value.total_pages);
+            await MenuAsync(null, "latest"), total_pages: 1);
     }
 
     // ---- vidosik ----
@@ -402,7 +410,7 @@ public class Av01Controller : BaseSisiController
         try
         {
             string res = null;
-            await httpHydra.GetSpan(url, span => { res = span.ToString(); },
+            await httpHydra.GetSpan(Av01To.Relay(url), span => { res = span.ToString(); },
                 addheaders: HeadersModel.Init(
                     ("User-Agent", Av01To.ChromeUA),
                     ("Referer", Av01To.SiteHost + "/")
@@ -413,6 +421,58 @@ public class Av01Controller : BaseSisiController
         {
             return null;
         }
+    }
+
+    // Playlist API ky access_token theo IP cua may GOI no. Di qua relay (worker) thi token
+    // bind IP worker -> lay segment bi "Access Denied: IP Validation Failed". Phai goi tu IP
+    // nha may bang Chromium (TLS that), doc thang body JSON cua response.
+    async Task<string> PlaylistJsonAsync(string url)
+    {
+        if (Chromium.Status != PlaywrightStatus.disabled)
+        {
+            try
+            {
+                using var browser = new PlaywrightBrowser();
+                var page = await browser.NewPageAsync(init.plugin, new Dictionary<string, string>
+                {
+                    ["Accept-Language"] = "en-US,en;q=0.9",
+                    ["Referer"] = Av01To.SiteHost + "/"
+                }, keepopen: true, imitationHuman: true);
+
+                if (page != null)
+                {
+                    var resp = await page.GotoAsync(url, new PageGotoOptions
+                    {
+                        Timeout = 45_000,
+                        WaitUntil = WaitUntilState.DOMContentLoaded
+                    });
+
+                    if (resp != null)
+                    {
+                        string body = await resp.TextAsync();
+                        if (!string.IsNullOrEmpty(body) && body.Contains("\"src\""))
+                            return body;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        string direct = null;
+        try
+        {
+            await httpHydra.GetSpan(url, span => { direct = span.ToString(); },
+                addheaders: HeadersModel.Init(
+                    ("User-Agent", Av01To.ChromeUA),
+                    ("Referer", Av01To.SiteHost + "/"),
+                    ("Accept", "application/json, text/plain, */*")));
+        }
+        catch { }
+
+        if (!string.IsNullOrEmpty(direct) && direct.Contains("\"src\""))
+            return direct;
+
+        return await GetTextAsync(url);
     }
 
     public sealed class Variant
@@ -466,7 +526,7 @@ public class Av01Controller : BaseSisiController
         if (geo == null)
             return null;
 
-        string plJson = await GetTextAsync(Av01To.PlaylistUrl(id, geo.Value.expires, geo.Value.ip, geo.Value.token));
+        string plJson = await PlaylistJsonAsync(Av01To.PlaylistUrl(id, geo.Value.expires, geo.Value.ip, geo.Value.token));
         if (string.IsNullOrEmpty(plJson))
             return null;
 
@@ -495,6 +555,7 @@ public class Av01Controller : BaseSisiController
         {
             return null;
         }
+
 
         var result = ParseMaster(master);
         if (result.Count > 0)
