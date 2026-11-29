@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Playwright;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Shared;
 using Shared.Attributes;
 using Shared.Models.Base;
 using Shared.Models.Templates;
+using Shared.PlaywrightCore;
 using Shared.Services;
 using System;
 using System.Collections.Generic;
@@ -129,7 +131,7 @@ public class VidCoreController : BaseENGController
         if (hybridCache.TryGetValue(memKey, out List<ResolvedStream> cached) && cached?.Count > 0)
             return cached;
 
-        List<ResolvedStream> resolved = await ResolveHttp(tmdbId, season, episode, mediaType);
+        List<ResolvedStream> resolved = await ResolveBrowser(tmdbId, season, episode, mediaType);
 
         if (resolved == null || resolved.Count == 0)
         {
@@ -367,6 +369,85 @@ public class VidCoreController : BaseENGController
 
         Console.WriteLine($"VidCore: {resolved.Count}/{servers.Count} streams ({mediaType}:{tmdbId})");
         return resolved;
+    }
+
+    /// <summary>
+    /// 2026-11-29: chuỗi enc-dec cũ đã chết — vidcore.io trả 404 "Route POST:/APA91... not found"
+    /// cho cả stage1 lẫn servers, nên dec-vidcore chỉ còn trả 500 "unable to authenticate".
+    /// Player giờ là Next.js + bảo vệ VFM3/VFS3 (vm-key-v2), không còn endpoint HTTP gọi thẳng.
+    /// Dùng Chrome (Playwright) mở đúng trang và bắt request master.m3u8 như chính trình duyệt.
+    /// </summary>
+    async Task<List<ResolvedStream>> ResolveBrowser(long tmdbId, short season, short episode, string mediaType)
+    {
+        string host = init.host.TrimEnd('/');
+        string watchUrl = season > 0
+            ? $"{host}/tv/{tmdbId}/{season}/{Math.Max(episode, (short)1)}"
+            : $"{host}/movie/{tmdbId}";
+
+        try
+        {
+            using var browser = new PlaywrightBrowser();
+            var page = await browser.NewPageAsync(init.plugin, new Dictionary<string, string>
+            {
+                ["User-Agent"] = Http.UserAgent,
+                ["Referer"] = $"{host}/"
+            }, proxy: proxy_data, keepopen: false);
+            if (page == null)
+            {
+                Console.WriteLine($"VidCore: Playwright không mở được page ({mediaType}:{tmdbId})");
+                return null;
+            }
+
+            string found = null;
+            page.Request += (_, req) =>
+            {
+                try
+                {
+                    string u = req.Url;
+                    if (found == null && u.Contains(".m3u8") && !u.Contains("vidcore.io/_protection"))
+                        found = u;
+                }
+                catch { }
+            };
+
+            await page.GotoAsync(watchUrl, new PageGotoOptions
+            {
+                Timeout = 30000,
+                WaitUntil = WaitUntilState.DOMContentLoaded
+            });
+
+            // Một số bản player không tự play khi headless → bấm play từ JS cho chắc.
+            for (int i = 0; i < 40 && found == null; i++)
+            {
+                try
+                {
+                    await page.EvaluateAsync(@"() => {
+                        document.querySelectorAll('video').forEach(v => { try { v.muted = true; v.play(); } catch (e) {} });
+                    }");
+                }
+                catch { }
+                await Task.Delay(500);
+            }
+
+            if (string.IsNullOrWhiteSpace(found))
+            {
+                Console.WriteLine($"VidCore: Playwright không bắt được master.m3u8 ({mediaType}:{tmdbId}) {watchUrl}");
+                return null;
+            }
+
+            Console.WriteLine($"VidCore: play {found}");
+            var headers = HeadersModel.Init(
+                ("User-Agent", Http.UserAgent),
+                ("Referer", $"{host}/"),
+                ("Accept", "*/*")
+            );
+            return new List<ResolvedStream> { new(found, "VidCore · 4K", headers) };
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"VidCore: Playwright ex {ex.GetType().Name} {ex.Message}");
+            return null;
+        }
     }
     #endregion
 

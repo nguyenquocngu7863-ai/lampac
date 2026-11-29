@@ -1,11 +1,16 @@
 # VidCore (4K)
 
 Nguồn online **VidCore** — `https://vidcore.io`, host embed có biến thể 4K. Module động
-(`dynamic: true`), resolver **thuần HTTP**, **không cần Playwright/Chromium** nên chạy được
-trên Termux kể cả khi browser hỏng.
+(`dynamic: true`).
 
-Cổng này lấy công thức từ `SaurabhKaperwan/CSX` (`CineStream` → `invokeVidcore`) — chỉ dùng
-**luồng API** (facts), không copy code (CSX GPL-3, kho này MIT).
+> **2026-11-29:** resolver thuần HTTP qua `enc-dec.app` **đã chết** — `enc-vidcore`
+> trả URL `/APA91...` mà VidCore giờ đáp `404 Route POST:... not found`, còn
+> `dec-vidcore` trả `500 Decryption error: Unsupported state or unable to authenticate data`.
+> Player đã chuyển sang Next.js + bảo vệ `VFM3`/`VFS3` (`vm-key-v2`). Module giờ dùng
+> **Playwright/Chrome** mở trang và bắt request `master.m3u8` y hệt trình duyệt.
+> `apihost` vì thế **không còn được dùng** (giữ lại trong config chỉ để tương thích).
+
+`vidcore.net` ONLY là trang docs CSR; link player thật vẫn là `vidcore.io/movie/{id}`.
 
 ## Route
 
@@ -17,18 +22,16 @@ Cổng này lấy công thức từ `SaurabhKaperwan/CSX` (`CineStream` → `inv
 ## Luồng resolve
 
 ```
-GET  {host}/movie/{tmdb}            (tv: {host}/tv/{tmdb}/{s}/{e})
-     └─ HTML chứa  \"en\":\"<cipher>\"   (fallback: "en":"<cipher>")
-GET  {apihost}/enc-vidcore?text=<cipher>
-     └─ {result:{servers, stream, token}}
-POST {result.servers}               (header X-CSRF-Token: <token>)
-     └─ ciphertext → POST {apihost}/dec-vidcore {"text":…} → [{name, data}, …]
-mỗi server:
-POST {result.stream}/{data}  → ciphertext → dec-vidcore → {result:{url, tracks[]}}
+PlaywrightBrowser.NewPageAsync("VidCore", UA + Referer, keepopen: false)
+  → page.Request += req => if (req.Url.Contains(".m3u8")) found = req.Url
+  → goto {host}/movie/{tmdb}  (tv: {host}/tv/{tmdb}/{s}/{e})
+  → JS ép <video>.play() nếu headless không tự phát
+  → found = https://<cdn>/vd/<TOKEN>/master.m3u8?s=...   (đã đo: moon.goldenkite.top)
+  → trả 1 quality "VidCore · 4K" = HostStreamProxy(found, headers: UA + Referer)
 ```
 
-Tất cả server được gọi **song song** (`Task.WhenAll`), server chết bị loại, không kéo cả dãy.
 Kết quả cache 15 phút theo key `vidcore:{movie|tv}:{tmdb}:{s}:{e}`.
+Chrome bắt được master **4K 3840x1600** cho `movie/155`; TV `1399/1/1` cũng trả link.
 
 ## Cấu hình
 
