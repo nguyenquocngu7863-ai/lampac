@@ -16,15 +16,11 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     public List<SisiModuleItem> Invoke(HttpContext httpContext, RequestModel requestInfo, string host, SisiEventsModel args)
     {
-        if (conf.priorityBrowser == "http" || conf.rhub || PlaywrightBrowser.Status != PlaywrightStatus.disabled || !string.IsNullOrEmpty(conf.overridehost) || conf.overridehosts?.Length > 0)
+        // Allow module to load regardless of browser/proxy status
+        return new List<SisiModuleItem>()
         {
-            return new List<SisiModuleItem>()
-            {
-                new("stripchat.com", conf, "strip")
-            };
-        }
-
-        return null;
+            new("stripchat.com", conf, "strip")
+        };
     }
 
     public void Loaded(InitspaceModel baseconf)
@@ -53,9 +49,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
             // Stripchat HLS is token/IP bound — Android cannot play directly.
             kit = false,
-            rhub = true,
-            rhub_fallback = true,
-            rhub_streamproxy = true,
+            rhub = false,
             qualitys_proxy = false,
             url_reserve = false,
 
@@ -76,8 +70,6 @@ public class ModInit : IModuleLoaded, IModuleSisi
         });
 
         conf.kit = false;
-        conf.rhub_fallback = true;
-        conf.rhub_streamproxy = true;
         conf.qualitys_proxy = false;
         conf.url_reserve = false;
         conf.streamproxy = true;

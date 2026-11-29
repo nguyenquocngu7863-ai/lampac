@@ -26,37 +26,39 @@ public class StripchatController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("strip")]
-    async public Task<ActionResult> Index(string search, string sort, string c, int pg = 1)
+    async public Task<ActionResult> Index(string search, string sort, int pg = 1)
     {
         if (!string.IsNullOrEmpty(search))
             return OnError("no search", false);
 
-        if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
-            return badInitMsg;
-
-        if (!string.IsNullOrEmpty(c) && !SafeTag.IsMatch(c))
-            c = null;
-
-    rhubFallback:
-        var cache = await InvokeCacheResult($"Stripchat:list:{sort}:{c}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
+        var cache = await InvokeCacheResult($"Stripchat:list:{sort}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
         {
             List<PlaylistItem> playlists = null;
+            string apiUrl = StripchatTo.Uri(init.host, sort, pg);
 
-            await httpHydra.GetSpan(StripchatTo.Uri(init.host, sort, c, pg), span =>
+            await httpHydra.GetSpan(apiUrl, span =>
             {
                 playlists = StripchatTo.Playlist("strip/potok", span);
             });
 
             if (playlists == null || playlists.Count == 0)
-                return e.Fail("playlists", refresh_proxy: true);
+                return e.Fail("playlists");
 
             return e.Success(playlists);
         });
 
-        if (IsRhubFallback(cache))
-            goto rhubFallback;
+        // Get total pages from first request
+        int total_pages = 1;
+        if (cache.IsSuccess && cache.Value != null)
+        {
+            string apiUrl = StripchatTo.Uri(init.host, sort, 1);
+            await httpHydra.GetSpan(apiUrl, span =>
+            {
+                total_pages = StripchatTo.TotalPages(span);
+            });
+        }
 
-        return PlaylistResult(cache, StripchatTo.Menu(host, sort, c));
+        return PlaylistResult(cache, StripchatTo.Menu(host, sort), total_pages: total_pages);
     }
 
 
@@ -64,11 +66,8 @@ public class StripchatController : BaseSisiController
     [Route("strip/potok")]
     async public Task<ActionResult> Vidosik(string baba)
     {
-        if (await IsRequestBlocked(rch: true))
-            return badInitMsg;
-
-    rhubFallback:
-        var cache = await InvokeCacheResult($"stripchat:stream-live-v2:{baba}", 0, jsonContext.DictionaryStringString, async e =>
+        // Live LL-HLS URLs rotate. Never cache.
+        var cache = await InvokeCacheResult($"stripchat:stream-live:{baba}", 0, jsonContext.DictionaryStringString, async e =>
         {
             string url = StripchatTo.StreamLinksUri(init.host, baba);
             if (url == null)
@@ -82,13 +81,10 @@ public class StripchatController : BaseSisiController
             });
 
             if (stream_links == null || stream_links.Count == 0)
-                return e.Fail("stream_links", refresh_proxy: true);
+                return e.Fail("stream_links");
 
             return e.Success(stream_links);
         });
-
-        if (IsRhubFallback(cache))
-            goto rhubFallback;
 
         return OnResult(cache);
     }
