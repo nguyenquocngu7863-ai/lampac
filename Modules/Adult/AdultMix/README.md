@@ -20,13 +20,15 @@ giữ nguyên link phát của module gốc (bấm vào là phát/popup như ch�
   `viet69z`, `viet69av`, `vnchich`, `heovl`, `xviet`, `topgai`, `thichsex`,
   `tangthon`, `suong3x`
 - **JAV**: `javhdtoday`, `javguru`, `javmoi`, `javquick`, `javsub`, `av01`,
-  `javbangers`, `javtiful`, `kawaijav`, `missav`
+  `javbangers`, `javtiful`, `kawaijav`
+  (loại `missav`: mỗi request mở Playwright/Chrome → phình RAM, Android kill Lampac)
 - **Cam**: `bgs`, `runetki` (Stripchat/Chaturbate cần rch nên không gọi server-side)
 
 ## Cách chạy
 
 1. Mỗi request chọn ngẫu nhiên nguồn theo nhóm.
-2. Gọi song song `/{alias}?pg=1` (timeout 5 s/nguồn), trần cả mẻ **4 s**.
+2. Gọi `/{alias}?pg=1`: **tối đa 4 request song song**, trần cả mẻ **4 s**
+   (tránh dồn module nặng làm OOM/Android kill).
 3. Mỗi nguồn lấy ngẫu nhiên 6 item, gộp → khử trùng theo `video` → trộn → tối đa 60.
 4. Cache 1 phút theo `(nhóm, trang, rnd)`.
 

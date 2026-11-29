@@ -25,7 +25,7 @@ public static class AdultMixTo
         ["jav"] = new[]
         {
             "javhdtoday", "javguru", "javmoi", "javquick", "javsub",
-            "av01", "javbangers", "javtiful", "kawaijav", "missav"
+            "av01", "javbangers", "javtiful", "kawaijav"
         },
         ["cam"] = new[]
         {

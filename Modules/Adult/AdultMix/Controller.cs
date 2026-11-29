@@ -32,21 +32,29 @@ public class AdultMixController : BaseSisiController
         {
             string[] sources = AdultMixTo.PickSources(c, pg);
             var all = new List<PlaylistItem>(sources.Length * 6);
+            var sem = new SemaphoreSlim(4, 4);
+
+            // Trần 4s + tối đa 4 request song song: module nặng (Playwright/JAV)
+            // không làm phình RAM/CPU và bị Android kill.
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
 
             var tasks = sources.Select(async a =>
             {
                 try
                 {
-                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    string json = await http.GetStringAsync($"{host}/{a}?pg=1", cts.Token);
-                    lock (all)
-                        AdultMixTo.Collect(json, host, 6, all);
+                    await sem.WaitAsync(cts.Token);
+                    try
+                    {
+                        string json = await http.GetStringAsync($"{host}/{a}?pg=1", cts.Token);
+                        lock (all)
+                            AdultMixTo.Collect(json, host, 6, all);
+                    }
+                    finally { sem.Release(); }
                 }
                 catch { }
             });
 
-            // trần 4s cho cả mẻ (site chậm không kéo cả feed)
-            await Task.WhenAny(Task.WhenAll(tasks), Task.Delay(4000));
+            await Task.WhenAll(tasks);
 
             List<PlaylistItem> snapshot;
             lock (all)
