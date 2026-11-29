@@ -4,7 +4,6 @@ using Shared.Models.Events;
 using Shared.Models.Module;
 using Shared.Models.Module.Interfaces;
 using Shared.Models.SISI.Base;
-using Shared.PlaywrightCore;
 using Shared.Services;
 using System.Collections.Generic;
 
@@ -16,7 +15,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     public List<SisiModuleItem> Invoke(HttpContext httpContext, RequestModel requestInfo, string host, SisiEventsModel args)
     {
-        // Allow module to load regardless of browser/proxy status
+        // Load module bất kể browser/proxy — dữ liệu list đi qua rch khi server bị chặn.
         return new List<SisiModuleItem>()
         {
             new("stripchat.com", conf, "strip")
@@ -36,7 +35,6 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     void updateConf()
     {
-        const string browserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
         const string site = "https://stripchat.com";
 
         conf = ModuleInvoke.Init("Stripchat", new SisiSettings("Stripchat", site)
@@ -47,21 +45,27 @@ public class ModInit : IModuleLoaded, IModuleSisi
             rch_access = "apk,cors",
             stream_access = "apk,cors,web",
 
-            // Stripchat HLS is token/IP bound — Android cannot play directly.
+            // stripchat.com bị chặn TLS từ server -> list phải đi qua client (rch).
+            // Master/playlist nằm trên edge-hls.doppiocdn.* thì server tự fetch được.
             kit = false,
-            rhub = false,
+            rhub = true,
+            rhub_fallback = true,
+            rhub_streamproxy = false,
+
+            // KHÔNG proxy stream: segment CDN trả 404 cho HttpClient/curl
+            // (chỉ browser/player thật qua được), nên playlist rewrite trả URL
+            // segment trực tiếp cho client tự tải.
+            streamproxy = false,
             qualitys_proxy = false,
             url_reserve = false,
 
-            streamproxy = true,
-            rchstreamproxy = "web",
             headers = HeadersModel.Init(
-                ("User-Agent", browserUserAgent),
+                ("User-Agent", StripchatTo.ChromeUA),
                 ("Referer", site + "/"),
                 ("Accept-Language", "en-US,en;q=0.9")
             ).ToDictionary(),
             headers_stream = HeadersModel.Init(
-                ("User-Agent", browserUserAgent),
+                ("User-Agent", StripchatTo.ChromeUA),
                 ("Referer", site + "/"),
                 ("Origin", site),
                 ("Accept", "*/*"),
@@ -69,9 +73,12 @@ public class ModInit : IModuleLoaded, IModuleSisi
             ).ToDictionary()
         });
 
+        // Không cho init.conf/Kit cũ bật lại proxy stream (sẽ chết vì segment 404).
         conf.kit = false;
+        conf.rhub_fallback = true;
+        conf.rhub_streamproxy = false;
+        conf.streamproxy = false;
         conf.qualitys_proxy = false;
         conf.url_reserve = false;
-        conf.streamproxy = true;
     }
 }

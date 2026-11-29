@@ -1,39 +1,74 @@
 # Stripchat
 
-Webcam live sex cam site.
+Webcam live (Stripchat). Route `/strip`.
 
 ## Module info
 
 - **Route**: `/strip`
 - **Site**: `https://stripchat.com`
-- **Type**: Live webcam (HLS streaming)
+- **Type**: live webcam (HLS)
 - **Display index**: 63
 
-## Features
+## Routes
 
-- **Menu 2 tầng**:
-  - Giới tính: Nữ, Cặp đôi, Nam, Chuyển giới
-  - Danh mục: Age (Teen, MILF, Mature...), Ethnicity (Asian, Latina, White...), Body Type, Hair, Popular tags
-- **Stream**: HLS qua proxy (streamproxy = true)
+| route | việc |
+|---|---|
+| `/strip?sort=girls\|men\|couples\|trans&pg=` | danh sách model từ API `/api/front/models` (60/trang) |
+| `/strip/potok?baba=<username>&id=<streamName>` | trả `qualitys` thật (source/960p60/960p/480p/240p) |
+| `/strip/video.m3u8?uri=<variant>` (alias `/strip/hls`) | rewrite playlist MOUFLON → segment URL thật |
 
-## Lưu ý
+## Video thật (đã đo bằng Chrome, không đoán)
 
-- **Chặn direct access**: Stripchat chặn kết nối từ Termux/server IPs. Cần **rhub** (remote hub) để hoạt động.
-- **HLS token-bound**: Stream URL bị bind theo IP, không play trực tiếp trên Android → tự động qua proxy.
-- **Kit = false**: Không dùng Kit profile vì token mismatch.
+Master live:
 
-## Sources
+```
+https://edge-hls.doppiocdn.org/hls/{streamName}/master/{streamName}_auto.m3u8?playlistType=lowLatency
+```
 
-- Category pages: `/girls/`, `/girls/<category>`, `/couples`, `/men`, `/trans`
-- Model room: `/<username>`
-- Images: `img.doppiocdn.net` (snapshot/thumbs)
+Master trả danh sách variant + các tag:
 
-## Aliases
+```
+#EXT-X-MOUFLON:PSCH:v2:<pkey>
+#EXT-X-STREAM-INF:...,RESOLUTION=1080x1440,NAME="source"
+https://media-hls.doppiocdn.org/b-hls-19/{id}/{id}.m3u8?playlistType=standard&preferredVideoCodec=h264
+```
 
-- `strip` — girls (mặc định)
+**Điểm mấu chốt**: request variant mà thiếu `&psch=v2&pkey=<pkey>` thì CDN
+trả playlist quảng cáo 12 giây (`#EXT-X-MOUFLON-ADVERT`, chunk `/cpa/v4/`).
+Đó là lý do bản trước chỉ play được preview/quảng cáo. Có psch/pkey → playlist live thật.
 
-## Chưa có
+Playlist variant giấu URL segment trong tag:
 
-- Search (site không hỗ trợ search public)
-- Popup /genres (chưa implement)
-- Gay/Trans aliases riêng
+```
+#EXT-X-MOUFLON:URI:https://media-hls.doppiocdn.org/.../xxx_part0.mp4
+https://media-hls.doppiocdn.org/b-hls-19/media.mp4     ← placeholder
+```
+
+Gọi thẳng placeholder → 418/404. Route `/strip/video.m3u8` thay placeholder bằng URL
+trong `#EXT-X-MOUFLON:URI`, bỏ các tag MOUFLON, trả playlist sạch cho player.
+
+## Cấu hình
+
+- `rhub = true`, `rhub_fallback = true`: `stripchat.com` bị chặn TLS từ server
+  (`SSL_connect: Connection closed`) → list + fetch playlist phải đi qua client (rch/APK).
+- `streamproxy = false`: **không** proxy segment. CDN trả 404/403 cho
+  HttpClient/curl_cffi (chỉ Chrome/player thật qua được), nên playlist trả URL
+  segment trực tiếp để client tự tải.
+- `kit = false`.
+
+## Verify (2026-11-29)
+
+- `check.sh`: **0 error**.
+- `/strip/potok?id=197467228` (server trực tiếp, tạm tắt rhub): trả **5 quality**
+  `source · 960p60 · 960p · 480p · 240p`, mỗi URL kèm `psch=v2&pkey=…`.
+- Chrome thật (`x.sh https://stripchat.com/winter11`): request segment
+  `…_part0.mp4` → **200 video/mp4**; segment ghép với init → `ffprobe` đọc
+  `h264 120x160` (segment KHÔNG bị mã hoá, chỉ playlist bị giấu URL).
+- Chưa verify được trên client APK (cần rch kết nối) và segment qua server
+  (CDN chặn HttpClient/curl — đúng thiết kế).
+
+## Nguồn dữ liệu
+
+- API list: `/api/front/models?limit=60&filterGroup=presets&primaryTag=…`
+- API room: `/api/front/v2/models/{username}` → `item.streamName`, `item.isLive`
+- Ảnh: `static-proxy.strpst.com` / `img.doppiocdn.*`

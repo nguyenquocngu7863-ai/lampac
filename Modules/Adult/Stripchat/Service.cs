@@ -1,51 +1,43 @@
 using Microsoft.Extensions.Caching.Memory;
+using Newtonsoft.Json.Linq;
 using Shared;
 using Shared.Models.SISI.Base;
 using Shared.Services.Hybrid;
 using Shared.Services.Pools;
-using Shared.Services.RxEnumerate;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Web;
 
 namespace Stripchat;
 
 public static class StripchatTo
 {
-    static readonly Regex SafeTag = new("^[a-z0-9_-]+$", RegexOptions.Compiled);
+    public const string ChromeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+    static readonly Regex rxPsch = new(@"#EXT-X-MOUFLON:PSCH:([^:\r\n]+):([^\r\n]+)", RegexOptions.Compiled);
+    static readonly Regex rxStreamInf = new(@"#EXT-X-STREAM-INF:(.*)", RegexOptions.Compiled);
+    static readonly Regex rxMouflonUri = new(@"^#EXT-X-MOUFLON:URI:(\S+)", RegexOptions.Compiled);
+    static readonly Regex rxName = new("NAME=\"([^\"]+)\"", RegexOptions.Compiled);
+    static readonly Regex rxRes = new("RESOLUTION=([0-9]+)x([0-9]+)", RegexOptions.Compiled);
+    static readonly Regex rxBand = new("BANDWIDTH=([0-9]+)", RegexOptions.Compiled);
 
     #region Uri
     public static string Uri(string host, string sort, int pg)
     {
-        // API: /api/front/models?limit=60&offset=0&primaryTag=girls
-        // primaryTag: girls, couples, men, trans
-
+        // primaryTag: girls | men | couples | trans
+        string primaryTag = string.IsNullOrWhiteSpace(sort) ? "girls" : sort;
         var url = StringBuilderPool.ThreadInstance;
         url.Append(host);
-        url.Append("/api/front/models?limit=60");
-
-        // Offset for pagination
+        url.Append("/api/front/models?limit=60&filterGroup=presets&primaryTag=");
+        url.Append(primaryTag);
         if (pg > 1)
         {
             url.Append("&offset=");
             url.Append((pg - 1) * 60);
         }
-        else
-        {
-            url.Append("&offset=0");
-        }
-
-        // Primary tag (gender)
-        string primaryTag = "girls";
-        if (!string.IsNullOrWhiteSpace(sort))
-        {
-            if (sort == "couples" || sort == "men" || sort == "trans")
-                primaryTag = sort;
-        }
-        url.Append("&primaryTag=");
-        url.Append(primaryTag);
-
         return url.ToString();
     }
     #endregion
@@ -56,123 +48,72 @@ public static class StripchatTo
         if (json.IsEmpty)
             return null;
 
-        try
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(json.ToString());
-            if (!doc.RootElement.TryGetProperty("models", out var models) ||
-                models.ValueKind != System.Text.Json.JsonValueKind.Array)
-                return null;
+        JObject root;
+        try { root = JObject.Parse(json.ToString()); }
+        catch { return null; }
 
-            var list = new List<PlaylistItem>();
-
-            foreach (var m in models.EnumerateArray())
-            {
-                if (m.ValueKind != System.Text.Json.JsonValueKind.Object)
-                    continue;
-
-                // Skip non-public shows
-                string status = m.TryGetProperty("status", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? s.GetString() : "";
-                if (status != "public" && status != "groupShow")
-                    continue;
-
-                string username = m.TryGetProperty("username", out var u) && u.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? u.GetString().Trim() : "";
-                if (string.IsNullOrWhiteSpace(username))
-                    continue;
-
-                // HLS stream URL
-                string hls = m.TryGetProperty("hlsPlaylist", out var h) && h.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? h.GetString() : "";
-
-                // Avatar/snapshot
-                string avatar = m.TryGetProperty("avatarUrl", out var a) && a.ValueKind == System.Text.Json.JsonValueKind.String
-                    ? a.GetString() : "";
-
-                // Build snapshot URL from ID + timestamp
-                string snapshot = "";
-                if (m.TryGetProperty("id", out var idEl) && idEl.ValueKind == System.Text.Json.JsonValueKind.Number &&
-                    m.TryGetProperty("snapshotTimestamp", out var tsEl) && tsEl.ValueKind == System.Text.Json.JsonValueKind.String)
-                {
-                    string id = idEl.GetInt64().ToString();
-                    string ts = tsEl.GetString();
-                    snapshot = $"https://img.doppiocdn.net/snapshot/{id}/{ts}";
-                }
-
-                // Viewers count
-                string viewers = "";
-                if (m.TryGetProperty("viewersCount", out var vEl) && vEl.ValueKind == System.Text.Json.JsonValueKind.Number)
-                {
-                    int viewersCount = vEl.GetInt32();
-                    if (viewersCount > 0)
-                        viewers = $"{viewersCount} viewers";
-                }
-
-                // Quality from presets
-                string quality = "";
-                if (m.TryGetProperty("presets", out var presetsEl) && presetsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
-                {
-                    var presets = presetsEl.EnumerateArray().Select(p => p.GetString()).Where(p => !string.IsNullOrEmpty(p)).ToList();
-                    // Get highest quality
-                    if (presets.Contains("1080p")) quality = "1080p";
-                    else if (presets.Contains("720p")) quality = "720p";
-                    else if (presets.Contains("480p")) quality = "480p";
-                }
-
-                var pl = new PlaylistItem()
-                {
-                    name = username,
-                    video = $"{route}?baba={username}",
-                    picture = !string.IsNullOrEmpty(snapshot) ? snapshot : avatar,
-                    json = true
-                };
-
-                if (!string.IsNullOrEmpty(viewers))
-                    pl.quality = viewers;
-                else if (!string.IsNullOrEmpty(quality))
-                    pl.quality = quality;
-
-                if (onplaylist != null)
-                    pl = onplaylist.Invoke(pl);
-
-                list.Add(pl);
-            }
-
-            return list.Count > 0 ? list : null;
-        }
-        catch
-        {
+        if (root["models"] is not JArray arr)
             return null;
-        }
-    }
 
-    public static int TotalPages(ReadOnlySpan<char> json, int pageSize = 60)
-    {
-        if (json.IsEmpty)
-            return 1;
-
-        try
+        var playlists = new List<PlaylistItem>(arr.Count);
+        foreach (var t in arr)
         {
-            using var doc = System.Text.Json.JsonDocument.Parse(json.ToString());
-            if (doc.RootElement.TryGetProperty("filteredCount", out var count) && count.ValueKind == System.Text.Json.JsonValueKind.Number)
-            {
-                int total = count.GetInt32();
-                if (total > 0)
-                    return (total + pageSize - 1) / pageSize;
-            }
-        }
-        catch { }
+            string username = t.Value<string>("username");
+            if (string.IsNullOrWhiteSpace(username))
+                continue;
 
-        return 1;
+            string status = t.Value<string>("status") ?? "";
+            if (status != "public" && status != "groupShow")
+                continue;
+
+            string id = t.Value<string>("streamName");
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                var idEl = t["id"];
+                if (idEl != null && idEl.Type != JTokenType.Null)
+                    id = idEl.ToString();
+            }
+
+            string img = t.Value<string>("previewUrlThumbBig")
+                      ?? t.Value<string>("previewUrlThumbSmall")
+                      ?? t.Value<string>("avatarUrl") ?? "";
+            if (!string.IsNullOrEmpty(img))
+                img = img.Replace("\\", "");
+
+            int viewers = t.Value<int?>("viewersCount") ?? 0;
+
+            var pl = new PlaylistItem()
+            {
+                name = username,
+                video = $"{route}?baba={HttpUtility.UrlEncode(username)}&id={HttpUtility.UrlEncode(id ?? "")}",
+                picture = img,
+                quality = viewers > 0 ? $"{viewers} watching" : "LIVE",
+                time = "LIVE",
+                json = true
+            };
+
+            if (onplaylist != null)
+                pl = onplaylist.Invoke(pl);
+
+            playlists.Add(pl);
+        }
+
+        return playlists;
     }
     #endregion
 
     #region Menu
     static string ListUrl(string host, string sort)
     {
-        if (string.IsNullOrWhiteSpace(sort) || sort == "girls")
-            return $"{host}/strip";
-        return $"{host}/strip?sort={sort}";
+        var url = StringBuilderPool.ThreadInstance;
+        url.Append(host);
+        url.Append("/strip");
+        if (!string.IsNullOrWhiteSpace(sort))
+        {
+            url.Append("?sort=");
+            url.Append(sort);
+        }
+        return url.ToString();
     }
 
     public static List<MenuItem> Menu(string host, string sort)
@@ -183,23 +124,27 @@ public static class StripchatTo
         if (memoryCache.TryGetValue(menuKey, out List<MenuItem> menu))
             return menu;
 
-        var sortmenu = new List<MenuItem>(5)
+        var sortmenu = new List<MenuItem>(4)
         {
             new("Nữ", ListUrl(host, "girls")),
-            new("Cặp đôi", ListUrl(host, "couples")),
             new("Nam", ListUrl(host, "men")),
+            new("Cặp đôi", ListUrl(host, "couples")),
             new("Chuyển giới", ListUrl(host, "trans"))
         };
 
-        string genderTitle = string.IsNullOrWhiteSpace(sort) || sort == "girls"
-            ? "Nữ"
-            : sortmenu.FirstOrDefault(i => i.playlist_url.Contains($"sort={sort}"))?.title ?? "Nữ";
+        string title = sort switch
+        {
+            "men" => "Nam",
+            "couples" => "Cặp đôi",
+            "trans" => "Chuyển giới",
+            _ => "Nữ"
+        };
 
         menu = new List<MenuItem>(1)
         {
             new MenuItem()
             {
-                title = $"Giới tính: {genderTitle}",
+                title = $"Giới tính: {title}",
                 playlist_url = "submenu",
                 submenu = sortmenu
             }
@@ -213,88 +158,172 @@ public static class StripchatTo
     #endregion
 
     #region StreamLinks
-    public static string StreamLinksUri(string host, string baba)
-    {
-        if (string.IsNullOrWhiteSpace(baba))
-            return null;
+    // Master playlist live. Host doppiocdn.org/.media đều trả cùng master.
+    public static string MasterUri(string streamId, string cdnHost = "doppiocdn.org")
+        => $"https://edge-hls.{cdnHost}/hls/{streamId}/master/{streamId}_auto.m3u8?playlistType=lowLatency";
 
-        // API để lấy thông tin 1 model
-        return $"{host}/api/front/models?primaryTag=girls&username={baba}";
-    }
+    // Trang room API trả streamName thật (có thể khác id model).
+    public static string RoomUri(string host, string username)
+        => $"{host}/api/front/v2/models/{HttpUtility.UrlEncode(username)}";
 
-    public static Dictionary<string, string> StreamLinks(ReadOnlySpan<char> json)
+    public static string RoomStreamId(ReadOnlySpan<char> json)
     {
         if (json.IsEmpty)
             return null;
 
         try
         {
-            using var doc = System.Text.Json.JsonDocument.Parse(json.ToString());
-            
-            // API trả về {models: [...]} hoặc {model: {...}}
-            System.Text.Json.JsonElement modelEl = default;
-            
-            if (doc.RootElement.TryGetProperty("models", out var models) && 
-                models.ValueKind == System.Text.Json.JsonValueKind.Array &&
-                models.GetArrayLength() > 0)
-            {
-                modelEl = models[0];
-            }
-            else if (doc.RootElement.TryGetProperty("model", out var model))
-            {
-                modelEl = model;
-            }
-
-            if (modelEl.ValueKind != System.Text.Json.JsonValueKind.Object)
+            var root = JObject.Parse(json.ToString());
+            var item = root["item"] as JObject;
+            if (item == null)
                 return null;
 
-            // HLS playlist URL
-            string hls = modelEl.TryGetProperty("hlsPlaylist", out var h) && h.ValueKind == System.Text.Json.JsonValueKind.String
-                ? h.GetString() : "";
-
-            if (string.IsNullOrEmpty(hls))
+            if (item.Value<bool?>("isLive") == false)
                 return null;
 
-            // Build multi-quality URLs from presets
-            var links = new Dictionary<string, string>();
-            
-            // Base URL pattern: .../master/{id}_{quality}.m3u8
-            // hlsPlaylist thường là .../master/{id}_240p.m3u8
-            // Cần extract streamName hoặc id
-            
-            if (modelEl.TryGetProperty("streamName", out var streamName) && streamName.ValueKind == System.Text.Json.JsonValueKind.String)
+            string id = item.Value<string>("streamName");
+            if (string.IsNullOrWhiteSpace(id))
             {
-                string streamId = streamName.GetString();
-                string baseUrl = $"https://edge-hls.doppiocdn.media/hls/{streamId}/master";
-                
-                if (modelEl.TryGetProperty("presets", out var presets) && presets.ValueKind == System.Text.Json.JsonValueKind.Array)
-                {
-                    foreach (var preset in presets.EnumerateArray())
-                    {
-                        if (preset.ValueKind == System.Text.Json.JsonValueKind.String)
-                        {
-                            string quality = preset.GetString();
-                            if (!string.IsNullOrEmpty(quality) && !quality.Contains("blurred"))
-                            {
-                                links[quality] = $"{baseUrl}/{streamId}_{quality}.m3u8";
-                            }
-                        }
-                    }
-                }
+                var idEl = item["id"];
+                if (idEl != null && idEl.Type != JTokenType.Null)
+                    id = idEl.ToString();
             }
-
-            // Fallback: chỉ có 1 link
-            if (links.Count == 0)
-            {
-                links["auto"] = hls;
-            }
-
-            return links;
+            return string.IsNullOrWhiteSpace(id) ? null : id;
         }
-        catch
-        {
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Master -> danh sách quality với URL variant đã kèm psch/pkey.
+    /// Thiếu psch/pkey thì CDN trả playlist quảng cáo 12s (#EXT-X-MOUFLON-ADVERT)
+    /// chứ không phải stream thật — đây là lý do bản cũ chỉ play được quảng cáo.
+    /// </summary>
+    public static Dictionary<string, string> LiveLinks(ReadOnlySpan<char> master)
+    {
+        if (master.IsEmpty)
             return null;
+
+        string text = master.ToString();
+        var mt = rxPsch.Match(text);
+        if (!mt.Success)
+            return null;
+
+        string psch = mt.Groups[1].Value.Trim();
+        string pkey = mt.Groups[2].Value.Trim();
+
+        var rows = new List<(int band, string name, string uri)>();
+        string pendingName = null;
+        int pendingBand = 0;
+
+        foreach (string raw in text.Replace("\r", "").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0)
+                continue;
+
+            if (line.StartsWith("#EXT-X-STREAM-INF:", StringComparison.OrdinalIgnoreCase))
+            {
+                var nm = rxName.Match(line);
+                pendingName = nm.Success ? nm.Groups[1].Value : null;
+                var bd = rxBand.Match(line);
+                pendingBand = bd.Success ? int.Parse(bd.Groups[1].Value) : 0;
+                var rs = rxRes.Match(line);
+                if (string.IsNullOrWhiteSpace(pendingName) && rs.Success)
+                    pendingName = rs.Groups[2].Value + "p";
+                continue;
+            }
+
+            if (line[0] == '#')
+                continue;
+
+            if (pendingName != null || pendingBand > 0)
+            {
+                rows.Add((pendingBand, string.IsNullOrWhiteSpace(pendingName) ? "auto" : pendingName, line));
+                pendingName = null;
+                pendingBand = 0;
+            }
         }
+
+        if (rows.Count == 0)
+            return null;
+
+        var links = new Dictionary<string, string>(rows.Count);
+        foreach (var r in rows.OrderByDescending(x => x.band))
+        {
+            string uri = r.uri;
+            if (uri.Contains("playlistType=lowLatency", StringComparison.OrdinalIgnoreCase))
+                uri = uri.Replace("playlistType=lowLatency", "playlistType=standard");
+            uri += (uri.Contains('?') ? "&" : "?") + "psch=" + psch + "&pkey=" + pkey;
+
+            links[r.name] = uri;
+        }
+
+        return links;
+    }
+
+    public static bool IsCdn(string uri)
+    {
+        if (!System.Uri.TryCreate(uri, System.UriKind.Absolute, out var u))
+            return false;
+
+        if (u.Scheme != "https")
+            return false;
+
+        string h = u.Host.ToLowerInvariant();
+        return h.EndsWith(".doppiocdn.org") || h.EndsWith(".doppiocdn.media")
+            || h.EndsWith(".doppiocdn.com") || h.EndsWith(".doppiocdn.net")
+            || h.EndsWith(".doppiocdn.live");
+    }
+
+    /// <summary>
+    /// Variant playlist của Stripchat giấu URL segment thật trong tag
+    /// #EXT-X-MOUFLON:URI, còn dòng URI chỉ là placeholder ".../media.mp4"
+    /// (gọi thẳng placeholder -> 418/404). Route này thay placeholder bằng
+    /// URL thật, bỏ các tag MOUFLON để player thường (hls.js/ExoPlayer) đọc được.
+    /// </summary>
+    public static string Rewrite(ReadOnlySpan<char> playlist)
+    {
+        if (playlist.IsEmpty)
+            return null;
+
+        string text = playlist.ToString();
+        if (text.Contains("MOUFLON-ADVERT", StringComparison.Ordinal))
+            return null;
+
+        var sb = new StringBuilder(text.Length + 256);
+        string realUri = null;
+
+        foreach (string raw in text.Replace("\r", "").Split('\n'))
+        {
+            string line = raw.Trim();
+
+            if (line.Length == 0)
+            {
+                sb.Append('\n');
+                continue;
+            }
+
+            var mu = rxMouflonUri.Match(line);
+            if (mu.Success)
+            {
+                realUri = mu.Groups[1].Value;
+                continue;
+            }
+
+            if (line.StartsWith("#EXT-X-MOUFLON", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (line[0] != '#' && line.Contains("media.mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                sb.Append(realUri ?? line).Append('\n');
+                realUri = null;
+                continue;
+            }
+
+            sb.Append(line).Append('\n');
+        }
+
+        return sb.ToString();
     }
     #endregion
 }

@@ -1,91 +1,140 @@
 using Microsoft.AspNetCore.Mvc;
 using Shared;
 using Shared.Attributes;
+using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
 using System.Collections.Generic;
 using System.Net.Http;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Web;
 
 namespace Stripchat;
 
 public class StripchatController : BaseSisiController
 {
     static readonly HttpClient http2Client = FriendlyHttp.CreateHttp2Client();
-    static readonly Regex SafeTag = new("^[a-z0-9_-]+$", RegexOptions.Compiled);
 
     public StripchatController() : base(ModInit.conf)
     {
         requestInitialization += () =>
         {
-            if (init.httpversion == 2)
-                httpHydra.RegisterHttp(http2Client);
+            httpHydra.RegisterHttp(http2Client);
         };
     }
 
     [HttpGet, Staticache]
     [Route("strip")]
-    async public Task<ActionResult> Index(string search, string sort, int pg = 1)
+    async public Task<ActionResult> Index(string sort, int pg = 1)
     {
-        if (!string.IsNullOrEmpty(search))
-            return OnError("no search", false);
+        if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
+            return badInitMsg;
 
-        var cache = await InvokeCacheResult($"Stripchat:list:{sort}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
+        if (pg < 1) pg = 1;
+
+    rhubFallback:
+        var cache = await InvokeCacheResult($"stripchat:list:{sort}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
         {
             List<PlaylistItem> playlists = null;
-            string apiUrl = StripchatTo.Uri(init.host, sort, pg);
 
-            await httpHydra.GetSpan(apiUrl, span =>
+            await httpHydra.GetSpan(StripchatTo.Uri(init.host, sort, pg), span =>
             {
                 playlists = StripchatTo.Playlist("strip/potok", span);
             });
 
             if (playlists == null || playlists.Count == 0)
-                return e.Fail("playlists");
+                return pg > 1 ? e.Success(new List<PlaylistItem>()) : e.Fail("playlists", refresh_proxy: true);
 
             return e.Success(playlists);
         });
 
-        // Get total pages from first request
-        int total_pages = 1;
-        if (cache.IsSuccess && cache.Value != null)
-        {
-            string apiUrl = StripchatTo.Uri(init.host, sort, 1);
-            await httpHydra.GetSpan(apiUrl, span =>
-            {
-                total_pages = StripchatTo.TotalPages(span);
-            });
-        }
+        if (IsRhubFallback(cache))
+            goto rhubFallback;
 
-        return PlaylistResult(cache, StripchatTo.Menu(host, sort), total_pages: total_pages);
+        return PlaylistResult(cache, StripchatTo.Menu(host, sort));
     }
-
 
     [HttpGet, Staticache(manually: true)]
     [Route("strip/potok")]
-    async public Task<ActionResult> Vidosik(string baba)
+    async public Task<ActionResult> Vidosik(string id, string baba)
     {
-        // Live LL-HLS URLs rotate. Never cache.
-        var cache = await InvokeCacheResult($"stripchat:stream-live:{baba}", 0, jsonContext.DictionaryStringString, async e =>
+        if (await IsRequestBlocked(rch: true))
+            return badInitMsg;
+
+        // id = streamName (API list) -> dựng master trực tiếp, không cần fetch room.
+        if (string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(baba))
+            id = await ResolveStreamId(baba);
+
+        if (string.IsNullOrWhiteSpace(id))
+            return OnError("stream_links", refresh_proxy: true);
+
+    rhubFallback:
+        var cache = await InvokeCacheResult($"stripchat:stream:{id}", 0, jsonContext.DictionaryStringString, async e =>
         {
-            string url = StripchatTo.StreamLinksUri(init.host, baba);
-            if (url == null)
-                return e.Fail("baba");
+            Dictionary<string, string> links = null;
 
-            Dictionary<string, string> stream_links = null;
-
-            await httpHydra.GetSpan(url, span =>
+            foreach (string cdn in new[] { "doppiocdn.org", "doppiocdn.media" })
             {
-                stream_links = StripchatTo.StreamLinks(span);
-            });
+                string master = null;
+                await httpHydra.GetSpan(StripchatTo.MasterUri(id, cdn), span => master = span.ToString());
 
-            if (stream_links == null || stream_links.Count == 0)
-                return e.Fail("stream_links");
+                if (string.IsNullOrWhiteSpace(master) || !master.Contains("EXT-X-STREAM-INF", System.StringComparison.Ordinal))
+                    continue;
 
-            return e.Success(stream_links);
+                links = StripchatTo.LiveLinks(master);
+                if (links != null && links.Count > 0)
+                    break;
+            }
+
+            if (links == null || links.Count == 0)
+                return e.Fail("stream_links", refresh_proxy: true);
+
+            return e.Success(links);
         });
 
+        if (IsRhubFallback(cache))
+            goto rhubFallback;
+
+        if (cache.IsSuccess && cache.Value != null)
+        {
+            // URL variant kèm psch/pkey -> trả qua route rewrite playlist.
+            // Không proxy segment: CDN chặn client lạ (curl/HttpClient nhận 404),
+            // còn player thật (browser/ExoPlayer) tải segment trực tiếp được.
+            var qualitys = new Dictionary<string, string>(cache.Value.Count);
+            foreach (var kv in cache.Value)
+                qualitys[kv.Key] = $"{host}/strip/video.m3u8?uri={HttpUtility.UrlEncode(kv.Value)}";
+
+            return Json(new { qualitys });
+        }
+
         return OnResult(cache);
+    }
+
+    [HttpGet, Staticache(manually: true)]
+    [Route("strip/hls")]
+    [Route("strip/video.m3u8")]
+    async public Task<ActionResult> Hls(string uri)
+    {
+        if (await IsRequestBlocked(rch: true))
+            return badInitMsg;
+
+        if (!StripchatTo.IsCdn(uri))
+            return OnError("stream_links", refresh_proxy: true);
+
+        string playlist = null;
+        await httpHydra.GetSpan(uri, span => playlist = StripchatTo.Rewrite(span));
+
+        if (string.IsNullOrWhiteSpace(playlist))
+            return OnError("stream_links", refresh_proxy: true);
+
+        Response.Headers["Cache-Control"] = "no-cache";
+        return Content(playlist, "application/vnd.apple.mpegurl");
+    }
+
+    async Task<string> ResolveStreamId(string username)
+    {
+        string json = null;
+        await httpHydra.GetSpan(StripchatTo.RoomUri(init.host, username), span => json = span.ToString());
+        return string.IsNullOrWhiteSpace(json) ? null : StripchatTo.RoomStreamId(json);
     }
 }
