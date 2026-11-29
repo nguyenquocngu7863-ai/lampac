@@ -7,7 +7,12 @@ Skill tham chiếu: `lampac-popup` (hợp đồng route, luật UX, anti-pattern
 
 Thứ tự làm, cái nào xong đánh `[x]`:
 
-### A. Player "tập tiếp theo" (`recomends`) — 20/52 module
+### A. Player "tập tiếp theo" (`recomends`) — 63/77 module enabled (đo lại 2026-11-29)
+
+**Số liệu thật** (quét `Controller*.cs` của mọi thư mục `Modules/Adult` + trạng thái `enable` từ
+`~/lampac-run/init.conf`, không tin memory): 89 thư mục · **77 đang bật** · **63 đã có `recomends`**
+· **18 còn thiếu**. Con số "20/52" ở các bản todo trước là **danh sách kế hoạch cũ**, không phải tổng
+số module – đã gây hiểu nhầm "hoàn tất 100%" (2026-11-29 user bắt lỗi: XNhau + Po85 chưa có).
 - [x] Đợt 1 (10): Javtiful, Jable, JavMoi, JavMit, JavCc, JavCt, KissJav, KawaiJAV, JavGuru, JavBangers
 - [x] Đợt 2 (10): AnySex, FreePornVideos, Hclips, FapClub, HQporner, Av123, Lon69, Vlxx\*, PhimSexVi, ThreeMovs
 - [x] Đợt 3 (10): DuJav, Jav18, Mbbg, Phe69, Porntrex, PubJav, QmhSex, SakuraSins, SevenMM, SexDep
@@ -17,6 +22,14 @@ Thứ tự làm, cái nào xong đánh `[x]`:
 - [x] Đợt 5 (10): Upornia, VNJav, VNsexTop1, Viet69Av, Viet69z, VietSexBlog, Vietmup, Vjav, VnChich, XHeoVL
   *(code xong 2026-11-28/29, commit `82858144` — bảng todo gọi lô này là "đợt 3" nên đừng nhầm: theo kế hoạch nó là **Đợt 5**. Vào cùng lô có thêm **XViet** (kế hoạch xếp Đợt 6). Đo được: upornia 50 · vjav 60 · vnchich 6 · vnsextop1 20 · viet69av 16 · viet69z 6 · vietsexblog 10 · xviet 8 recomends, tất cả 200 + `qualitys` 1–3; **xheovl** 200 nhưng recomends 0 (khối related site rỗng — popup `?rel=` cùng bài cũng 0, lỗi site không phải patch); **vnjav** 503 `stream_links` (lỗi resolve server đã ghi ở mục Treo). **Vietmup** đã có recomends từ trước (commit `637daf53`), không cần patch thêm. `check.sh` 0 error 10/10, đã deploy + `nrestart`)*
 - [x] Đợt 6 (1 còn lại): XszAv *(XViet đã làm xong trong lô Đợt 5; XszAv xong 2026-11-29 — `recomends` 26, commit `adbb6a5b`)*
+- [ ] **Đợt 7 (14) — có popup `?rel=` sẵn, chỉ cần nối vào `vidosik`** (rẻ, làm trước):
+      AsianGirl, HeoVl, JavHDToday, JavQuick, JavSub, Manko, MissAV, Po85, Pornhat, SexVietDam,
+      SexVietTuyChon, TopGai, XNhau, Youporn
+- [ ] **Đợt 8 (4) — không theo công thức thường**:
+      BongaCams, Chaturbate, Runetki (webcam, không có route `vidosik` / player khác kiểu) ·
+      PornHub (không có `Controller.cs` trong thư mục module, dùng base chung)
+- *(3 module PhimSexVN88, PhimSexViet113, SexHihi đang `enable:false` trong `~/lampac-run/init.conf` →
+  không tính; bật lại thì phải thêm `recomends`.)*
 
 \* `Vlxx`: **đã smoke 2026-11-27** sau khi đổi host `.phd` → `.net`: home 30 item, `vidosik` `Auto` +
 `recomends` 10, `play.sh` PASS (h264 1920x1080, 985 segment qua Lampac, decode đầu+cuối).
@@ -608,3 +621,4 @@ Nguồn: `~/.config/opencode/skills/lampac-adult-module/references/card-thumbnai
 | 2026-11-29 | **VidCore — tách 4 quality từ master playlist** | User: "player hình như có nhiều server nha ní" | Soi player `vidcore.io/movie/155` (headful Chrome, `tmp/inspect.js`): UI có 3 mục **Supreme / Prime / Super** ("Original audio, 4K" / "4K" / "Original audio"), nhưng bấm mục nào cũng ra **cùng token** `/vd/SUVjbE1qekV3Q3VQ…` trên `moon.goldenkite.top` (verify: click Prime → `wisecanvas.top/vd/SUVjbE1q…/init-s1080p-v1-a1.mp4`), tức **1 nguồn thật**, 3 tên chỉ là nhãn. Tên server không có trong props React (`fiber-hits.json`) lẫn body JSON nào (23 response, 0 hit "Supreme") — nằm trong payload VFS3 mã hoá. Sửa `Controller.cs`: thêm `SplitVariants(master)` đọc `#EXT-X-STREAM-INF` → mỗi `RESOLUTION` thành 1 quality `VidCore · 4K/1080p/720p/480p` (≥1400 → 4K), lỗi/rỗng thì fallback đúng 1 link master. `check.sh` **0 error** (3.7s) · copy runtime + `nrestart` (22s) · `?id=155&rjson=1` và TV `?id=1399&s=1&e=2` đều trả **4 quality**, `url` = quality đầu · `play.py --smoke` cả 4: **h264 3840x1600 / 2592x1080 / 1728x720 / 852x480, decode 5s đầu + 5s cuối ✔**. README cập nhật mục "Về nhiều server trong player". |
 | 2026-11-29 | **free-pi: sửa lại mapping key provider opencode (`freepi` = account 1, `freepi2` = alias `fp2`)** | User: "cập nhật key của freepi 1 tức là không phải freepi 2 account chạy trong alias fp2" | Đo trong `~/.config/opencode/opencode.json`: `providers.freepi` + `providers.feeepi` đang giữ token account **instance 2** (`~/.fp-old`, alias `fp2`, sub `cf3076b8`, iat 15/11 — cũ), còn `providers.freepi2` lại giữ token account **chính** (`~/.free-pi`, sub `ed3a25c2`) → 2 provider bị tráo. Lấy token trực tiếp từ store 2 account (`~/.free-pi/agent/credentials.json`, `~/.fp-old/.free-pi/agent/credentials.json`) → `freepi` + `feeepi` = token instance 1, `freepi2` = token `fp2`. Backup `opencode.json.bak-freepi-key-20261129-113000`. Verify: decode JWT 3 provider khớp sub (`ed3a25c2` ×2, `cf3076b8` ×1), exp 2027-02-24 (còn 87 ngày), `json.load` OK; `api.freepi.ai/health` 200 (host không có `/v1/models` nên không test key qua HTTP). Cần mở phiên opencode mới mới nạp key. |
 | 2026-11-29 | **recomends đợt 6: XszAv (module cuối của kế hoạch A)** | User: "co lam di" (sau khi tick Đợt 5) | Sửa `Modules/Adult/XszAv/Controller.cs`: thêm `RecomendsAsync(uri)` — `NormalizePageUrl` → cache `xszav:rec:{uri}` 20 phút → `GetPageAsync` + `XszAvTo.Related("xszav/vidosik", page, uri)` (đúng khối `class="thumbnail"` mà popup `?rel=` đang dùng); `Vidosik` đổi `return Json(dict)` → `Json(new { qualitys, recomends = await RecomendsAsync(uri) })` (kiểu B, chuẩn sisi.js). Verify localhost: `/xszav/videosik` (đúng là `vidosik`) `/video/210839` **200 13.0KB `keys=[qualitys,recomends]` qualitys `[HD]` recomends 26** · `/video/210836` **recomends 26** · `?rel=` vẫn **26 item** · `video.m3u8` redirect → proxy **200 634B `#EXTM3U` RESOLUTION 1280x720** (stream không đổi). `check.sh` **0 error** (2.2s), `lampac nreload XszAv` OK 13s. README module cập nhật bảng routes + mục "Đã đo". **Kế hoạch A (recomends 52 module) hoàn tất.** |
+| 2026-11-29 | **Sửa số liệu kế hoạch A — 63/77 chứ không phải "100%"** | User: "ủa 100% sao xnhau với 85po chưa có" | Agent đã tuyên bố "hoàn tất kế hoạch A" chỉ vì mọi dòng trong danh sách 52 module cũ đã tick — danh sách đó thiếu module. Quét lại thật (`Modules/Adult/*/Controller*.cs` + `enable` từ `~/lampac-run/init.conf`): **89 thư mục / 77 bật / 63 có `recomends` / 18 thiếu**. 14 module thiếu đã có popup `?rel=` (dùng lại parser được): AsianGirl, HeoVl, JavHDToday, JavQuick, JavSub, Manko, MissAV, Po85, Pornhat, SexVietDam, SexVietTuyChon, TopGai, XNhau, Youporn → **Đợt 7**. 4 ca đặc biệt → **Đợt 8**: BongaCams/Chaturbate/Runetki (webcam, không có route `vidosik`) + PornHub (module không có `Controller.cs`). PhimSexVN88/PhimSexViet113/SexHihi đang `enable:false` nên không tính. Gapedk + SupJav cũng `enable:false`. |
