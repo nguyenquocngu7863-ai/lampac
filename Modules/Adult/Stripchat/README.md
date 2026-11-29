@@ -44,8 +44,19 @@ Playlist variant giấu URL segment trong tag:
 https://media-hls.doppiocdn.org/b-hls-19/media.mp4     ← placeholder
 ```
 
-Gọi thẳng placeholder → 418/404. Route `/strip/video.m3u8` thay placeholder bằng URL
-trong `#EXT-X-MOUFLON:URI`, bỏ các tag MOUFLON, trả playlist sạch cho player.
+Gọi thẳng placeholder → 418/404. Quan trọng hơn: token trong `#EXT-X-MOUFLON:URI`
+đã bị **XOR mã hoá**, dùng nguyên văn thì CDN trả **404** cho segment. Route
+`/strip/video.m3u8` giải mã token rồi mới trả playlist:
+
+```
+token = <phần giữa> trong _<số>_<token>_<ts>.mp4
+plain = base64_decode(reverse(token))
+real  = plain XOR SHA256(pdkey)  (lặp vòng theo byte)
+```
+
+`pdkey` tra từ `pkey` (`#EXT-X-MOUFLON:PSCH:v2:<pkey>`) qua bảng của player hiện hành
+(mmp v2.8.x). Bảng nằm trong `Service.cs` (`KnownPdKeys`); pkey lạ → không giải mã.
+Kết quả segment đã kiểm: **GET 200** (1.4 MB), không còn 404.
 
 ## Cấu hình
 
@@ -67,8 +78,9 @@ trong `#EXT-X-MOUFLON:URI`, bỏ các tag MOUFLON, trả playlist sạch cho pla
 - Chrome thật (`x.sh https://stripchat.com/winter11`): request segment
   `…_part0.mp4` → **200 video/mp4**; segment ghép với init → `ffprobe` đọc
   `h264 120x160` (segment KHÔNG bị mã hoá, chỉ playlist bị giấu URL).
-- Chưa verify được trên client APK (cần rch kết nối) và segment qua server
-  (CDN chặn HttpClient/curl — đúng thiết kế).
+- Segment đã giải mã: `curl_cffi` GET → **200** (1.47 MB / 1.34 MB).
+- Route playlist cache 2 s (hls.js reload ~2 s/lần) để giảm request CDN; CDN có
+  rate-limit theo IP (test dồn dập ~20 request/phút → 403 tạm thời, chờ hết hạn).
 
 ## Nguồn dữ liệu
 

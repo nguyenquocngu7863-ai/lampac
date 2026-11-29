@@ -7,6 +7,7 @@ using Shared.Services.Pools;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
@@ -23,6 +24,25 @@ public static class StripchatTo
     static readonly Regex rxName = new("NAME=\"([^\"]+)\"", RegexOptions.Compiled);
     static readonly Regex rxRes = new("RESOLUTION=([0-9]+)x([0-9]+)", RegexOptions.Compiled);
     static readonly Regex rxBand = new("BANDWIDTH=([0-9]+)", RegexOptions.Compiled);
+    static readonly Regex rxToken = new(@"_(\d+)_([^_]+)_(\d+)", RegexOptions.Compiled);
+    static readonly Regex rxPKeyQ = new(@"[?&]pkey=([^&]+)", RegexOptions.Compiled);
+
+    // pkey (từ #EXT-X-MOUFLON:PSCH:v2:<pkey>) -> pdkey giải mã token segment.
+    // Bảng công khai của player hiện hành (mmp v2.8.x); pkey lạ -> segment giữ nguyên.
+    static readonly Dictionary<string, string> KnownPdKeys = new()
+    {
+        ["Zokee2OhPh9kugh4"] = "Quean4cai9boJa5a",
+        ["Zeechoej4aleeshi"] = "ubahjae7goPoodi6",
+        ["Ook7quaiNgiyuhai"] = "EQueeGh2kaewa3ch",
+        ["Fq6m2TO2ZeBkRPm9"] = "xb6di1NF9EFXHUwb",
+        ["GrRncsoByZmsiT6L"] = "NigHYyOD9l4rvAEb",
+        ["1Dzcc6OjP73LKbtI"] = "Y64UVwX5RrIWnOLp",
+        ["N2oLovTIXb0o28Uj"] = "ABE7Sj8jh3oPM2ae",
+        ["NTK9aqcLmNFMWrpQ"] = "tOcYOap4Ty1l9Jzb",
+        ["7uUnbD0jMCB9GH32"] = "lzCQ6QBTnLpB0zMF",
+        ["Ohi7eTRBpkAuML0l"] = "kExe29N2sLFrHGqu",
+        ["OLzu7QlySkG2fVRn"] = "CsovScFH9VirSJ4Z"
+    };
 
     #region Uri
     // stripchat.com chặn TLS mọi client không phải Chrome trên IP này
@@ -299,7 +319,7 @@ public static class StripchatTo
     /// (gọi thẳng placeholder -> 418/404). Route này thay placeholder bằng
     /// URL thật, bỏ các tag MOUFLON để player thường (hls.js/ExoPlayer) đọc được.
     /// </summary>
-    public static string Rewrite(ReadOnlySpan<char> playlist)
+    public static string Rewrite(ReadOnlySpan<char> playlist, string variantUrl)
     {
         if (playlist.IsEmpty)
             return null;
@@ -307,6 +327,12 @@ public static class StripchatTo
         string text = playlist.ToString();
         if (text.Contains("MOUFLON-ADVERT", StringComparison.Ordinal))
             return null;
+
+        // pkey nằm ngay trong URL variant (?psch=v2&pkey=...) -> tra pdkey để giải mã token.
+        string pdkey = null;
+        var pq = rxPKeyQ.Match(variantUrl ?? "");
+        if (pq.Success)
+            KnownPdKeys.TryGetValue(pq.Groups[1].Value.Trim(), out pdkey);
 
         var sb = new StringBuilder(text.Length + 256);
         string realUri = null;
@@ -325,6 +351,8 @@ public static class StripchatTo
             if (mu.Success)
             {
                 realUri = mu.Groups[1].Value;
+                if (pdkey != null)
+                    realUri = DecryptMouflon(realUri, pdkey);
                 continue;
             }
 
@@ -342,6 +370,54 @@ public static class StripchatTo
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// MOUFLON v2: token segment = _&lt;seq&gt;_&lt;token&gt;_&lt;ts&gt;.mp4 với token đã bị
+    /// XOR. Giải: reverse token -> base64 -> XOR SHA256(pdkey) lặp vòng.
+    /// Token giải ra không phải printable ASCII => pdkey sai, giữ nguyên URI.
+    /// </summary>
+    static string DecryptMouflon(string uri, string pdkey)
+    {
+        var m = rxToken.Match(uri);
+        if (!m.Success || m.Groups.Count < 3)
+            return uri;
+
+        string token = m.Groups[2].Value;
+        if (token.Length < 4)
+            return uri;
+
+        char[] rev = token.ToCharArray();
+        Array.Reverse(rev);
+        string b64 = new string(rev);
+        switch (b64.Length % 4)
+        {
+            case 2: b64 += "=="; break;
+            case 3: b64 += "="; break;
+        }
+
+        byte[] raw;
+        try { raw = Convert.FromBase64String(b64); }
+        catch
+        {
+            try { raw = Convert.FromBase64String(b64.Replace('-', '+').Replace('_', '/')); }
+            catch { return uri; }
+        }
+
+        if (raw.Length == 0)
+            return uri;
+
+        byte[] ks = SHA256.HashData(Encoding.UTF8.GetBytes(pdkey));
+        var plain = new StringBuilder(raw.Length);
+        for (int i = 0; i < raw.Length; i++)
+        {
+            byte b = (byte)(raw[i] ^ ks[i % ks.Length]);
+            if (b < 0x20 || b > 0x7E)
+                return uri;
+            plain.Append((char)b);
+        }
+
+        return uri.Replace(token, plain.ToString(), StringComparison.Ordinal);
     }
     #endregion
 }

@@ -4,6 +4,7 @@ using Shared.Attributes;
 using Shared.Models.Base;
 using Shared.Models.SISI.Base;
 using Shared.Services;
+using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -132,11 +133,21 @@ public class StripchatController : BaseSisiController
         if (!StripchatTo.IsCdn(uri))
             return OnError("stream_links", refresh_proxy: true);
 
+        // hls.js reload playlist ~2s/lần; cache ngắn để không dội CDN (dễ bị 403).
+        string memKey = "stripchat:hls:" + uri;
+        if (hybridCache.TryGetValue(memKey, out string hit) && !string.IsNullOrEmpty(hit))
+        {
+            Response.Headers["Cache-Control"] = "no-cache";
+            return Content(hit, "application/vnd.apple.mpegurl");
+        }
+
         string playlist = null;
-        await httpHydra.GetSpan(uri, span => playlist = StripchatTo.Rewrite(span));
+        await httpHydra.GetSpan(uri, span => playlist = StripchatTo.Rewrite(span, uri));
 
         if (string.IsNullOrWhiteSpace(playlist))
             return OnError("stream_links", refresh_proxy: true);
+
+        hybridCache.Set(memKey, playlist, TimeSpan.FromSeconds(2));
 
         Response.Headers["Cache-Control"] = "no-cache";
         return Content(playlist, "application/vnd.apple.mpegurl");
