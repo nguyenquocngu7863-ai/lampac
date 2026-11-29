@@ -3,15 +3,22 @@
 Mục tiêu: mỗi site có **route `/<mod>/genres?uri=`** (chip thông tin) + **mục "Liên quan" trỏ `?rel=<uri>`**.
 Skill tham chiếu: `lampac-popup` (hợp đồng route, luật UX, anti-pattern) + `lampac-adult-module`.
 
+## ⛔ TẠM NGỪNG LÀM MODULE (2026-11-29)
+User tắt bớt module để **giảm bảo trì** — nhiều quá, xem cũng không hết. Từ mốc này:
+- **Không** mở module mới, không patch thêm site, không sweep tiếp.
+- Chỉ sửa khi **user yêu cầu trực tiếp** một module cụ thể.
+- Số liệu trong file này tính trên **72 module đang bật** (90 thư mục − 18 tắt).
+- Mọi việc còn lại giữ nguyên trạng thái chờ, KHÔNG tự triển khai.
 ## KẾ HOẠCH CHUNG (cập nhật 2026-11-27)
 
 Thứ tự làm, cái nào xong đánh `[x]`:
 
-### A. Player "tập tiếp theo" (`recomends`) — 63/77 module enabled (đo lại 2026-11-29)
+### A. Player "tập tiếp theo" (`recomends`) — 68/72 module đang bật (đo lại 2026-11-29, sau khi user tắt 18)
 
-**Số liệu thật** (quét **mọi** `*.cs` trong `Modules/Adult/**` + trạng thái `enable` từ
-`~/lampac-run/init.conf`, không tin memory): 89 thư mục · **77 đang bật** · **74 đã có `recomends`**
-· **3 còn thiếu** (BongaCams, Chaturbate, Runetki — webcam, xem Đợt 8). Lần quét đầu chỉ glob
+**Số liệu thật** (quét **mọi** `*.cs` trong `Modules/Adult/**`, trạng thái `enable` từ
+`~/lampac-run/init.conf` + `manifest.json`, không tin memory): 90 thư mục · **72 đang bật / 18 tắt**
+· **68/72 có `recomends`** · **4 còn thiếu** (BongaCams, Chaturbate, Runetki, Stripchat — cam live,
+xem Đợt 8). Lần quét đầu chỉ glob
 `Controller*.cs` nên **bỏ sót `PornHub/Controllers/*.cs`** (module đã có recomends từ trước) và
 tưởng thiếu 18. Con số "20/52" ở các bản todo trước là **danh sách kế hoạch cũ**, không phải tổng
 số module – đã gây hiểu nhầm "hoàn tất 100%" (2026-11-29 user bắt lỗi: XNhau + Po85 chưa có).
@@ -36,6 +43,8 @@ số module – đã gây hiểu nhầm "hoàn tất 100%" (2026-11-29 user bắ
       tuyến lại stream qua `vidosik` (proxy token live) — rủi ro làm chết live stream, cần user quyết.
 - *(3 module PhimSexVN88, PhimSexViet113, SexHihi đang `enable:false` trong `~/lampac-run/init.conf` →
   không tính; bật lại thì phải thêm `recomends`.)*
+- **Đo lại 2026-11-29 (72 module bật):** có `recomends` **68/72**. Thiếu đúng 4: `BongaCams`,
+  `Chaturbate`, `Runetki` (webcam — xem Đợt 8) + **`Stripchat`** (cũng là cam live, cùng lý do).
 
 \* `Vlxx`: **đã smoke 2026-11-27** sau khi đổi host `.phd` → `.net`: home 30 item, `vidosik` `Auto` +
 `recomends` 10, `play.sh` PASS (h264 1920x1080, 985 segment qua Lampac, decode đầu+cuối).
@@ -50,9 +59,10 @@ Công thức chung 1 module (đã chạy 20 lần, giữ nguyên):
 
 ### B. Việc khác còn treo
 - [x] Smoke lại **Vlxx** — done 2026-11-27 (host `.net`)
-- [ ] 4 module nhóm A **chưa có popup**: `BongaCams`, `Chaturbate`, `Runetki`, `Xhamster` (cam/tube, cần thiết kế riêng) — đo 2026-11-28: `PornHub` đã xong
-- [ ] `SupJav` — **PAUSED** (Cloudflare chặn toàn site): không probe
-- [ ] 8 module đang tắt: DuJav, JAVSnap, JavTsunami, PhimSexVN88, PhimSexViet113, SexHihi, Viet69kz, XvideosRED
+- [ ] 5 module đang bật **chưa có popup**: `BongaCams`, `Chaturbate`, `Runetki`, `Stripchat`, `Xhamster` (cam live/tube, cần thiết kế riêng) — **để cuối** (`PornHub` đã xong)
+- [ ] `SupJav` — **PAUSED** (Cloudflare chặn toàn site + đang tắt): không probe
+- [x] ~~8 module đang tắt~~ → **đã đo lại 2026-11-29: 18 module tắt** (14 qua `init.conf`, 4 qua
+  `manifest.json`) — danh sách đầy đủ ở mục "Trạng thái tổng" bên dưới. User tắt để giảm bảo trì.
 
 ## Định nghĩa "xong" cho 1 module
 
@@ -76,10 +86,15 @@ Công thức chung 1 module (đã chạy 20 lần, giữ nguyên):
 
 - Cả **72 module có `genres` đều đã có `?rel=`** → không còn module nào "nửa vời" (riêng `JAVSnap` có
   `genres` nhưng thiếu `rel` — module đang **tắt**, không đếm).
-- **Chưa có popup: 5 đang bật** — `BongaCams`, `Chaturbate`, `Runetki`, `Xhamster` (4 module cam/tube
-  cần thiết kế popup riêng) + `SupJav` (**PAUSED**, Cloudflare). Nhóm B **đã phủ 100%**.
-- 8 module đang tắt: `DuJav`, `JAVSnap`, `JavTsunami`, `PhimSexVN88`, `PhimSexViet113`, `SexHihi`,
-  `Viet69kz`, `XvideosRED` — không tính vào thống kê.
+- **Chưa có popup: 5 đang bật** — `BongaCams`, `Chaturbate`, `Runetki`, `Stripchat`, `Xhamster` (cam live +
+  tube Nga, cần thiết kế popup riêng) — `SupJav` **PAUSED** + đang tắt. Nhóm B **đã phủ 100%**.
+- **Tổng theo trạng thái THẬT (đo lại 2026-11-29, app đang chạy):** 90 thư mục module →
+  **72 bật / 18 tắt**; trong 72 đang bật: **67 có `genres`** + `?rel=`, **5 chưa có popup**.
+  68/72 có `recomends`.
+- 18 module đang tắt (user tắt để bớt bảo trì — **không tính vào thống kê**):
+      `init.conf enable:false` (14): `DuJav`, `Gapedk`, `Lon69`, `PhimSexVN88`, `PhimSexViet113`,
+      `SakuraSins`, `SexDep`, `SexHihi`, `SexTb`, `Sieusex`, `Spankbang`, `SupJav`, `VNJav`, `XHeoVL`
+      `manifest enable:false` (4): `JAVSnap`, `JavTsunami`, `Viet69kz`, `XvideosRED`
 - **Đếm bằng route thật** (`Route("<x>/genres")` + `string rel`), KHÔNG grep chữ `genres`: cách cũ đếm oan
   `SexHihi`/`JavTsunami` (chỉ có chữ "Thể loại" trong menu, không có route).
 
@@ -516,7 +531,7 @@ Nguồn: `~/.config/opencode/skills/lampac-adult-module/references/card-thumbnai
       Nhóm B còn lại **0 module đang bật**; `PhimSexVN88`, `PhimSexViet113`, `SexHihi` đang `"enable": false`
       (muốn popup thì phải bật lại + dựng module trước), `SupJav` vẫn PAUSED.
 - [x] **Popup nhóm A** — xong dần: `Ebalovo`, `HQporner`, `Porntrex`, `Tizam`, `Xnxx`, `Xvideos` (trước đó) + **`PornHub` 2026-11-28** (`/phub/genres`: diễn viên/người đăng/kênh/thể loại/thẻ tiếng Anh + `?rel=` `tp=1`, `popup.sh phub` PASS).
-- [ ] **Popup 4 module nhóm A còn lại**: `BongaCams`, `Chaturbate`, `Runetki`, `Xhamster` — **để CUỐI**, site Nga/ít dùng.
+- [ ] **Popup 5 module còn lại**: `BongaCams`, `Chaturbate`, `Runetki`, `Stripchat`, `Xhamster` — **để CUỐI** (cam live + tube Nga/ít dùng). ⛔ đang trong giai đoạn tạm ngừng làm module.
 - [ ] **`SupJav`** — đã có bypass CF qua persistent Chrome profile (commit `33b7cbcc`) nhưng **chưa verify live**
       (module đang PAUSED). Cần: bật app → `/supjav` 200 → `vidosik` ra link → `play.sh` PASS.
 - [ ] **`XvideosRED`** — `manifest.enable:false` (tắt, nhóm A) → không tính vào kế hoạch.
