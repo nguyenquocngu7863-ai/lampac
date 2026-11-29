@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -388,12 +389,63 @@ public class Po85Controller : BaseSisiController
             string self = HttpUtility.UrlEncode(pageUrl);
             playlists?.RemoveAll(p => p.video != null && p.video.Contains(self, StringComparison.OrdinalIgnoreCase));
 
+            playlists = await PlayableAsync(playlists);
+
             return e.Success((playlists ?? new List<PlaylistItem>(), 1));
         });
 
         return cache.IsSuccess
             ? (cache.Value.playlists ?? new List<PlaylistItem>())
             : new List<PlaylistItem>();
+    }
+
+    // Item "ảo" (upstream đã xoá embed) vẫn nằm trong khối related -> bấm
+    // "Tiếp theo" chỉ ra 503. Kiểm tra resolve thật, 4 request song song,
+    // cache RAM 6h để các lần mở sau không chậm.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _aliveCache = new();
+
+    async Task<List<PlaylistItem>> PlayableAsync(List<PlaylistItem> items)
+    {
+        if (items == null || items.Count == 0)
+            return items ?? new List<PlaylistItem>();
+
+        var sem = new SemaphoreSlim(4);
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        var tasks = items.Select(async p =>
+        {
+            string uri = null;
+            try
+            {
+                int q = (p.video ?? "").IndexOf("uri=", StringComparison.OrdinalIgnoreCase);
+                if (q >= 0)
+                    uri = HttpUtility.UrlDecode(p.video.Substring(q + 4).Split('&')[0]);
+            }
+            catch { }
+            if (string.IsNullOrEmpty(uri))
+                return null;
+
+            string key = "po85:" + uri;
+            if (_aliveCache.TryGetValue(key, out long exp) && exp > now)
+                return p;
+
+            await sem.WaitAsync();
+            try
+            {
+                var (links, _) = await ResolveLinksAsync(uri);
+                if (links != null && links.Count > 0)
+                {
+                    _aliveCache[key] = now + 21600;
+                    return p;
+                }
+                return null;
+            }
+            catch { return null; }
+            finally { sem.Release(); }
+        });
+
+        var res = await Task.WhenAll(tasks);
+        return res.Where(x => x != null).ToList();
     }
 
     [HttpGet]

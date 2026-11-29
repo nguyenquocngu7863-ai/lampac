@@ -53,6 +53,15 @@
     return Lampa.Utils.capitalizeFirstLetter(title.split('.')[0]);
   }
 
+  // Module trả recomends dạng tương đối ("xnhau/vidosik?...") -> thiếu host thì
+  // Lampa gọi vào /lampa-main/xnhau/... => 404, bấm "Tiếp theo" không chạy.
+  function absUrl(u) {
+    if (!u || typeof u !== 'string') return u;
+    if (u.indexOf('http://') === 0 || u.indexOf('https://') === 0 || u.indexOf('//') === 0) return u;
+    var base = (Defined.localhost || '').replace('/sisi', '');
+    return base + (u.charAt(0) === '/' ? '' : '/') + u;
+  }
+
   function isVIP(element) {
     return /vip.mp4/.test(element.video);
   }
@@ -147,6 +156,8 @@
 
         if (recomends.length) {
           recomends.forEach(function(a) {
+            a.video = absUrl(a.video);
+            if (a.url && typeof a.url === 'string') a.url = absUrl(a.url);
             a.title = Lampa.Utils.shortText(a.name, 50);
             a.icon = '<img class="size-youtube" src="' + a.picture + '" />';
             a.template = 'selectbox_icon';
@@ -657,6 +668,7 @@
     };
 
     this.account = function(u, join) {
+      u = absUrl(u);
       if (join) {
         if (Defined.use_api == 'lampac' && u.indexOf(Defined.localhost.replace('/sisi', '')) == -1) return u;
       }
@@ -866,6 +878,7 @@
     };
 
     this.account = function(u) {
+      u = absUrl(u);
       u = u.replace(/^[\?&]+/, '');
       u = u.replace(/[\?&]+$/, '');
 
