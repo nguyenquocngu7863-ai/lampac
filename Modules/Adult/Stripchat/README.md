@@ -5,7 +5,7 @@ Webcam live (Stripchat). Route `/strip`.
 ## Module info
 
 - **Route**: `/strip`
-- **Site**: `https://stripchat.com`
+- **Site**: `https://vi.stripchat.com` (apex `stripchat.com` bị chặn TLS từ server; subdomain `vi.` mở)
 - **Type**: live webcam (HLS)
 - **Display index**: 63
 
@@ -62,9 +62,10 @@ Kết quả segment đã kiểm: **GET 200** (1.4 MB), không còn 404.
 
 - `rhub = true`, `rhub_fallback = true`: `stripchat.com` bị chặn TLS từ server
   (`SSL_connect: Connection closed`) → list + fetch playlist phải đi qua client (rch/APK).
-- **Fallback jina**: fetch list/room trực tiếp hỏng thì tự lấy qua `https://r.jina.ai/<url>`
-  (egress riêng, đo 0.8 s cho 60 model) — nhờ vậy `/strip` vẫn ra list kể cả khi rch
-  hoặc TLS bị chặn. Parser tự cắt phần wrapper `Markdown Content:` trước `{`.
+- **Host API = `vi.stripchat.com`**: đo trực tiếp từ server **200** (apex vẫn TLS-reset),
+  list lấy thẳng không cần jina — `/strip?...` 60 item trong **0.56 s**.
+- **Fallback jina** vẫn giữ: nếu `vi.` cũng hỏng thì fetch qua `https://r.jina.ai/<url>`.
+  Parser tự cắt wrapper `Markdown Content:` trước `{`.
 - `streamproxy = false`: **không** proxy segment. CDN trả 404/403 cho
   HttpClient/curl_cffi (chỉ Chrome/player thật qua được), nên playlist trả URL
   segment trực tiếp để client tự tải.

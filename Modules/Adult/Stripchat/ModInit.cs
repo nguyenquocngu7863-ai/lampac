@@ -18,7 +18,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
         // Load module bất kể browser/proxy — dữ liệu list đi qua rch khi server bị chặn.
         return new List<SisiModuleItem>()
         {
-            new("stripchat.com", conf, "strip")
+            new("stripchat.com", conf, "strip") // hiển thị trong SISI
         };
     }
 
@@ -35,7 +35,9 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     void updateConf()
     {
-        const string site = "https://stripchat.com";
+        // apex stripchat.com bị chặn TLS từ server; subdomain locale (vi.) mở bình thường.
+        // CDN stream (edge-hls/media-hls doppiocdn.*) không đổi.
+        const string site = "https://vi.stripchat.com";
 
         conf = ModuleInvoke.Init("Stripchat", new SisiSettings("Stripchat", site)
         {
