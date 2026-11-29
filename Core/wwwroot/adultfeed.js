@@ -11,6 +11,32 @@
   var HOST = Lampa.Storage.get('adultfeed_host', 'http://localhost:9118');
   var SOURCE = 'adultfeed';
   var TITLE = 'Người lớn';
+  // ── Layout kiểu "SISI restyle": poster 16:9, 2 cột (dọc) / 3 / 4 cột ──
+  function installStyle() {
+    if (document.getElementById('adultfeed-style')) return;
+    var st = document.createElement('style');
+    st.id = 'adultfeed-style';
+    st.textContent = [
+      'body.adultfeed-restyle .items-line .card.card--collection { padding-bottom: 1.1em !important; width: 25% !important; }',
+      '@media screen and (max-width: 991px) { body.adultfeed-restyle .items-line .card.card--collection { width: 33.333% !important; } }',
+      '@media screen and (orientation: portrait) and (max-width: 720px) { body.adultfeed-restyle .items-line .card.card--collection { width: 50% !important; } }',
+      'body.adultfeed-restyle .card.card--collection .card__view { padding-bottom: 56.25% !important; margin-bottom: .7em !important; border-radius: 1.1em !important; }',
+      'body.adultfeed-restyle .card.card--collection .card__img { border-radius: 1.1em !important; width: 100% !important; height: 100% !important; object-fit: cover !important; }',
+      'body.adultfeed-restyle .card.card--collection.focus .card__view::after,',
+      'body.adultfeed-restyle .card.card--collection.hover .card__view::after { top: -.35em !important; left: -.35em !important; right: -.35em !important; bottom: -.35em !important; border-width: .25em !important; border-radius: 1.45em !important; }',
+      // trang "Xem thêm" dùng lưới 2/3/4 cột
+      'body.adultfeed-restyle .category-full .card.card--collection { width: 25% !important; }',
+      '@media screen and (max-width: 991px) { body.adultfeed-restyle .category-full .card.card--collection { width: 33.333% !important; } }',
+      '@media screen and (orientation: portrait) and (max-width: 720px) { body.adultfeed-restyle .category-full .card.card--collection { width: 50% !important; } }'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function mark(on) {
+    if (!document.body) return;
+    document.body.classList.toggle('adultfeed-restyle', !!on);
+  }
+
   var LIMIT = 4;      // request song song tối đa
   var PER_ROW = 8;    // item tối đa mỗi nguồn trong 1 row
 
@@ -200,6 +226,7 @@
   // ── Feed: nhiều row + "Xem thêm" cuối row ──
   function Feed(object) {
     var comp = Lampa.Maker.make('Main', object);
+    mark(true);
 
     comp.use({
       onCreate: function () {
@@ -219,7 +246,8 @@
             Lampa.Activity.push({ url: data.url, title: data.title, component: 'adultfeed_list', page: 1 });
           }
         });
-      }
+      },
+      onDestroy: function () { mark(false); }
     });
 
     return comp;
@@ -235,6 +263,7 @@
     var comp = Lampa.Maker.make('Category', object, function (module) {
       module.toggle(Lampa.Maker.module('Category').MASK.base, 'Pagination');
     });
+    mark(true);
 
     var self = comp;
 
@@ -289,7 +318,8 @@
 
     comp.use({
       onCreate: function () { load(); },
-      onNext: function (resolve, reject) { load(resolve, reject); }
+      onNext: function (resolve, reject) { load(resolve, reject); },
+      onDestroy: function () { mark(false); }
     });
 
     return comp;
@@ -317,6 +347,7 @@
 
   function start() {
     if (!window.Lampa || !Lampa.Maker || !Lampa.Component) return;
+    installStyle();
     Lampa.Component.add('adultfeed', Feed);
     Lampa.Component.add('adultfeed_list', List);
     addMenu();
