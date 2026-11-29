@@ -26,6 +26,52 @@ public static class StripchatTo
     static readonly Regex rxBand = new("BANDWIDTH=([0-9]+)", RegexOptions.Compiled);
     static readonly Regex rxToken = new(@"_(\d+)_([^_]+)_(\d+)", RegexOptions.Compiled);
     static readonly Regex rxPKeyQ = new(@"[?&]pkey=([^&]+)", RegexOptions.Compiled);
+    static readonly Regex SafeTag = new("^[a-zA-Z0-9_-]+$", RegexOptions.Compiled);
+
+    // Nhãn tiếng Việt -> tag alias của Stripchat (lấy từ /api/front/models/liveTags)
+    public static readonly (string label, string tag)[] Categories = new[]
+    {
+        ("18+", "ageTeen"),
+        ("Trẻ", "ageYoung"),
+        ("MILF", "ageMilf"),
+        ("Chín", "ageMature"),
+        ("Lớn tuổi", "ageOld"),
+        ("Châu Á", "ethnicityAsian"),
+        ("Da đen", "ethnicityEbony"),
+        ("Ấn Độ", "ethnicityIndian"),
+        ("Latin", "ethnicityLatino"),
+        ("Ả Rập", "ethnicityMiddleEastern"),
+        ("Đa chủng", "ethnicityMultiracial"),
+        ("Da trắng", "ethnicityWhite"),
+        ("Mảnh mai", "bodyTypePetite"),
+        ("Thể thao", "bodyTypeAthletic"),
+        ("Đầy đặn", "bodyTypeCurvy"),
+        ("BBW", "bodyTypeBBW"),
+        ("Tóc vàng", "hairColorBlonde"),
+        ("Tóc đen", "hairColorBlack"),
+        ("Tóc đỏ", "hairColorRed"),
+        ("Nhuộm tóc", "hairColorColorful"),
+        ("Big tits", "specificsBigTits"),
+        ("Big ass", "specificsBigAss"),
+        ("Có lông", "specificsHairy"),
+        ("Xăm", "specificsTattoos"),
+        ("Xỏ khuyên", "specificsPiercing"),
+        ("Anal", "doAnal"),
+        ("Squirt", "doSquirt"),
+        ("Blowjob", "doBlowjob"),
+        ("Fisting", "doFisting"),
+        ("Tự sướng", "doMasturbation"),
+        ("Bàn chân", "doFootFetish"),
+        ("Cosplay", "doCosplay"),
+        ("Yoga", "doYoga"),
+        ("ASMR", "asmr"),
+        ("Đồ chơi", "doSexToys"),
+        ("Lovense", "autoTagLovense"),
+        ("Nhóm", "tagGroupSex"),
+        ("Interracial", "specificInterracial"),
+        ("Latex", "latex"),
+        ("Da", "leather")
+    };
 
     // pkey (từ #EXT-X-MOUFLON:PSCH:v2:<pkey>) -> pdkey giải mã token segment.
     // Bảng công khai của player hiện hành (mmp v2.8.x); pkey lạ -> segment giữ nguyên.
@@ -49,7 +95,7 @@ public static class StripchatTo
     // -> API list/room lấy qua reader của jina (egress riêng) khi fetch trực tiếp hỏng.
     public static string JinaUri(string url) => "https://r.jina.ai/" + url;
 
-    public static string Uri(string host, string sort, int pg)
+    public static string Uri(string host, string sort, string c, int pg)
     {
         // primaryTag: girls | men | couples | trans
         string primaryTag = sort switch
@@ -63,6 +109,14 @@ public static class StripchatTo
         url.Append(host);
         url.Append("/api/front/models?limit=60&filterGroup=presets&primaryTag=");
         url.Append(primaryTag);
+
+        // filterGroupTags=[["<alias>"]] (alias từ liveTags)
+        if (!string.IsNullOrWhiteSpace(c) && SafeTag.IsMatch(c))
+        {
+            url.Append("&filterGroupTags=");
+            url.Append(HttpUtility.UrlEncode("[[\"" + c + "\"]]"));
+        }
+
         if (pg > 1)
         {
             url.Append("&offset=");
@@ -137,36 +191,44 @@ public static class StripchatTo
     #endregion
 
     #region Menu
-    static string ListUrl(string host, string sort)
+    static string ListUrl(string host, string sort, string tag)
     {
         var url = StringBuilderPool.ThreadInstance;
         url.Append(host);
         url.Append("/strip");
+
+        bool hasQ = false;
         if (!string.IsNullOrWhiteSpace(sort))
         {
             url.Append("?sort=");
             url.Append(sort);
+            hasQ = true;
+        }
+        if (!string.IsNullOrWhiteSpace(tag))
+        {
+            url.Append(hasQ ? "&c=" : "?c=");
+            url.Append(System.Uri.EscapeDataString(tag));
         }
         return url.ToString();
     }
 
-    public static List<MenuItem> Menu(string host, string sort)
+    public static List<MenuItem> Menu(string host, string sort, string c)
     {
         var memoryCache = HybridCache.GetMemory();
-        string menuKey = $"Stripchat_menu_{host}_{sort}";
+        string menuKey = $"Stripchat_menu_{host}_{sort}_{c}";
 
         if (memoryCache.TryGetValue(menuKey, out List<MenuItem> menu))
             return menu;
 
         var sortmenu = new List<MenuItem>(4)
         {
-            new("Nữ", ListUrl(host, "girls")),
-            new("Nam", ListUrl(host, "men")),
-            new("Cặp đôi", ListUrl(host, "couples")),
-            new("Chuyển giới", ListUrl(host, "trans"))
+            new("Nữ", ListUrl(host, "girls", c)),
+            new("Nam", ListUrl(host, "men", c)),
+            new("Cặp đôi", ListUrl(host, "couples", c)),
+            new("Chuyển giới", ListUrl(host, "trans", c))
         };
 
-        string title = sort switch
+        string genderTitle = sort switch
         {
             "men" => "Nam",
             "couples" => "Cặp đôi",
@@ -174,13 +236,30 @@ public static class StripchatTo
             _ => "Nữ"
         };
 
-        menu = new List<MenuItem>(1)
+        var catmenu = new List<MenuItem>(Categories.Length + 1)
+        {
+            new("Tất cả", ListUrl(host, sort, null))
+        };
+        foreach (var (label, tag) in Categories)
+            catmenu.Add(new MenuItem(label, ListUrl(host, sort, tag)));
+
+        string catTitle = "tất cả";
+        if (!string.IsNullOrWhiteSpace(c) && SafeTag.IsMatch(c))
+            catTitle = Categories.FirstOrDefault(x => x.tag == c).label ?? "tất cả";
+
+        menu = new List<MenuItem>(2)
         {
             new MenuItem()
             {
-                title = $"Giới tính: {title}",
+                title = $"Giới tính: {genderTitle}",
                 playlist_url = "submenu",
                 submenu = sortmenu
+            },
+            new MenuItem()
+            {
+                title = $"Danh mục: {catTitle}",
+                playlist_url = "submenu",
+                submenu = catmenu
             }
         };
 

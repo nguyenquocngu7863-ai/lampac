@@ -13,7 +13,7 @@ Webcam live (Stripchat). Route `/strip`.
 
 | route | việc |
 |---|---|
-| `/strip?sort=girls\|men\|couples\|trans&pg=` | danh sách model từ API `/api/front/models` (60/trang) |
+| `/strip?sort=girls\|men\|couples\|trans&c=<tag>&pg=` | danh sách model từ API `/api/front/models` (60/trang), lọc theo `filterGroupTags=[["<tag>"]]` |
 | `/strip/potok?baba=<username>&id=<streamName>` | trả `qualitys` thật (source/960p60/960p/480p/240p) |
 | `/strip/video.m3u8?uri=<variant>` (alias `/strip/hls`) | rewrite playlist MOUFLON → segment URL thật |
 
@@ -73,6 +73,8 @@ Kết quả segment đã kiểm: **GET 200** (1.4 MB), không còn 404.
 ## Verify (2026-11-29)
 
 - `check.sh`: **0 error**.
+- Danh mục (tạm tắt rhub): `c=ethnicityAsian` → 60 item (CreamPuff-, _nobara__, …),
+  `c=bodyTypeBBW` → 60 item khác, `sort=men&c=ethnicityAsian` OK, tag rác bị bỏ qua.
 - `/strip/potok?id=197467228` (server trực tiếp, tạm tắt rhub): trả **5 quality**
   `source · 960p60 · 960p · 480p · 240p`, mỗi URL kèm `psch=v2&pkey=…`.
 - Chrome thật (`x.sh https://stripchat.com/winter11`): request segment

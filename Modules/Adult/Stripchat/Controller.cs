@@ -26,7 +26,7 @@ public class StripchatController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("strip")]
-    async public Task<ActionResult> Index(string sort, int pg = 1)
+    async public Task<ActionResult> Index(string sort, string c, int pg = 1)
     {
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
@@ -34,11 +34,11 @@ public class StripchatController : BaseSisiController
         if (pg < 1) pg = 1;
 
     rhubFallback:
-        var cache = await InvokeCacheResult($"stripchat:list:{sort}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
+        var cache = await InvokeCacheResult($"stripchat:list:{sort}:{c}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
         {
             List<PlaylistItem> playlists = null;
 
-            string apiUrl = StripchatTo.Uri(init.host, sort, pg);
+            string apiUrl = StripchatTo.Uri(init.host, sort, c, pg);
 
             await httpHydra.GetSpan(apiUrl, span =>
             {
@@ -63,7 +63,7 @@ public class StripchatController : BaseSisiController
         if (IsRhubFallback(cache))
             goto rhubFallback;
 
-        return PlaylistResult(cache, StripchatTo.Menu(host, sort));
+        return PlaylistResult(cache, StripchatTo.Menu(host, sort, c));
     }
 
     [HttpGet, Staticache(manually: true)]
