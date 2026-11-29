@@ -148,7 +148,21 @@ public class PornhatController : BaseSisiController
 
         // Keep the module route visible to the player. OnResult would proxy the
         // local route too early and strip its .m3u8 extension.
-        return Json(new { qualitys = links.Value.qualitys });
+        return Json(new { qualitys = links.Value.qualitys, recomends = await RecomendsAsync(page) });
+    }
+
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string page)
+    {
+        string key = ipkey("pornhat:rel:" + page);
+        if (hybridCache.TryGetValue(key, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string html = await FetchHtmlAsync(page);
+        var list = PornhatTo.Playlist("pornhat/vidosik", html ?? "").Take(20).ToList();
+        if (list.Count > 0)
+            hybridCache.Set(key, list, cacheTime(30));
+        return list;
     }
 
     [HttpGet]

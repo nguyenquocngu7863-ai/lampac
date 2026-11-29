@@ -177,7 +177,36 @@ public class MankoController : BaseSisiController
                 $"{host}/manko/video.m3u8"
               + $"?uri={HttpUtility.UrlEncode(uri)}&srv={HttpUtility.UrlEncode(label)}";
         }
-        return Json(dict);
+        return Json(new { qualitys = dict, recomends = await RecomendsAsync(uri) });
+    }
+
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"manko:rel:{uri}"), 180, async e =>
+        {
+            var (_, pid, country) = await InfoAsync(uri);
+
+            string apiUrl = null;
+            if (!string.IsNullOrEmpty(pid))
+                apiUrl = MankoTo.ApiHost + "/swx/movie/search?person_id=" + System.Uri.EscapeDataString(pid)
+                    + "&page=1&size=13&can_manko=true";
+            else if (!string.IsNullOrEmpty(country))
+                apiUrl = MankoTo.ApiHost + "/swx/movie/search?country=" + System.Uri.EscapeDataString(country)
+                    + "&page=1&size=13&can_manko=true";
+            else
+                return e.Success((new List<PlaylistItem>(), 1));
+
+            string body = await MankoTo.GetApiAsync(apiUrl, proxy, init.httpversion);
+            var (items, _) = MankoTo.ParseList(body ?? "");
+            var playlists = MankoTo.Playlist("manko/vidosik", items);
+            return e.Success((playlists ?? new List<PlaylistItem>(), 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
     }
 
     async Task<string> ResolveOneAsync(string pageUrl, (string label, string kind, string url) server)

@@ -30,3 +30,7 @@ detail    GET https://<ip2>/swx/movie/detail/<objectId>
 ## Card
 
 `time` / `quality` lấy từ field API (`duration`, `quality`); thiếu thì `null`, **không bịa**.
+
+## "Tiếp theo" trong player (`recomends`) — 2026-11-29
+`vidosik` trả `{ qualitys, recomends }`; `recomends` dùng lại đúng khối related của popup `?rel=`
+(cùng parser, cache riêng 20–60 phút) nên không thêm logic parse mới.

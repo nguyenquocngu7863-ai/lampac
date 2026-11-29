@@ -260,8 +260,28 @@ public class SexVietDamController : BaseSisiController
         if (links == null || links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
-        return Json(links.ToDictionary(k => k.Key, k =>
-            $"{host}/sexvietdam/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(k.Key)}"));
+        var qualitys = links.ToDictionary(k => k.Key, k =>
+            $"{host}/sexvietdam/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(k.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
+    }
+
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = SvdTo.PageUrl(uri);
+        if (pageUrl == null) return new List<PlaylistItem>();
+
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"svd:rel:{pageUrl}"), 180, async e =>
+        {
+            var items = await LoadRelated(pageUrl);
+            return e.Success((items, 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
     }
 
     // Trang chi tien co 3 nút `set-player-source`, moi nut 1 cach lay stream

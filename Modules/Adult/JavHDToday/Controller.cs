@@ -413,7 +413,37 @@ public class JavHDTodayController : BaseSisiController
         hybridCache.Set(
             ipkey($"javhdtoday:servers2:{uri}"), servers, cacheTime(15));
 
-        return Json(dict);
+        // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+        // vidosik da co ngan sach ~18s (detail 12s + probe 4s) nen chi cho
+        // related 6s; qua thi tra rong, khong lam hong danh sach server.
+        var recTask = RecomendsAsync(uri);
+        var recomends = await Task.WhenAny(recTask, Task.Delay(6000)) == recTask
+            ? await recTask
+            : new List<PlaylistItem>();
+
+        return Json(new { qualitys = dict, recomends });
+    }
+
+    // "Related Videos" cua trang detail (?ajax=related), dung chung cache voi ?rel=.
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = DetailUrl(uri);
+        if (string.IsNullOrEmpty(pageUrl))
+            return new List<PlaylistItem>();
+
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"javhdtoday:rel:{pageUrl}"), 180, async e =>
+        {
+            string json = await FetchHtmlAsync(
+                pageUrl + "?ajax=related", "videos", 2, 5, Ms() + 15000);
+
+            var pl = JavHDTodayTo.Playlist("javhdtoday/vidosik", json);
+            return e.Success((pl ?? new List<PlaylistItem>(), 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
     }
 
     // Resolve DUNG MOT server theo `srv`, roi chuyen tiep sang link.

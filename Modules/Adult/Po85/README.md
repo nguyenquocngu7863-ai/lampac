@@ -89,3 +89,7 @@ Theo mẫu `Modules/Adult/Porntrex` (cùng engine KVS): `Controller.cs` (3 route
 **Verify 2026-10-17 (qua module):** `/po85` 36 item; pg1/pg2/pg3 = 36/24/24
 (trùng 1·2 = 1, 2·3 = 0); sort newest/4k/top-rated 24, sort_by 36; tag 24;
 category ri-ben 24 / han-guo 1; `vidosik` 6 nhãn (xem + download); `strem` → **206 `ftyp` `video/mp4`**.
+
+## "Tiếp theo" trong player (`recomends`) — 2026-11-29
+`vidosik` trả `{ qualitys, recomends }`; `recomends` dùng lại đúng khối related của popup `?rel=`
+(cùng parser, cache riêng 20–60 phút) nên không thêm logic parse mới.

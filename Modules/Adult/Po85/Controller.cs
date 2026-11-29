@@ -366,8 +366,34 @@ public class Po85Controller : BaseSisiController
         if (userch)
             return OnResult(links);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
-            $"{host}/po85/strem?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"));
+        var qualitys = links.ToDictionary(k => k.Key, v =>
+            $"{host}/po85/strem?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
+    }
+
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = DetailPageUrl(uri);
+        if (pageUrl == null)
+            return new List<PlaylistItem>();
+
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"po85:rel:{pageUrl}"), 120, async e =>
+        {
+            string html = await FetchPageAsync(pageUrl);
+            var playlists = Po85To.Playlist("po85/vidosik", html);
+
+            string self = HttpUtility.UrlEncode(pageUrl);
+            playlists?.RemoveAll(p => p.video != null && p.video.Contains(self, StringComparison.OrdinalIgnoreCase));
+
+            return e.Success((playlists ?? new List<PlaylistItem>(), 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
     }
 
     [HttpGet]

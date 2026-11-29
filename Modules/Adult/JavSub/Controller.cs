@@ -200,6 +200,27 @@ public class JavSubController : BaseSisiController
         return servers;
     }
 
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = JavSubTo.SafeDetailUrl(uri);
+        string suggestUrl = JavSubTo.SuggestUrl(pageUrl);
+        if (string.IsNullOrEmpty(suggestUrl))
+            return new List<PlaylistItem>();
+
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"javsub:rel:{pageUrl}"), 180, async e =>
+        {
+            string json = await FetchJsonAsync(suggestUrl);
+            var playlists = JavSubTo.Suggestions(json ?? "", "javsub/vidosik");
+            return e.Success((playlists ?? new List<PlaylistItem>(), 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("javsub/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -220,7 +241,7 @@ public class JavSubController : BaseSisiController
                 $"{host}/javsub/video.m3u8"
               + $"?uri={HttpUtility.UrlEncode(uri)}&srv={HttpUtility.UrlEncode(label)}";
         }
-        return Json(dict);
+        return Json(new { qualitys = dict, recomends = await RecomendsAsync(uri) });
     }
 
     // POST <embed>/videos/<id>/config?d= (giong JS site) -> sources[0].file.

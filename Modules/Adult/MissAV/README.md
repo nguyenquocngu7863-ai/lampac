@@ -71,3 +71,7 @@ override (surrit kén TLS .NET). Pattern gần TopGai.
   `missav/vidosik?uri=` ra Master/720p/1080p,
   master rewrite `/proxy/`, segment 200 MPEG-TS,
   `?search=` trúng.
+
+## "Tiếp theo" trong player (`recomends`) — 2026-11-29
+`vidosik` trả `{ qualitys, recomends }`; `recomends` dùng lại đúng khối related của popup `?rel=`
+(cùng parser, cache riêng 20–60 phút) nên không thêm logic parse mới.

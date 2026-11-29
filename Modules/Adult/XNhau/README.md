@@ -299,3 +299,7 @@ allowlist cũ và trả `403 host not allowed: xnhau.ski` ⇒ app ra `503 msg:"p
 `/xnhau/vidosik` 200 → `{720p, 480p}` · `/xnhau/strem` 302 → `/proxy/...`
 **206 Partial Content**, `ftypisom`, 400 KB/184 MB (Range OK) ·
 `/xnhau/genres?uri=` 3 nhóm (Người đăng / Thể loại / Liên quan, `plain:true`).
+
+## "Tiếp theo" trong player (`recomends`) — 2026-11-29
+`vidosik` trả `{ qualitys, recomends }`; `recomends` dùng lại đúng khối related của popup `?rel=`
+(cùng parser, cache riêng 20–60 phút) nên không thêm logic parse mới.

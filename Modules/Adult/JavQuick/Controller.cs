@@ -337,6 +337,28 @@ public class JavQuickController : BaseSisiController
         return 0;
     }
 
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string url = uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? uri : JavQuickTo.SiteHost + "/" + uri.Trim('/');
+
+        if (!url.Contains("javquick.com", StringComparison.OrdinalIgnoreCase))
+            return new List<PlaylistItem>();
+
+        string memKey = ipkey($"javquick:rec:{url}");
+        if (hybridCache.TryGetValue(memKey, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string html = await FetchHtmlAsync(url);
+        var playlists = html == null ? null : JavQuickTo.Playlist("javquick/vidosik", html);
+        if (playlists == null || playlists.Count == 0)
+            return new List<PlaylistItem>();
+
+        hybridCache.Set(memKey, playlists, cacheTime(30));
+        return playlists;
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("javquick/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -348,8 +370,10 @@ public class JavQuickController : BaseSisiController
         if (links == null || links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
-            $"{host}/javquick/video.mp4?uri={HttpUtility.UrlEncode(v.Value)}"));
+        var qualitys = links.ToDictionary(k => k.Key, v =>
+            $"{host}/javquick/video.mp4?uri={HttpUtility.UrlEncode(v.Value)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

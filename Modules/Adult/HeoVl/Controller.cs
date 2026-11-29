@@ -290,6 +290,26 @@ public class HeoVlController : BaseSisiController
         }
     }
 
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        var pageUrl = HeoVlTo.PageUrl(uri);
+        if (pageUrl == null)
+            return new List<PlaylistItem>();
+
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"heovl:rel:{pageUrl}"), 180, async e =>
+        {
+            string json = await FetchHtmlAsync(SuggestionUrl(pageUrl));
+            var items = HeoVlTo.Suggestions(json, "heovl/vidosik");
+            items.RemoveAll(x => SamePage(x, pageUrl));
+            return e.Success((items, 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("heovl/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -305,8 +325,10 @@ public class HeoVlController : BaseSisiController
         if (userch)
             return OnResult(links);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
-            $"{host}/heovl/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"));
+        var qualitys = links.ToDictionary(k => k.Key, v =>
+            $"{host}/heovl/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

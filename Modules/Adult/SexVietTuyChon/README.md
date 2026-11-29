@@ -45,3 +45,7 @@ Module Adult route `sexviettuyenchon`. Site SSR (PHP), player jwplayer qua `POST
 ## Build
 - `~/lampac-native/csc/check.sh ~/lampac-clean/Modules/Adult/SexVietTuyChon` → 0 error
 - copy 4 file `.cs`/`manifest.json` sang `~/lampac-run/module/Adult/SexVietTuyChon/` → `nrestart`
+
+## "Tiếp theo" trong player (`recomends`) — 2026-11-29
+`vidosik` trả `{ qualitys, recomends }`; `recomends` dùng lại đúng khối related của popup `?rel=`
+(cùng parser, cache riêng 20–60 phút) nên không thêm logic parse mới.

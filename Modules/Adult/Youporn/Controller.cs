@@ -170,7 +170,29 @@ public class YoupornController : BaseSisiController
             return e.Success(new StreamItem() { qualitys = qualitys });
         });
 
-        return OnResult(cache);
+        if (!cache.IsSuccess)
+            return OnError(cache.ErrorMsg);
+
+        return Json(new { qualitys = cache.Value.qualitys, recomends = await RecomendsAsync(videoId) });
+    }
+
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string videoId)
+    {
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"youporn:rel:{videoId}"), 180, async e =>
+        {
+            string html = await FetchHtmlAsync(YoupornTo.WatchUrl(YoupornTo.SiteHost, videoId));
+            var playlists = string.IsNullOrEmpty(html)
+                ? new List<PlaylistItem>()
+                : YoupornTo.Playlist("youporn/vidosik", html).Where(x => !x.bookmark.href.Contains("/" + videoId + "/")).ToList();
+
+            return e.Success((playlists, 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
     }
 
     #region info (long-press popup menu)

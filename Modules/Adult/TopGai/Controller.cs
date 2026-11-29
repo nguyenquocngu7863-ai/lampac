@@ -462,8 +462,24 @@ public class TopGaiController : BaseSisiController
         if (userch)
             return OnResult(links);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
-            $"{host}/topgai/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"));
+        var qualitys = links.ToDictionary(k => k.Key, v =>
+            $"{host}/topgai/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}");
+
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
+    }
+
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = DetailUrl(uri);
+        if (pageUrl == null) return new List<PlaylistItem>();
+
+        if (_infoCache.TryGetValue(pageUrl, out var hit) && DateTime.UtcNow - hit.at < InfoTtl
+            && hit.rel != null && hit.rel.Count > 0)
+            return hit.rel;
+
+        var playlists = await FetchRelated(pageUrl);
+        return playlists ?? new List<PlaylistItem>();
     }
 
     [HttpGet]

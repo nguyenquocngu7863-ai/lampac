@@ -133,7 +133,34 @@ public class SexVietTuyChonController : BaseSisiController
             return e.Success(new StreamItem { qualitys = qualitys });
         });
 
-        return OnResult(cache);
+        if (!cache.IsSuccess)
+            return OnError(cache.ErrorMsg);
+
+        return Json(new { qualitys = cache.Value.qualitys, recomends = await RecomendsAsync(uri) });
+    }
+
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        var cache = await InvokeCacheResult<
+            (List<PlaylistItem> playlists, int total_pages)>(
+            ipkey($"sexviettuyenchon:rel:{uri}"), 180, async e =>
+        {
+            string url = uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                ? uri : SexVietTuyChonTo.SiteHost + uri;
+            string html = await FetchHtmlAsync(url);
+
+            var playlists = SexVietTuyChonTo.Playlist(
+                "sexviettuyenchon/vidosik", html ?? "");
+            playlists.RemoveAll(p => p.bookmark?.href != null &&
+                string.Equals(p.bookmark.href, url, StringComparison.OrdinalIgnoreCase));
+
+            return e.Success((playlists, 1));
+        });
+
+        return cache.IsSuccess
+            ? (cache.Value.playlists ?? new List<PlaylistItem>())
+            : new List<PlaylistItem>();
     }
 
     #region popup (long-press)

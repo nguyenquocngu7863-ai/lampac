@@ -137,3 +137,7 @@ Lampa chọn player theo **đuôi URL** (`app.min.js`: `if (/\.m3u8/.test(src))`
 
 Site không in thời lượng/chất lượng trên card list (chỉ có label `Uncensored Leak`/`Vietsub`, không có duration/quality) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+## "Tiếp theo" trong player (`recomends`) — 2026-11-29
+`vidosik` trả `{ qualitys, recomends }`; `recomends` dùng lại đúng khối related của popup `?rel=`
+(cùng parser, cache riêng 20–60 phút) nên không thêm logic parse mới.

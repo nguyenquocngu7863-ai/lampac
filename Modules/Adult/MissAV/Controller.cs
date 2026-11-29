@@ -505,7 +505,26 @@ public class MissAVController : BaseSisiController
 
         var links = new Dictionary<string, string>();
 
-        var (content, _) = await PageFetchAsync(pageUrl);
+        var (content, tilesJson) = await PageFetchAsync(pageUrl);
+
+        // Tan dung lan render nay cho "Tiep theo" cua player: khoi goi y
+        // (Recombee chen tile bang JS) chi doc duoc tu DOM sau render, render
+        // lan 2 trong /vidosik se doi lock 30s -> cache lai cho RecomendsAsync.
+        if (!string.IsNullOrEmpty(tilesJson))
+        {
+            try
+            {
+                var rec = MissAVTo.Playlist("missav/vidosik", tilesJson)
+                    ?? new List<PlaylistItem>();
+                string self = HttpUtility.UrlEncode(pageUrl);
+                rec.RemoveAll(p => p.video != null
+                    && p.video.Contains(self, StringComparison.OrdinalIgnoreCase));
+                if (rec.Count > 0)
+                    hybridCache.Set(ipkey($"missav:rec:{pageUrl}"), rec, cacheTime(60));
+            }
+            catch { }
+        }
+
         if (!string.IsNullOrEmpty(content))
         {
             var urls = MissAVTo.StreamUrls(content);
@@ -637,8 +656,27 @@ public class MissAVController : BaseSisiController
         if (links == null || links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
-        return Json(links.ToDictionary(k => k.Key, v =>
-            $"{host}/missav/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"));
+        var qualitys = links.ToDictionary(k => k.Key, v =>
+            $"{host}/missav/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}");
+
+        return Json(new { qualitys, recomends = RecomendsAsync(uri) });
+    }
+
+    // "Tiep theo" trong player: doc cache do ResolveLinksAsync vua do ra
+    // (khong render lan 2). Rong = giu nguyen hanh vi cu.
+    List<PlaylistItem> RecomendsAsync(string uri)
+    {
+        string pageUrl = uri ?? "";
+        int fi = pageUrl.IndexOf('#');
+        if (fi >= 0)
+            pageUrl = pageUrl.Substring(0, fi);
+        if (pageUrl.StartsWith("/"))
+            pageUrl = "https://missav.live" + pageUrl;
+
+        return hybridCache.TryGetValue(ipkey($"missav:rec:{pageUrl}"),
+            out List<PlaylistItem> hit) && hit != null
+            ? hit
+            : new List<PlaylistItem>();
     }
 
     [HttpGet]

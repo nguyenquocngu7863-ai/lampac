@@ -155,6 +155,29 @@ public class AsianGirlController : BaseSisiController
         return link;
     }
 
+    // "Tiep theo" trong player: cung khoi related cua popup (?rel=).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        if (!IsSiteUri(uri)) return new List<PlaylistItem>();
+
+        string memKey = ipkey($"asiangirl:rec:{uri}");
+        if (hybridCache.TryGetValue(memKey, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string pageUrl = uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? uri : AsianGirlTo.SiteHost + uri;
+
+        string html = await FetchHtmlAsync(pageUrl);
+        var playlists = AsianGirlTo.Playlist(
+            "asiangirl/vidosik", init.host, html, skipHref: pageUrl)
+            ?? new List<PlaylistItem>();
+
+        if (playlists.Count > 0)
+            hybridCache.Set(memKey, playlists, cacheTime(30));
+
+        return playlists;
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("asiangirl/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -166,10 +189,11 @@ public class AsianGirlController : BaseSisiController
         if (string.IsNullOrEmpty(link))
             return OnError("stream_links", refresh_proxy: true);
 
-        return Json(new Dictionary<string, string>()
+        var qualitys = new Dictionary<string, string>()
         {
             ["HLS"] = $"{host}/asiangirl/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q=HLS"
-        });
+        };
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

@@ -39,3 +39,7 @@ Module Adult route `asiangirl`, displayindex 37. Parse tĩnh `httpHydra` + regex
 
 Site không in thời lượng/chất lượng trên card list (duration có (đã parse 24/24), site không in quality) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+## "Tiếp theo" trong player (`recomends`) — 2026-11-29
+`vidosik` trả `{ qualitys, recomends }`; `recomends` dùng lại đúng khối related của popup `?rel=`
+(cùng parser, cache riêng 20–60 phút) nên không thêm logic parse mới.
