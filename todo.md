@@ -14,8 +14,9 @@ Thứ tự làm, cái nào xong đánh `[x]`:
   *(code xong 2026-11-27: verify `keys=[qualitys,recomends]` OK cho Phe69 8 · Porntrex 11 · PubJav 16 · SakuraSins 12 · SevenMM 8 · SexDep 10; `?related=true` → `list + tp=1`. Chưa đo được: Mbbg/QmhSex (503, site không vào), Jav18 (Cloudflare 403, không có trong conf), DuJav (đang `enable:false`)*
 - [x] Đợt 4 (10): SexNetVc, SexTb, SexVietop, Sieusex, Suong3x, TangThon, TellyHD, ThichSex, Tizam, Txxx
   *(code xong 2026-11-28, đã fix nốt 4 module hỏng cùng ngày: `vidosik` trả `{qualitys, recomends}` + `?related=true` -> `list + tp=1`. Đo được: SexNetVc 24 · SexVietop 24 · Suong3x 10 · TangThon 24 · ThichSex 8 (dùng lại html, 1 request) · Tizam 16 · **SexTb 12** (đổi domain `.net`→`.xyz` + Origin f4splay, `play.sh` PHÁT ĐƯỢC) · **TellyHD 12** (nhận TLD `.ch`) · **Sieusex 10** (site hết chặn) · Txxx rec 50 khi site cho (stream còn phụ thuộc site có TLS-block hay không). `check.sh` 0 error 10/10, đã deploy + restart)*
-- [ ] Đợt 5 (10): Upornia, VNJav, VNsexTop1, Viet69Av, Viet69z, VietSexBlog, Vietmup, Vjav, VnChich, XHeoVL
-- [ ] Đợt 6 (2 còn lại): XViet, XszAv
+- [x] Đợt 5 (10): Upornia, VNJav, VNsexTop1, Viet69Av, Viet69z, VietSexBlog, Vietmup, Vjav, VnChich, XHeoVL
+  *(code xong 2026-11-28/29, commit `82858144` — bảng todo gọi lô này là "đợt 3" nên đừng nhầm: theo kế hoạch nó là **Đợt 5**. Vào cùng lô có thêm **XViet** (kế hoạch xếp Đợt 6). Đo được: upornia 50 · vjav 60 · vnchich 6 · vnsextop1 20 · viet69av 16 · viet69z 6 · vietsexblog 10 · xviet 8 recomends, tất cả 200 + `qualitys` 1–3; **xheovl** 200 nhưng recomends 0 (khối related site rỗng — popup `?rel=` cùng bài cũng 0, lỗi site không phải patch); **vnjav** 503 `stream_links` (lỗi resolve server đã ghi ở mục Treo). **Vietmup** đã có recomends từ trước (commit `637daf53`), không cần patch thêm. `check.sh` 0 error 10/10, đã deploy + `nrestart`)*
+- [ ] Đợt 6 (1 còn lại): XszAv *(XViet đã làm xong trong lô Đợt 5)*
 
 \* `Vlxx`: **đã smoke 2026-11-27** sau khi đổi host `.phd` → `.net`: home 30 item, `vidosik` `Auto` +
 `recomends` 10, `play.sh` PASS (h264 1920x1080, 985 segment qua Lampac, decode đầu+cuối).
