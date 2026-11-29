@@ -251,6 +251,22 @@ public class XszAvController : BaseSisiController
         return servers;
     }
 
+    // "Tiep theo" trong player: cung khoi related cua popup (trang detail co san).
+    async Task<List<PlaylistItem>> RecomendsAsync(string uri)
+    {
+        string pageUrl = XszAvTo.NormalizePageUrl(uri);
+        if (string.IsNullOrEmpty(pageUrl)) return new List<PlaylistItem>();
+
+        string memKey = ipkey($"xszav:rec:{pageUrl}");
+        if (hybridCache.TryGetValue(memKey, out List<PlaylistItem> hit) && hit != null)
+            return hit;
+
+        string page = await GetPageAsync(pageUrl);
+        var rec = XszAvTo.Related("xszav/vidosik", page ?? "", pageUrl);
+        hybridCache.Set(memKey, rec, cacheTime(20));
+        return rec;
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("xszav/vidosik")]
     async public Task<ActionResult> Vidosik(string uri)
@@ -260,12 +276,12 @@ public class XszAvController : BaseSisiController
         var servers = await DetailServersAsync(uri);
         if (servers == null || servers.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
-        var dict = new Dictionary<string, string>(StringComparer.Ordinal);
+        var qualitys = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (label, _) in servers)
         {
-            dict[label] = $"{host}/xszav/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(label)}";
+            qualitys[label] = $"{host}/xszav/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(label)}";
         }
-        return Json(dict);
+        return Json(new { qualitys, recomends = await RecomendsAsync(uri) });
     }
 
     [HttpGet]

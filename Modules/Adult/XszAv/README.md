@@ -10,7 +10,7 @@ detail) nhưng **fetch trực tiếp được** — không cần relay.
 | `/xszav` | `?search=` `?c=videos/<cat>` `?c=tags/<slug>` `?c=actresses/<tên>` `?sort=bw\|mv\|tf\|lg` `?pg=` |
 | `/xszav/genres?uri=<detail>` | `groups`: `Diễn viên` (`/actresses/<tên>` → `?c=actresses/<tên>`), `Thẻ` (`/search/videos/<kw>` → `?search=<kw>`), `Liên quan` (`plain: true` → `?rel=<uri>`) |
 | `/xszav?rel=<detail>` | 26 card "cùng diễn viên / cùng thể loại" nằm sau khối `class="thumbnail"` (loại bài chính), `total_pages: 1`, `pg>1` → `{tp:1,list:[]}`, uri lạ/rỗng → 200 rỗng |
-| `/xszav/vidosik?uri=<detail>` | `{ "HD": "<host>/xszav/video.m3u8?uri=&q=HD" }` |
+| `/xszav/vidosik?uri=<detail>` | `{ qualitys: { "HD": "<host>/xszav/video.m3u8?uri=&q=HD" }, recomends: 26 }` — `recomends` dùng lại `XszAvTo.Related` (cùng khối với popup `?rel=`), cache `xszav:rec:{uri}` 20 phút |
 | `/xszav/video.m3u8?uri=&q=` | lấy `<video src="....m3u8">` → redirect qua `HostStreamProxy` |
 
 ## Popup: nguồn chip
@@ -43,5 +43,7 @@ Card in **thời lượng** ở badge góc phải poster (sau thẻ `<a>` chứa
 - `genres?uri=` → 3 nhóm (1 diễn viên / 12 thẻ / 1 liên quan)
 - chip diễn viên → 11 item · `tp=6`; chip thẻ `?search=女教師` → 11 item · `tp=834`
 - `?rel=` 26 item · `tp=1`; `pg=2` rỗng; `rel=https://evil.example/x` rỗng
+- `vidosik` (2026-11-29): `keys=[qualitys,recomends]` · `qualitys` 1 mục `HD` · `recomends` **26**
+  cho `/video/210839` và `/video/210836`; `video.m3u8` theo redirect → `#EXTM3U` 1280x720 (stream không đổi)
 - `play.sh` → **PASS**: h264 1280x720 · 7188s, segment 2/2, decode 5s đầu **và** cuối OK,
   cold 0.17s / warm 0.18s
