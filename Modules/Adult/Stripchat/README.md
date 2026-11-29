@@ -51,6 +51,9 @@ trong `#EXT-X-MOUFLON:URI`, bỏ các tag MOUFLON, trả playlist sạch cho pla
 
 - `rhub = true`, `rhub_fallback = true`: `stripchat.com` bị chặn TLS từ server
   (`SSL_connect: Connection closed`) → list + fetch playlist phải đi qua client (rch/APK).
+- **Fallback jina**: fetch list/room trực tiếp hỏng thì tự lấy qua `https://r.jina.ai/<url>`
+  (egress riêng, đo 0.8 s cho 60 model) — nhờ vậy `/strip` vẫn ra list kể cả khi rch
+  hoặc TLS bị chặn. Parser tự cắt phần wrapper `Markdown Content:` trước `{`.
 - `streamproxy = false`: **không** proxy segment. CDN trả 404/403 cho
   HttpClient/curl_cffi (chỉ Chrome/player thật qua được), nên playlist trả URL
   segment trực tiếp để client tự tải.

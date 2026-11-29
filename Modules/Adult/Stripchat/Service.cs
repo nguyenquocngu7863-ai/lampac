@@ -25,10 +25,20 @@ public static class StripchatTo
     static readonly Regex rxBand = new("BANDWIDTH=([0-9]+)", RegexOptions.Compiled);
 
     #region Uri
+    // stripchat.com chặn TLS mọi client không phải Chrome trên IP này
+    // -> API list/room lấy qua reader của jina (egress riêng) khi fetch trực tiếp hỏng.
+    public static string JinaUri(string url) => "https://r.jina.ai/" + url;
+
     public static string Uri(string host, string sort, int pg)
     {
         // primaryTag: girls | men | couples | trans
-        string primaryTag = string.IsNullOrWhiteSpace(sort) ? "girls" : sort;
+        string primaryTag = sort switch
+        {
+            "men" => "men",
+            "couples" => "couples",
+            "trans" => "trans",
+            _ => "girls"
+        };
         var url = StringBuilderPool.ThreadInstance;
         url.Append(host);
         url.Append("/api/front/models?limit=60&filterGroup=presets&primaryTag=");
@@ -48,8 +58,12 @@ public static class StripchatTo
         if (json.IsEmpty)
             return null;
 
+        string text = json.ToString();
+        int at = text.IndexOf('{');
+        if (at > 0) text = text.Substring(at);
+
         JObject root;
-        try { root = JObject.Parse(json.ToString()); }
+        try { root = JObject.Parse(text); }
         catch { return null; }
 
         if (root["models"] is not JArray arr)
@@ -173,7 +187,11 @@ public static class StripchatTo
 
         try
         {
-            var root = JObject.Parse(json.ToString());
+            string text = json.ToString();
+            int at = text.IndexOf('{');
+            if (at > 0) text = text.Substring(at);
+
+            var root = JObject.Parse(text);
             var item = root["item"] as JObject;
             if (item == null)
                 return null;

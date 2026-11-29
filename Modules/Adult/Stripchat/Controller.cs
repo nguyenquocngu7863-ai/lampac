@@ -37,10 +37,21 @@ public class StripchatController : BaseSisiController
         {
             List<PlaylistItem> playlists = null;
 
-            await httpHydra.GetSpan(StripchatTo.Uri(init.host, sort, pg), span =>
+            string apiUrl = StripchatTo.Uri(init.host, sort, pg);
+
+            await httpHydra.GetSpan(apiUrl, span =>
             {
                 playlists = StripchatTo.Playlist("strip/potok", span);
             });
+
+            // stripchat.com chặn TLS client không phải Chrome -> thử reader jina
+            if (playlists == null || playlists.Count == 0)
+            {
+                await httpHydra.GetSpan(StripchatTo.JinaUri(apiUrl), span =>
+                {
+                    playlists = StripchatTo.Playlist("strip/potok", span);
+                });
+            }
 
             if (playlists == null || playlists.Count == 0)
                 return pg > 1 ? e.Success(new List<PlaylistItem>()) : e.Fail("playlists", refresh_proxy: true);
@@ -133,8 +144,14 @@ public class StripchatController : BaseSisiController
 
     async Task<string> ResolveStreamId(string username)
     {
-        string json = null;
-        await httpHydra.GetSpan(StripchatTo.RoomUri(init.host, username), span => json = span.ToString());
-        return string.IsNullOrWhiteSpace(json) ? null : StripchatTo.RoomStreamId(json);
+        string url = StripchatTo.RoomUri(init.host, username);
+        string id = null;
+
+        await httpHydra.GetSpan(url, span => id = StripchatTo.RoomStreamId(span));
+
+        if (string.IsNullOrWhiteSpace(id))
+            await httpHydra.GetSpan(StripchatTo.JinaUri(url), span => id = StripchatTo.RoomStreamId(span));
+
+        return string.IsNullOrWhiteSpace(id) ? null : id;
     }
 }
