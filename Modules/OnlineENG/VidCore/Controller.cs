@@ -17,9 +17,11 @@ using System.Threading.Tasks;
 namespace VidCore;
 
 /// <summary>
-/// VidCore — nguồn 4K, resolver thuần HTTP (không Playwright).
+/// VidCore — nguồn 4K. Từ 2026-11-29 resolver là Chrome/Playwright (mở đúng trang
+/// phim và bắt request master.m3u8); chuỗi enc-dec HTTP bên dưới đã chết vì site
+/// chuyển player sang Next.js + VM VFM3/VFS3.
 ///
-/// Luồng (theo sample chính chủ enc-dec, đã xác minh 2026-10-04):
+/// Luồng HTTP cũ (giữ lại để tham chiếu, KHÔNG còn được gọi):
 ///   1. GET  {host}/movie/{tmdb}  |  {host}/tv/{tmdb}/{s}/{e}
 ///      → trong HTML có chuỗi mã hoá:  \"en\":\"...\"  (fallback: \"token\":\"...\")
 ///   2. GET  {apihost}/enc-vidcore?text=&lt;encrypted&gt;&stage=1
@@ -27,9 +29,9 @@ namespace VidCore;
 ///   3. POST {result.stage1} (kèm X-CSRF-Token) → text
 ///   4. GET  {apihost}/enc-vidcore?text=&lt;text&gt;&stage=2
 ///      → {result: {servers, stream, token}}
-///   3. POST {result.servers}                     (kèm X-CSRF-Token)  → payload mã hoá
+///   5. POST {result.servers}                     (kèm X-CSRF-Token)  → payload mã hoá
 ///      POST {apihost}/dec-vidcore {text:...}     → result = [{name, data}, ...]
-///   4. mỗi server: POST {result.stream}/{data}   → payload mã hoá
+///   6. mỗi server: POST {result.stream}/{data}   → payload mã hoá
 ///      POST {apihost}/dec-vidcore                → {result: {url, tracks[]}}
 ///
 /// apihost mặc định https://enc-dec.app/api — đổi được trong init.conf nếu tự host.
@@ -144,6 +146,10 @@ public class VidCoreController : BaseENGController
         return resolved;
     }
 
+    /// <summary>
+    /// Chuỗi HTTP cũ, KHÔNG còn được gọi: vidcore.io đã bỏ các route API mà enc-dec
+    /// dựa vào (404 "Route POST:/APA91... not found") nên chỉ ResolveBrowser còn chạy.
+    /// </summary>
     async Task<List<ResolvedStream>> ResolveHttp(long tmdbId, short season, short episode, string mediaType)
     {
         string host = init.host.TrimEnd('/');
@@ -391,7 +397,7 @@ public class VidCoreController : BaseENGController
             {
                 ["User-Agent"] = Http.UserAgent,
                 ["Referer"] = $"{host}/"
-            }, proxy: proxy_data, keepopen: false);
+            }, proxy: proxy_data, keepopen: false, imitationHuman: init.imitationHuman);
             if (page == null)
             {
                 Console.WriteLine($"VidCore: Playwright không mở được page ({mediaType}:{tmdbId})");
@@ -441,13 +447,73 @@ public class VidCoreController : BaseENGController
                 ("Referer", $"{host}/"),
                 ("Accept", "*/*")
             );
-            return new List<ResolvedStream> { new(found, "VidCore · 4K", headers) };
+
+            // Trang chỉ có MỘT nguồn thật (3 mục Supreme/Prime/Super đều trả cùng
+            // /vd/<token>, đã đo 2026-11-29). Cái khác nhau là 4 mức chất lượng trong
+            // master playlist, nên tách thành 4 quality để người dùng chọn tay.
+            var streams = await SplitVariants(found, headers);
+            if (streams.Count == 0)
+                streams.Add(new(found, "VidCore · 4K", headers));
+
+            return streams;
         }
         catch (Exception ex)
         {
             Console.WriteLine($"VidCore: Playwright ex {ex.GetType().Name} {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>
+    /// Đọc master playlist rồi trả mỗi #EXT-X-STREAM-INF thành một quality
+    /// ("VidCore · 4K/1080p/720p/480p"). Lỗi/mạng hỏng thì trả rỗng để nơi gọi
+    /// quay về đúng 1 link master (không làm hỏng đường đang chạy được).
+    /// </summary>
+    async Task<List<ResolvedStream>> SplitVariants(string masterUrl, List<HeadersModel> headers)
+    {
+        var list = new List<ResolvedStream>();
+
+        try
+        {
+            string text = await httpHydra.Get(masterUrl, addheaders: headers, statusCodeOK: false);
+            if (string.IsNullOrWhiteSpace(text) || !text.Contains("#EXT-X-STREAM-INF"))
+                return list;
+
+            string pending = null;
+            foreach (string raw in text.Replace("\r", "").Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0)
+                    continue;
+
+                if (line.StartsWith("#EXT-X-STREAM-INF"))
+                {
+                    Match res = Regex.Match(line, @"RESOLUTION=(\d+)x(\d+)");
+                    pending = res.Success ? res.Groups[2].Value : "auto";
+                    continue;
+                }
+
+                if (pending == null || line.StartsWith("#"))
+                    continue;
+
+                string url = line.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                    ? line
+                    : new Uri(new Uri(masterUrl), line).ToString();
+
+                string label = pending == "auto" ? "Auto" : (int.TryParse(pending, out int h) && h >= 1400 ? "4K" : $"{pending}p");
+
+                if (!list.Any(x => x.Url == url))
+                    list.Add(new(url, $"VidCore · {label}", headers));
+
+                pending = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"VidCore: split variants ex {ex.GetType().Name}");
+        }
+
+        return list;
     }
     #endregion
 

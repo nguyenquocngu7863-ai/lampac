@@ -27,11 +27,22 @@ PlaywrightBrowser.NewPageAsync("VidCore", UA + Referer, keepopen: false)
   → goto {host}/movie/{tmdb}  (tv: {host}/tv/{tmdb}/{s}/{e})
   → JS ép <video>.play() nếu headless không tự phát
   → found = https://<cdn>/vd/<TOKEN>/master.m3u8?s=...   (đã đo: moon.goldenkite.top)
-  → trả 1 quality "VidCore · 4K" = HostStreamProxy(found, headers: UA + Referer)
+  → SplitVariants(found): đọc master, mỗi #EXT-X-STREAM-INF thành 1 quality
+  → 4 quality: "VidCore · 4K / 1080p / 720p / 480p" = HostStreamProxy(url, UA + Referer)
 ```
 
 Kết quả cache 15 phút theo key `vidcore:{movie|tv}:{tmdb}:{s}:{e}`.
 Chrome bắt được master **4K 3840x1600** cho `movie/155`; TV `1399/1/1` cũng trả link.
+
+### Về "nhiều server" trong player
+
+Player VidCore có 3 mục chọn: **Supreme / Prime / Super** ("Original audio, 4K" / "4K" /
+"Original audio"). Đo 2026-11-29 trên `movie/155`: bấm mục nào cũng ra **cùng một token**
+`/vd/SUVjbE1qekV3Q3VQ…` (cùng master, cùng CDN `moon.goldenkite.top` + `wisecanvas.top`),
+tức site chỉ có **một nguồn phát**; ba tên kia là nhãn marketing. Thứ thật sự khác nhau
+là 4 mức chất lượng trong master playlist → module tách thành 4 quality để người dùng
+chọn tay. Tên server không nằm trong props React hay body JSON nào (nằm trong payload
+VFS3 đã mã hoá), nên không lấy được nhãn gốc nếu không giải mã VM.
 
 ## Cấu hình
 

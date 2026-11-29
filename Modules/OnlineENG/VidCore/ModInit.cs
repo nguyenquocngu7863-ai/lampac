@@ -13,10 +13,9 @@ namespace VidCore;
 /// <summary>
 /// VidCore (https://vidcore.io) — embed host do CSX/CineStream dùng, có 4K.
 ///
-/// Player của VidCore không trả m3u8 trần: token/stream bị mã hoá, và Lampac
-/// giải mã qua dịch vụ `enc-dec.app` (đường dẫn đặt ở `apihost` để tự host
-/// nếu một ngày dịch vụ này đổi hoặc bị gỡ — xem notes/MAPPLE-SCRAPER.md,
-/// chính enc-dec đã từng gỡ endpoint `enc-mapple` và làm chết 2 nguồn khác).
+/// Từ 2026-11-29 player là Next.js + VM VFM3/VFS3 nên không còn endpoint HTTP để
+/// giải mã: Controller mở trang bằng Chrome/Playwright và bắt request master.m3u8.
+/// `apihost` (enc-dec.app) chỉ còn là cấu hình cũ, chuỗi đó đã chết.
 ///
 /// `enabled: true` để VidCore vẫn hiện khi cả nhóm ENG bị `disableEng` ẩn.
 /// </summary>
@@ -28,7 +27,7 @@ public class ModInit : IModuleLoaded, IModuleOnline
     {
         var online = new List<ModuleOnlineItem>();
 
-        // HTTP resolver — không cần Playwright/Chromium.
+        // Resolver chạy bằng Chrome/Playwright (bắt master.m3u8); chuỗi enc-dec HTTP cũ đã chết.
         bool allowWhenEngDisabled = conf?.enabled == true;
         if ((args.original_language == null || args.original_language == "en") &&
             (CoreInit.conf.disableEng == false || allowWhenEngDisabled))
