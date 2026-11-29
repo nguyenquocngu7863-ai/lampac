@@ -1304,6 +1304,123 @@
       });
     }
 
+    var SISI_LAST_SOURCE = 'sisi_last_source';
+    var SISI_LAST_TITLE = 'sisi_last_source_title';
+
+    function pushSource(a) {
+      if (a.playlist_url) {
+        Lampa.Storage.set(SISI_LAST_SOURCE, a.playlist_url);
+        Lampa.Storage.set(SISI_LAST_TITLE, a.title);
+        Lampa.Activity.push({
+          url: a.playlist_url,
+          title: a.title,
+          component: 'sisi_view_' + Defined.use_api,
+          page: 1
+        });
+      } else {
+        Lampa.Activity.push({
+          url: '',
+          title: Lampa.Lang.translate('lampac_sisiname'),
+          component: 'sisi_' + Defined.use_api,
+          page: 1
+        });
+      }
+    }
+
+    function askSourceFilter(current) {
+      Lampa.Input.edit({
+        title: 'Lọc tên site',
+        value: current || '',
+        free: true,
+        nosave: true
+      }, function(value) {
+        openSources((value || '').trim());
+      });
+    }
+
+    function openSources(filter) {
+      Api.menu(function(data) {
+        data.forEach(function(a) {
+          a.title = Utils.sourceTitle(a.title);
+        });
+
+        var query = (filter || '').toLowerCase();
+        var list = query ? data.filter(function(a) {
+          return (a.title || '').toLowerCase().indexOf(query) !== -1;
+        }) : data;
+
+        var last = Lampa.Storage.get(SISI_LAST_SOURCE, '');
+        var items = [];
+
+        if ({push_all} && (Defined.use_api !== 'pwa' || Lampa.Platform.is('android'))) {
+          items.push({ title: 'Tất cả', sisi_all: true });
+        }
+
+        items.push({ title: '🔍 Tìm site...', sisi_search: true });
+
+        if (query) {
+          items.push({ title: '✖ Bỏ lọc: ' + filter, sisi_clear: true });
+        }
+
+        list.forEach(function(a) {
+          if (last && a.playlist_url === last) a.selected = true;
+          items.push(a);
+        });
+
+        if (!list.length) {
+          items.push({ title: 'Không có site khớp "' + filter + '"' });
+        }
+
+        Lampa.Select.show({
+          title: 'Trang nguồn' + (query ? ' (' + list.length + '/' + data.length + ')' : ''),
+          items: items,
+          onSelect: function(a) {
+            if (a.sisi_search) {
+              Lampa.Select.close();
+              setTimeout(function() { askSourceFilter(filter); }, 150);
+              return;
+            }
+            if (a.sisi_clear) {
+              Lampa.Select.close();
+              openSources('');
+              return;
+            }
+            if (a.sisi_all) {
+              Lampa.Select.close();
+              pushSource(a);
+              return;
+            }
+            if (!a.playlist_url) return;
+            Lampa.Select.close();
+            pushSource(a);
+          }
+        });
+
+        // Khôi phục vị trí đã chọn lần trước: gắn .selected rồi focus lại
+        var lastTitle = Lampa.Storage.get(SISI_LAST_TITLE, '');
+        if (lastTitle) setTimeout(function() {
+          try {
+            if (!Lampa.Select.opened()) return;
+            var box = Lampa.Select.render(true);
+            var els = Array.prototype.slice.call(box.querySelectorAll('.selector'));
+            var el = els.filter(function(x) {
+              return (x.textContent || '').trim() === lastTitle;
+            })[0];
+
+            if (el) {
+              box.querySelectorAll('.selected').forEach(function(x) {
+                x.classList.remove('selected');
+              });
+              el.classList.add('selected');
+              Lampa.Controller.toggle('select');
+            }
+          } catch (e) {}
+        }, 80);
+      }, function(e) {
+        if (typeof e == 'string') modal(e);
+      });
+    }
+
     function add() {
       var button = $(sisiMenuItemHtml(Lampa.Lang.translate('lampac_sisiname')));
 
@@ -1323,50 +1440,8 @@
             };
         }
         Lampa.ParentalControl.query(function() {
-          Api.menu(function(data) {
-            // let items = [{
-            //     title: 'Tất cả'
-            // }]
-            var items = [];
-
-            if ({push_all} && (Defined.use_api !== 'pwa' || Lampa.Platform.is('android'))) {
-              items.push({
-                title: 'Tất cả'
-              });
-            }
-
-            data.forEach(function(a) {
-              a.title = Utils.sourceTitle(a.title);
-            });
-            items = items.concat(data);
-            Lampa.Select.show({
-              title: 'Trang nguồn',
-              items: items,
-              onSelect: function onSelect(a) {
-                if (a.playlist_url) {
-                  Lampa.Activity.push({
-                    url: a.playlist_url,
-                    title: a.title,
-                    component: 'sisi_view_' + Defined.use_api,
-                    page: 1
-                  });
-                } else {
-                  Lampa.Activity.push({
-                    url: '',
-                    title: Lampa.Lang.translate('lampac_sisiname'),
-                    component: 'sisi_' + Defined.use_api,
-                    page: 1
-                  });
-                }
-              },
-              onBack: function onBack() {
-                Lampa.Controller.toggle('menu');
-              }
-            });
-          }, function (e) {
-            if (typeof e == 'string') modal(e);
-          });
-        }, function () {});
+          openSources('');
+        }, function() {});
       });
       $('.menu .menu__list').eq(0).append(button);
     }
