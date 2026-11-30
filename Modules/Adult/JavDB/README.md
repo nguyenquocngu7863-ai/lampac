@@ -56,6 +56,22 @@ Ghi chú: server cũ `165.227.152.91:8090` hỏng (`action=add` treo, 71 torrent
 
 `checkfile: false` để module không tải lại binary x86-64 ghi đè wrapper.
 
+
+## Badge trên poster
+
+JavDB **không có seed/leech** (đã kiểm tra: trang list, trang detail, endpoint `/magnets` — 404).
+Thay vào đó module gắn **tag có sẵn** của JavDB vào đầu tên phim:
+
+| Tag JavDB gốc | Hiển thị |
+|---|---|
+| `DL` | `[DL]` |
+| `CnSub DL` | `[CnSub]` (= có phụ đề Trung) |
+| `Playable` | `[HD]` |
+| `Playable CN` | `[CN]` |
+| `1st Today/Yest.`, `Today` | bỏ (tag thời gian, rác) |
+
+Ví dụ: `[CN] [CnSub] SSIS-960 …`
+
 ## Ghi chú
 
 - Tên phim giữ tiếng Nhật gốc — đó là tên phim, không phải UI (menu/popup đều tiếng Việt).

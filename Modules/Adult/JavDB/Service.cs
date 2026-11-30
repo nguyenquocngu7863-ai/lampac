@@ -95,6 +95,7 @@ public static class JavdbTo
         public string title;
         public string cover;
         public string date;
+        public List<string> tags = new List<string>();
     }
 
     static readonly Regex rxItem = new Regex(
@@ -119,6 +120,10 @@ public static class JavdbTo
 
     static readonly Regex rxDate = new Regex(
         "class=\"meta\">(?<d>[^<]+)<",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    static readonly Regex rxTagSpan = new Regex(
+        "<span\\s+class=\"tag[^\"]*\"[^>]*>(?<t>[^<]{1,20})</span>",
         RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
     static readonly Regex rxStrong = new Regex(
@@ -169,7 +174,26 @@ public static class JavdbTo
             var dm = rxDate.Match(body);
             string date = dm.Success ? Clean(dm.Groups["d"].Value) : "";
 
-            list.Add(new Card { id = id, path = path, title = title, cover = cover, date = date });
+            var tags = new List<string>();
+            foreach (Match tg in rxTagSpan.Matches(body))
+            {
+                string tv = Clean(tg.Groups["t"].Value);
+                if (string.IsNullOrEmpty(tv)) continue;
+                // bỏ tag rác của giao diện
+                if (tv.StartsWith("1st ", StringComparison.OrdinalIgnoreCase)) continue;
+                if (tv == "Today") continue;
+                // rút gọn cho vừa poster
+                tv = tv switch
+                {
+                    "Playable CN" => "CN",
+                    "Playable" => "HD",
+                    "CnSub DL" => "CnSub",
+                    _ => tv
+                };
+                if (!tags.Contains(tv)) tags.Add(tv);
+            }
+
+            list.Add(new Card { id = id, path = path, title = title, cover = cover, date = date, tags = tags });
         }
         return list;
     }
@@ -180,9 +204,13 @@ public static class JavdbTo
         if (cards == null) return list;
         foreach (var c in cards)
         {
+            string badge = (c.tags != null && c.tags.Count > 0)
+                ? "[" + string.Join("] [", c.tags) + "] "
+                : "";
+
             list.Add(new PlaylistItem
             {
-                name = c.title,
+                name = badge + c.title,
                 video = $"{route}?uri={HttpUtility.UrlEncode(c.path)}",
                 picture = c.cover,
                 bookmark = new Bookmark

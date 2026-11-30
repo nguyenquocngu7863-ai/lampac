@@ -236,7 +236,41 @@ public class JavdbController : BaseSisiController
         }
 
         int idx = await BestIndexAsync(auth, hash);
+
+        // Warm-up: gọi /stream ở nền để TorrServer bắt đầu tải peer NGAY,
+        // trong lúc client còn dựng player -> lần 2 mở là có buffer.
+        Warmup(hash, idx);
+
         return Redirect($"{JavdbTo.TorrHost}/stream?link={HttpUtility.UrlEncode(hash)}&index={idx}&play");
+    }
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _warm = new();
+
+    // Gọi /stream và bỏ ngay một phần đầu để TorrServer bắt đầu kéo dữ liệu.
+    // Không giữ kết nối lâu: chỉ cần trigger download, không chiếm slot.
+    void Warmup(string hash, int idx)
+    {
+        string key = hash + ":" + idx;
+        if (_warm.TryGetValue(key, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(10))
+            return;
+        _warm[key] = DateTime.UtcNow;
+
+        string url = $"{JavdbTo.TorrHost}/stream?link={Uri.EscapeDataString(hash)}&index={idx}&play";
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+                using var resp = await http.GetAsync(url,
+                    System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                if (!resp.IsSuccessStatusCode) return;
+                using var st = await resp.Content.ReadAsStreamAsync(cts.Token);
+                var buf = new byte[64 * 1024];
+                await st.ReadAsync(buf.AsMemory(0, buf.Length), cts.Token);  // kích hoạt preload
+            }
+            catch { }
+        });
     }
 
     // Chon index file LON NHAT trong torrent (file .nfo/.txt thuong dung dau).
@@ -249,9 +283,10 @@ public class JavdbController : BaseSisiController
         int best = 0;
         long bestLen = -1;
 
-        for (int attempt = 0; attempt < 4 && bestLen <= 0; attempt++)
+        // 6 lần x ~1.5s: torrent JAV thường có metadata trong vài giây.
+        for (int attempt = 0; attempt < 6 && bestLen <= 0; attempt++)
         {
-            if (attempt > 0) await Task.Delay(2000);
+            if (attempt > 0) await Task.Delay(1500);
             try
             {
                 string body = "{\"action\":\"get\",\"hash\":\"" + hash + "\"}";
