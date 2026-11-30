@@ -217,6 +217,14 @@ public class JavdbController : BaseSisiController
             dict["TorrServer"] = $"{host}/javdb/video?uri={HttpUtility.UrlEncode(uri)}";
         }
 
+        // Ngâm trước bản seed cao nhất: khi user đang đọc danh sách nguồn,
+        // TorrServer đã add vào DB và bắt đầu có peer -> bấm phát là mượt hơn.
+        if (code != null && hybridCache.TryGetValue(ipkey($"javdb:sukelist:{code.ToUpperInvariant()}"),
+                out List<JavdbTo.TorrentLink> warmLinks) && warmLinks != null && warmLinks.Count > 0)
+        {
+            _ = TorrSoakAsync(JavdbTo.MagnetFromHash(warmLinks[0].hash), JavdbTo.DetailTitle(html));
+        }
+
         return Json(new { qualitys = dict, recomends = await RecomendsAsync(uri) });
     }
 
@@ -288,29 +296,13 @@ public class JavdbController : BaseSisiController
         if (string.IsNullOrEmpty(mag))
             return OnError("stream_links", refresh_proxy: true);
 
-        // TorrServer NGOAI (Service.TorrHost): add torrent -> lay hash -> stream thang.
-        string auth = string.IsNullOrEmpty(JavdbTo.TorrPass)
-            ? null
-            : "Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"ts:{JavdbTo.TorrPass}"));
-
-        string memKey = ipkey($"javdb:tshash:{mag}");
-        if (!hybridCache.TryGetValue(memKey, out string hash) || string.IsNullOrEmpty(hash))
-        {
-            string body = "{\"action\":\"add\",\"link\":\"" +
-                mag.Replace("\\", "\\\\").Replace("\"", "\\\"") +
-                "\",\"title\":\"\",\"poster\":\"\",\"save_to_db\":false}";
-            string resp = await Http.Post($"{JavdbTo.TorrHost}/torrents", body, timeoutSeconds: 20,
-                headers: auth == null ? HeadersModel.Init("Content-Type", "application/json")
-                                      : HeadersModel.Init(("Content-Type", "application/json"), ("Authorization", auth)));
-            if (!string.IsNullOrEmpty(resp))
-            {
-                var m = System.Text.RegularExpressions.Regex.Match(resp, "\"hash\"\\s*:\\s*\"([^\"]+)\"");
-                if (m.Success) hash = m.Groups[1].Value;
-            }
-            if (string.IsNullOrEmpty(hash))
-                return OnError("torrserver_add_fail", refresh_proxy: false);
-            hybridCache.Set(memKey, hash, cacheTime(30));
-        }
+        // TorrServer: thêm torrent vào DB (save_to_db:true) để giữ seed + preload
+        // lâu dài, không chỉ stream tạm.
+        string auth = TorrAuth;
+        string html = await DetailHtmlAsync(uri);
+        string hash = await TorrEnsureAsync(mag, JavdbTo.DetailTitle(html));
+        if (string.IsNullOrEmpty(hash))
+            return OnError("torrserver_add_fail", refresh_proxy: false);
 
         int idx = await BestIndexAsync(auth, hash);
 
@@ -322,6 +314,57 @@ public class JavdbController : BaseSisiController
     }
 
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _warm = new();
+
+    static string TorrAuth => string.IsNullOrEmpty(JavdbTo.TorrPass)
+        ? null
+        : "Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"ts:{JavdbTo.TorrPass}"));
+
+    static string MagnetHash(string magnet)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(magnet ?? "",
+            "btih:(?<h>[0-9a-fA-F]{40})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? m.Groups["h"].Value.ToLowerInvariant() : null;
+    }
+
+    // Thêm torrent vào DB TorrServer (save_to_db:true). Giữ trong DB = TorrServer
+    // tiếp tục kết nối peer/seed và cache dữ liệu, mở lại là có sẵn.
+    async Task<string> TorrEnsureAsync(string magnet, string title)
+    {
+        string hash = MagnetHash(magnet);
+        if (string.IsNullOrEmpty(hash)) return null;
+
+        string memKey = ipkey($"javdb:tsdb:{hash}");
+        if (hybridCache.TryGetValue(memKey, out string cached) && !string.IsNullOrEmpty(cached))
+            return hash;
+
+        string body = "{\"action\":\"add\",\"link\":\"" +
+            magnet.Replace("\\", "\\\\").Replace("\"", "\\\"") +
+            "\",\"title\":\"" + (title ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"") +
+            "\",\"poster\":\"\",\"save_to_db\":true}";
+
+        string auth = TorrAuth;
+        // Lỗi "already exists" vẫn OK: hash lấy trực tiếp từ magnet.
+        await Http.Post($"{JavdbTo.TorrHost}/torrents", body, timeoutSeconds: 20,
+            headers: auth == null ? HeadersModel.Init("Content-Type", "application/json")
+                                  : HeadersModel.Init(("Content-Type", "application/json"), ("Authorization", auth)));
+
+        hybridCache.Set(memKey, hash, cacheTime(360));
+        return hash;
+    }
+
+    // Add + chờ metadata + kéo thử một ít: torrent bắt đầu "ngâm" peer ngay
+    // khi user còn đang ở bảng chọn nguồn.
+    async Task TorrSoakAsync(string magnet, string title)
+    {
+        try
+        {
+            string hash = await TorrEnsureAsync(magnet, title);
+            if (string.IsNullOrEmpty(hash)) return;
+            int idx = await BestIndexAsync(TorrAuth, hash);
+            Warmup(hash, idx);
+        }
+        catch { }
+    }
 
     // Gọi /stream và bỏ ngay một phần đầu để TorrServer bắt đầu kéo dữ liệu.
     // Không giữ kết nối lâu: chỉ cần trigger download, không chiếm slot.
@@ -344,7 +387,14 @@ public class JavdbController : BaseSisiController
                 if (!resp.IsSuccessStatusCode) return;
                 using var st = await resp.Content.ReadAsStreamAsync(cts.Token);
                 var buf = new byte[64 * 1024];
-                await st.ReadAsync(buf.AsMemory(0, buf.Length), cts.Token);  // kích hoạt preload
+                long total = 0;
+                // Kéo ~4 MB đầu để TorrServer nạp cache trước khi player vào.
+                while (total < 4 * 1024 * 1024)
+                {
+                    int n = await st.ReadAsync(buf.AsMemory(0, buf.Length), cts.Token);
+                    if (n <= 0) break;
+                    total += n;
+                }
             }
             catch { }
         });

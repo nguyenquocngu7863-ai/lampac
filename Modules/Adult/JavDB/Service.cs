@@ -17,9 +17,9 @@ public static class JavdbTo
     // Magnet lấy từ Sukebei (OneJAV bị Cloudflare chặn toàn site).
     public const string SukebeiHost = "https://sukebei.nyaa.si";
 
-    // TorrServer NGOÀI (user cấu hình). Đổi ở đây nếu chuyển máy.
-    public const string TorrHost = "http://147.182.163.160:18090";
-    public const string TorrPass = "";   // rỗng = không có --httpauth
+    // TorrServer local (bản android-arm64 chạy native, port 9085, không auth).
+    public const string TorrHost = "http://127.0.0.1:9085";
+    public const string TorrPass = "";   // bật --httpauth thì điền pass vào đây
     public const int PageSize = 40;
 
     public const string ChromeUA =
@@ -118,6 +118,20 @@ public static class JavdbTo
     static readonly Regex rxLink = new Regex(
         "href=\"(?<path>/v/[^\"#]+)\"",
         RegexOptions.Singleline);
+
+    // Tieu de phim tu trang detail (hien trong danh sach DB cua TorrServer).
+    public static string DetailTitle(string html)
+    {
+        if (string.IsNullOrEmpty(html)) return "";
+        var m = Regex.Match(html, "<h2[^>]*class=\"title is-4\"[^>]*>(?<t>.*?)</h2>",
+            RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        if (!m.Success)
+            m = Regex.Match(html, "<title>(?<t>.*?)</title>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        string t = Clean(m.Success ? m.Groups["t"].Value : "");
+        int cut = t.IndexOf(" | ", StringComparison.Ordinal);
+        if (cut > 0) t = t.Substring(0, cut).Trim();
+        return t;
+    }
 
     static readonly Regex rxTitle = new Regex(
         "class=\"video-title\"[^>]*>(?<t>.*?)</div>",

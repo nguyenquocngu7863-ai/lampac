@@ -92,25 +92,34 @@ Module **không** hardcode `index=0`:
 
 ## TorrServer
 
-Module dùng **TorrServer NGOÀI** (không dùng bản built-in của Lampac):
+Module dùng **TorrServer local** (bản `android-arm64` chạy native, không proot, không auth):
 
 ```csharp
 // Service.cs
-public const string TorrHost = "http://147.182.163.160:18090";
-public const string TorrPass = "";   // rỗng = không có --httpauth
+public const string TorrHost = "http://127.0.0.1:9085";
+public const string TorrPass = "";   // bật --httpauth thì điền pass vào đây
 ```
 
-Luồng phát (giống `Modules/PidTor`):
+Giữ TorrServer sống: `ts-keepalive start|stop|status` (binary
+`~/lampac-run/data/ts/TorrServer-android-arm64`, MatriX.152).
 
-1. `POST {TorrHost}/torrents` `{"action":"add","link":<magnet>}` → lấy `hash`
+Luồng phát:
+
+1. `POST {TorrHost}/torrents` `{"action":"add","link":<magnet>,"save_to_db":true}`
+   → torrent **vào DB**, giữ seed và cache lâu dài (không phải add tạm).
 2. `POST {TorrHost}/torrents` `{"action":"get","hash":…}` → đọc `file_stats[]`
 3. Chọn `id` có `length` lớn nhất (bỏ `.nfo` 34 byte)
 4. `302 → {TorrHost}/stream?link=<hash>&index=<id>&play`
 
-Đo 2026-11-30: `200 video/mp4`, **5.28 MB/s**, 290 MB / 55 s.
+**Ngâm trước:** khi mở bảng chọn nguồn (`vidosik`), module add sẵn bản seed cao
+nhất vào DB và kéo ~4 MB đầu ở nền; user đọc danh sách vài giây là torrent đã có peer.
+Gọi lại `/video` không add trùng (cache hash 6h + TorrServer báo "already exists").
+
+Đo 2026-11-30 (local 9085): `vidosik` → DB có hash `1bfcdb84…` (title `WAAA-714`),
+`loaded_size` 10,6 MB sau ~5 s; `/video` → **302** `127.0.0.1:9085/stream?...&play`;
+stream **200 video/mp4**, 123,8 MB / 25 s = **4,95 MB/s**.
 
 Ghi chú: đổi server bằng cách sửa đúng 1 dòng `TorrHost` (không sửa file config nào).
-Hiện dùng `147.182.163.160:18090` (MatriX.141.1): add 1,4 s, stream 3,2 MB/s.
 
 ## Config Lampac
 
