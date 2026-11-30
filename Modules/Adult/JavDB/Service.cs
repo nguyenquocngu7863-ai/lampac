@@ -18,7 +18,7 @@ public static class JavdbTo
     public const string SukebeiHost = "https://sukebei.nyaa.si";
 
     // TorrServer NGOÀI (user cấu hình). Đổi ở đây nếu chuyển máy.
-    public const string TorrHost = "http://88.210.13.145:8093";
+    public const string TorrHost = "http://147.182.163.160:18090";
     public const string TorrPass = "";   // rỗng = không có --httpauth
     public const int PageSize = 40;
 

@@ -73,7 +73,7 @@ Module dùng **TorrServer NGOÀI** (không dùng bản built-in của Lampac):
 
 ```csharp
 // Service.cs
-public const string TorrHost = "http://88.210.13.145:8093";
+public const string TorrHost = "http://147.182.163.160:18090";
 public const string TorrPass = "";   // rỗng = không có --httpauth
 ```
 
@@ -86,8 +86,8 @@ Luồng phát (giống `Modules/PidTor`):
 
 Đo 2026-11-30: `200 video/mp4`, **5.28 MB/s**, 290 MB / 55 s.
 
-Ghi chú: server cũ `165.227.152.91:8090` hỏng (`action=add` treo, 71 torrent
-`stat:5` = không chạy) — đã chuyển sang `88.210.13.145:8093`.
+Ghi chú: đổi server bằng cách sửa đúng 1 dòng `TorrHost` (không sửa file config nào).
+Hiện dùng `147.182.163.160:18090` (MatriX.141.1): add 1,4 s, stream 3,2 MB/s.
 
 ## Config Lampac
 
