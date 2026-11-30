@@ -149,6 +149,15 @@ vsee <đường-dẫn-ảnh> [prompt] [--model M] [--backend coarena|nvidia|kilo
   `play.sh`). Chẩn đoán kèm: chips rỗng với uri tuyệt đối nhưng OK với path-only → lỗi host mirror.
   Source of truth: repo `termux-popup.py` + `termux-popup.sh` → deploy
   `cp ~/lampac-clean/termux-popup.{py,sh} ~/lampac-native/` (đổi tên thành `popup.py`/`popup.sh`).
+- `~/lampac-native/online.sh <module|alias>` — verify module **online** qua app (một module/lần):
+  lấy balanser từ `/lite/events` (gộp movie+serial+ngôn ngữ), đo `checksearch` (probe Lampa,
+  >10 s = FAIL), search theo title, detail (kinopoisk/imdb), rồi mở link đầu. Phân biệt đúng
+  3 trường hợp dễ nhầm: `503 title-only` mà detail vẫn mở được → WARN (không phải hỏng);
+  module `spider-only` (503 + `results`/`IModuleOnlineSpider`) → note, không FAIL; module
+  `enable=false` trong `current.conf` → SKIP. Không đo stream (dùng `play.sh`).
+  Source of truth: repo `termux-online.py` + `termux-online.sh` → deploy
+  `cp ~/lampac-clean/termux-online.{py,sh} ~/lampac-native/` + shim `ln -sf ~/lampac-native/online.sh ~/bin/online`.
+  Quét cả bộ (song song, không dùng `--all`): `online --list | awk '{print $2}' | xargs -P8 -I{} sh -c 'ONLINE_BUDGET=18 ONLINE_REQ_TIMEOUT=7 timeout 28 online {} 2>&1 | head -1'`.
 - `sdbg <ls|find|extract|diff|unpack|audit>` — soi capture **ĐÃ LƯU**, offline, **không** bắn
   request (cặp với `site.sh`/`x.sh`: hai cái kia lấy dữ liệu, cái này đọc lại):
   `ls [host]` (host/file/status) · `find <regex> [--host H] [--type js] [--ctx N]` ·
