@@ -82,12 +82,20 @@ def conf_disabled(name):
             _CONF_TXT = open(RUN_CONF, encoding="utf-8", errors="ignore").read()
         except Exception:  # noqa: BLE001
             _CONF_TXT = ""
-    i = _CONF_TXT.find('"%s": {' % name)
-    if i < 0:
+    want = norm(name)
+    if not want:
         return False
-    seg = _CONF_TXT[i:i + 2000]
-    m = re.search(r'"enable":\s*(true|false)', seg)
-    return bool(m and m.group(1) == "false")
+    # khớp chính xác trước, rồi khớp mờ (VideoHUB → CDNvideohub)
+    for key in re.findall(r'"([A-Za-z0-9_]+)":\s*{', _CONF_TXT):
+        nk = norm(key)
+        if not nk or not (nk == want or want in nk or nk in want):
+            continue
+        i = _CONF_TXT.find('"%s": {' % key)
+        seg = _CONF_TXT[i:i + 2000]
+        m = re.search(r'"enable":\s*(true|false)', seg)
+        if m and m.group(1) == "false":
+            return True
+    return False
 
 
 def norm(s):

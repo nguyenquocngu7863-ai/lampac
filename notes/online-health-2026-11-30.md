@@ -21,6 +21,17 @@
 - **Cần Playwright/cookie** (`Zetflix`, `ZetflixDB`, `UaKino`): `PlaywrightBrowser.Status == disabled` trên máy này → Invoke trả null; muốn dùng phải bật Playwright, không thì tắt cho gọn list.
 - **400/param** (`WebStreamr`, `AIOStreams`): module ENG cần tham số riêng (không phải lỗi mạng).
 
+## Đã tắt 2026-11-30 (không xoá file, chỉ `enable=false`)
+
+Tắt trong `~/lampac-run/init.conf` (file nguồn; `current.conf` chỉ là bản runtime sinh ra,
+sửa nó sẽ bị ghi đè khi restart):
+
+`CDNvideohub` (VideoHUB), `FlixCDN`, `RusTrio`, `Eneyida`, `RutubeMovie`, `UAFilm`, `Gencit`,
+`UaKino`, `Zetflix`, `ZetflixDB`, `AniMedia`, `WebStreamr`.
+
+Verify sau restart: cả 12 trả `[SKIP] tắt trong current.conf`; module còn tốt vẫn nguyên
+(HDVB PASS, KKPhim PASS, Mirage WARN title-only). Backup: `init.conf.bak-disable-online-*`.
+
 ## Việc nên làm tiếp (theo thứ tự lãi)
 
 1. Tắt/ẩn 12 module "hỏng thật" khỏi list online → bấm nguồn không bị treo chờ.
