@@ -25,6 +25,32 @@ public class VkMovieController : BaseOnlineController
     private static string access_token;
     private static DateTime token_expires;
 
+    // Relay tuy chon (mac dinh TAT): VK CDN gioi han ~2 Mbit/s moi ket noi tu IP
+    // nay (do 2026-11-30: truc tiep 0.21-0.77 MB/s, qua worker 0.18-0.52 MB/s ->
+    // relay KHONG nhanh hon). Chi bat khi okcdn.ru bi chan:
+    //   export VKMOVIE_RELAY=https://xn-relay.nguyenquocngu7863.workers.dev
+    static readonly string relayBase = Environment.GetEnvironmentVariable("VKMOVIE_RELAY")?.TrimEnd('/');
+
+    static string Relay(string url)
+    {
+        if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url))
+            return url;
+
+        if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) ||
+            url.StartsWith(relayBase, StringComparison.OrdinalIgnoreCase))
+            return url;
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return url;
+
+        // __rw=1: worker rewrite URI trong playlist -> segment cung di qua relay.
+        string flag = uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)
+            ? (string.IsNullOrEmpty(uri.Query) ? "?__rw=1" : "&__rw=1")
+            : string.Empty;
+
+        return $"{relayBase}/{uri.Host}{uri.PathAndQuery}{flag}";
+    }
+
     public VkMovieController() : base(ModInit.conf) { }
 
     [HttpGet, Staticache(manually: true)]
@@ -181,7 +207,7 @@ public class VkMovieController : BaseOnlineController
                 void append(string url, string quality)
                 {
                     if (!string.IsNullOrEmpty(url))
-                        streams.Append(HostStreamProxy(url), quality);
+                        streams.Append(HostStreamProxy(Relay(url)), quality);
                 }
 
                 // Adaptive manifests preserve alternate audio renditions. MP4 links flatten the
@@ -218,7 +244,7 @@ public class VkMovieController : BaseOnlineController
                         if (string.IsNullOrEmpty(label))
                             label = !string.IsNullOrEmpty(subtitle.title) ? subtitle.title : subtitle.lang;
 
-                        subtitleTpl.Append(label, HostStreamProxy(subtitle.url));
+                        subtitleTpl.Append(label, HostStreamProxy(Relay(subtitle.url)));
                     }
 
                     if (!subtitleTpl.IsEmpty)
@@ -245,7 +271,7 @@ public class VkMovieController : BaseOnlineController
         void add(string url, string quality)
         {
             if (!string.IsNullOrEmpty(url))
-                streams.Append(HostStreamProxy(url), quality);
+                streams.Append(HostStreamProxy(Relay(url)), quality);
         }
 
         // VK Mobile keeps alternate audio in this manifest on supported uploads.

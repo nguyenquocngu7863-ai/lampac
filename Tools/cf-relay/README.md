@@ -16,6 +16,10 @@ https://<worker>/<host>/<path>?<query>      →  https://<host>/<path>?<query>
 - Forward: `range` `referer` `origin` `accept` `accept-language` `cookie`
   `authorization` `content-type` `x-requested-with` + `set-cookie` (nhiều header).
 - `?__nf=1` = trả 3xx nguyên vẹn (redirect: manual) cho gateway cần biết host đích.
+- `?__rw=1` = **rewrite playlist HLS**: mọi URI trong `.m3u8` (variant + segment, kể cả
+  `URI="..."` của EXT-X-MEDIA) được đổi thành URL worker và giữ `__rw=1`, nên segment cũng
+  đi qua relay. Không có flag thì giữ nguyên hành vi cũ (chỉ file playlist đi relay).
+  Cần cho module mà CDN segment bị chặn/limit — vd `VkMovie` (`VKMOVIE_RELAY`).
 
 ## Host đang bật (ALLOW)
 
@@ -30,6 +34,7 @@ Nguồn duy nhất: **`hosts.txt`** (1 host/dòng, commit vào repo) — 18 host
 | SexTb | `SEXTB_RELAY` | **bắt buộc UA Chrome** mới qua CF challenge |
 | JavQuick | `JAVQUICK_RELAY` | TLS bị cắt cả khi chào h2 **và** h1.1; ảnh `ie2.javquick.com` 403 trực tiếp |
 | JavTiful | `JAVTIFUL_RELAY` | TLS reset từ IP máy (2026-11-28) |
+| VkMovie | `VKMOVIE_RELAY` | **tùy chọn, mặc định TẮT**: VK CDN giới hạn ~2 Mbit/s mỗi kết nối; đo 2026-11-30 relay **không** nhanh hơn (0.18–0.52 vs 0.21–0.77 MB/s), chỉ dùng khi `okcdn.ru` bị chặn |
 
 Env đặt trong `termux-run-lampac.sh` (repo này). Tắt relay cho 1 module: `SEXTB_RELAY=''`.
 

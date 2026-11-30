@@ -91,6 +91,11 @@ export JAVQUICK_RELAY="${JAVQUICK_RELAY-https://xn-relay.nguyenquocngu7863.worke
 # Vjav: TLS tu IP may nay bi cat (SSL_connect closed) cho ca api/list/detail/stream
 # -> wrap qua worker (deploy.py: ALLOW co vjav.com, tn.vjav.com). Tat: VJAV_RELAY=''
 export VJAV_RELAY="${VJAV_RELAY-https://xn-relay.nguyenquocngu7863.workers.dev}"
+# VkMovie (TÙY CHỌN, mặc định TẮT): VK CDN (vkvd*.okcdn.ru) giới hạn ~2 Mbit/s
+# mỗi kết nối từ IP này. Đo 2026-11-30: trực tiếp 0.21–0.77 MB/s, qua worker
+# 0.18–0.52 MB/s → relay KHÔNG nhanh hơn. Chỉ bật khi okcdn.ru bị chặn:
+#   export VKMOVIE_RELAY="https://xn-relay.nguyenquocngu7863.workers.dev"
+# (worker rewrite URI playlist khi có __rw=1 → segment cũng qua relay)
 
 PORT=$(grep -o '"port": *[0-9]*' "$LAMPAC_DIR/init.conf" 2>/dev/null | head -1 | grep -o '[0-9]*' || echo 9118)
 echo ""
