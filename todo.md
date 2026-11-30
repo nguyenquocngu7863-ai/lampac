@@ -679,3 +679,30 @@ Nguồn: `~/.config/opencode/skills/lampac-adult-module/references/card-thumbnai
 | 2026-11-30 | **OMGJAV — module JAV mới (chọn từ Porndude #61)** | User: "tìm một site jav ngon trên porndude rồi làm" | Chọn `omgjav.com` (Astro static, ~84k phim) vì list/detail là HTML server-side và **m3u8 nằm sẵn trong `data-media`** (không phải deobfuscate player). Tạo `Modules/Adult/OMGJAV` (4 file, không csproj, alias `omgjav`, displayindex 41). Listing cursor-based (`/search/.../partial?cursor&code`) — trang N đi tuần tự, trần `MaxPage=30`. Stream CDN `b6.<ip>.xyz` **bắt buộc Referer omgjav** → `streamproxy=true` + `headers_stream` Referer/UA, route `video.m3u8` 302 sang HostStreamProxy; segment đuôi `.jpeg` nhưng là TS. Menu 3 tầng: Danh sách / Thể loại 60 / Diễn viên 60 / Hãng phim (maker-label-director, bucket >300), không có dòng 2 (site không sort). Popup `genres` + `?rel=`. Verify: home 36 · pg2 36 · cat 36 · actor 36 · studio 36 · rel 12 · search 36; `popup.sh omgjav` **PASS** (4 nhóm/26 chip, rel 12); `play.sh` route `video.m3u8?uri=/v/MIDA-849` **PASS (~90%)** h264 640x360, decode 5s đầu+cuối, 3/3 segment, không key, cold 0.35s; `check.sh` 0 error. |
 
 | 2026-11-30 | **Port thủ công module NinePeso (OnlineRUS) từ upstream** | User: "lấy thủ công cái ninepeso đi" (sau khi xem commit tuần qua của `lampac-nextgen/lampac`) | Lấy đúng commit upstream `03fbad02` (`feat(OnlineRUS): add NinePeso`), không merge cả repo: `git fetch --depth=1` rồi `git checkout FETCH_HEAD -- Modules/OnlineRUS/NinePeso` → 8 file (Controller 560 dòng, Services/LiveSearch 591, Models 2 file, ModInit, manifest, csproj, README). Sửa `termux-check.sh` (và bản deploy `~/lampac-native/csc/check.sh`): `find` đổi `-maxdepth 1` → đệ quy, vì module upstream có thư mục con `Models/`, `Services/` (trước đó check chỉ thấy 2/5 file). `check.sh NinePeso` sau sửa: **5 file, 0 error**. Deploy `~/lampac-run/module/OnlineRUS/NinePeso/` (giữ nguyên cấu trúc), `lampac nrestart` OK 15s. Verify: `/lite/events?title=matrix` có `{"name":"NinePeso","balanser":"ninepeso"}`; `/lite/ninepeso?title=...&checksearch=true` → `data-json=` (defer đúng thiết kế). **Chưa verify được stream**: host `231126.tartugi.name` (và các mirror `301126`/`291126`) hiện trả trang captcha Google từ IP này → `Find` không ra candidate, route trả 503 "не удалось подтвердить плеер" trong 0.46s; upstream `main` vẫn dùng đúng host đó nên đây là tình trạng site, không phải lỗi port. |
+
+## VIỆC TỐI NAY (2026-11-30) — thử Qwen3.5-4B local trên Termux
+
+Mạng hiện rất yếu (~0.2–3 MB/s), tải 2.7 GB không nổi nên tạm dừng. Đã dọn sạch file dở.
+
+**Đã xong / đã có sẵn**
+- [x] Build `llama.cpp` stock từ source (commit `9a278b0`, 2026-11-30) → `~/llama.cpp/build/bin/{llama-cli,llama-bench}`, CPU-only, `GGML_NATIVE=ON`, DOTPROD có. Giữ lại (378 MB) để tối khỏi build lại.
+- [x] Đo xong Bonsai 4B ternary (`Ternary-Bonsai-2-4B-Q2_0`, base **Qwen3.5-4B**, arch llama.cpp báo `qwen35 4B`) rồi **đã xoá model**:
+      pp128 **4.68 t/s** · tg64 **1.48 t/s** · chat thực tế (8 thread, `enable_thinking:false`) **1.7 t/s** gen / 3.2 t/s prompt.
+      Kết luận: kernel ternary chỉ tối ưu CUDA/Metal → trên ARM CPU prompt 1.500 token mất ~5 phút ⇒ **không dùng được để code trên điện thoại**.
+      Chất lượng code thì ổn (ra đúng `is_prime` có tối ưu 6k±1). Bắt buộc tắt thinking: `--chat-template-kwargs '{"enable_thinking":false}'`.
+
+**Tối làm tiếp**
+- [ ] Tải `Qwen3.5-4B-Q4_K_M.gguf` (unsloth) → `~/models/`
+      URL: `https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf`
+      mirror: `https://hf-mirror.com/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf`
+      size **2.740.937.888 B** · sha256 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`
+- [ ] Tải xong chạy **`~/models/go.sh`** (đã viết sẵn: check size + sha256, bench pp128/tg64, 1 prompt code thinking off).
+      Tương đương thủ công: `~/llama.cpp/build/bin/llama-bench -m ~/models/Qwen3.5-4B-Q4_K_M.gguf -p 128 -n 64 -t 8`
+      Kỳ vọng nhanh hơn ternary ~3× ở prompt (Bonsai pp 4.7 t/s). Mạng nhà user ~2 GB/40 s nên tải ở nhà, không tải qua wifi yếu.
+- [ ] Có kết quả thì ghi số vào dòng này; nếu vẫn < 5 t/s gen ⇒ bỏ hướng chạy local trên máy, quay lại API (freepi).
+- [ ] Dọn `~/models` sau khi đo xong (model 2.7 GB) — `du -sh` trước khi xoá.
+
+**Bài học (đừng lặp lại)**
+- KHÔNG xoá `*.aria2` giữa chừng để "ép tải lại": aria2 ghi lệch offset → file có lỗ hổng, sha256 sai, model in ra rác (`periperiperi…`). Muốn resume an toàn thì dùng stream tuần tự (append từ `os.path.getsize`), hoặc để aria2 chạy tới hết rồi mới đụng vào file.
+- Mạng hay "burst rồi bóp": 60 MB/s vài chục giây đầu, sau ~2.4 GB tụt còn 0.2–1.6 MB/s. Chia nhỏ để resume, đừng chờ 1 lèo.
+| 2026-11-30 | **JAVGG — module JAV mới (Porndude #13, hạng cao nhất còn trống)** | Chọn `javgg.com` (KVS tube, HTML server-side, 24 item/trang). Tạo `Modules/Adult/JAVGG` (3 file .cs + manifest + README, không csproj, alias `javgg`, displayindex 42 vì 40 đã bị JavQuick). Listing một request/trang qua ajax `block_id=list_videos_common_videos_list&sort_by&from`; **search dùng block riêng** `list_videos_videos_list_search_result&from_videos/from_albums` (block thường trả 0 byte → lỗi `playlists`). Card giữ **nguyên slug** vì `/video/<id>/` trần 404. Stream `video_url` là MP4 `get_file?v-acctoken` gắn IP/UA → `streamproxy=true` + Referer/UA. Menu: Tìm kiếm · Sắp xếp (Mới nhất/Xếp hạng/Dài nhất) · Thể loại 19 · Diễn viên 100 · Kênh 11 (models gộp 2 kiểu markup). Popup genres lấy diễn viên/thẻ/kênh + luôn có nhóm "Liên quan" (video không metadata vẫn có popup). Verify: home 24/tp2 · pg2 24 · cat anal pg2 24 · model 9 · chan 24 · tag 24 · search 24 · sort rating 24 · rel 12; `popup.sh javgg` **PASS**; `play.sh /javgg/video.mp4?uri=...` **PASS (~90%)** h264 1920x1080, 206 video/mp4 362 MB, decode 5s đầu+cuối; `check.sh` 0 error. |
