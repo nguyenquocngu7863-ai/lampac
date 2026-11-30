@@ -41,14 +41,27 @@ public static class JavdbTo
     public static string PageUrl(string search, string c, string sort, int pg)
     {
         var q = new List<string>();
+        string sb = sort == "date" ? "1" : null;
+
+        // c = "actors/8VYva" | "makers/MgJ" ... -> /<kind>/<id>
+        if (!string.IsNullOrWhiteSpace(c))
+        {
+            string cc = c.Trim().TrimStart('/');
+            string tail = pg > 1 ? "?page=" + pg : "";
+            if (sb != null) tail += (tail.Contains('?') ? "&" : "?") + "sb=" + sb;
+            return SiteHost + "/" + cc + tail;
+        }
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             q.Add("f=all");
             q.Add("q=" + HttpUtility.UrlEncode(search.Trim()));
-            if (sort == "date") q.Add("sb=1");
+            if (sb != null) q.Add("sb=" + sb);
             if (pg > 1) q.Add("page=" + pg);
             return SiteHost + "/search?" + string.Join("&", q);
         }
+
+        if (sb != null) q.Add("sb=" + sb);
         if (pg > 1) q.Add("page=" + pg);
         return SiteHost + "/" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
     }
@@ -203,6 +216,29 @@ public static class JavdbTo
         {
             string mag = HttpUtility.HtmlDecode(m.Groups["m"].Value).Replace("&amp;", "&");
             if (!list.Contains(mag)) list.Add(mag);
+        }
+        return list;
+    }
+
+    // ─────────────────── detail: chips (diễn viên / hãng / series / mã) ───────────────────
+
+    static readonly Regex rxChip = new Regex(
+        "<a\\s+href=\"/(?<kind>actors|makers|series|video_codes|directors|tags)/(?<id>[^\"?]+)[^\"]*\"[^>]*>(?<name>[^<]{1,80})</a>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    public static List<(string kind, string path, string name)> Chips(string html)
+    {
+        var list = new List<(string, string, string)>();
+        if (string.IsNullOrEmpty(html)) return list;
+        foreach (Match m in rxChip.Matches(html))
+        {
+            string kind = m.Groups["kind"].Value.ToLowerInvariant();
+            string id = m.Groups["id"].Value.Trim();
+            string name = Clean(m.Groups["name"].Value);
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name)) continue;
+            string path = kind + "/" + id;
+            if (!list.Any(x => x.Item2 == path))
+                list.Add((kind, path, name));
         }
         return list;
     }
