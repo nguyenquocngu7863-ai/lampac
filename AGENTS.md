@@ -68,10 +68,12 @@ Skill môi trường / công cụ:
   nghĩa là bước này đã bị bỏ — coi việc ghi là một phần của "xong".
 - KHÔNG dùng `curl` thường cho request ra site thật — dùng `curl_cffi` impersonate="chrome124"
 - `curl` chỉ hợp lệ: `127.0.0.1`/`localhost`, đo hạ tầng, hoặc đã hết cách
-- **NGÂN SÁCH THỜI GIAN VERIFY ≤ 60 GIÂY/LỆNH** (user chốt 2026-11-28: "wifi nhanh rồi,
-  được là được, không là không"): không `sleep` dài, không chờ 2 phút; lệnh quá ~60 s thì
-  dừng và **báo user test trực tiếp**, đừng ngồi đợi. Restart dùng `lampac nrestart` (tự chờ
-  `/sisi` 200).
+- **NGÂN SÁCH THỜI GIAN VERIFY ≤ 60 GIÂY/LỆNH** (user chốt 2026-11-28, siết lại 2026-11-30:
+  "wifi giờ có chậm đâu, nếu không được là lỗi rồi chứ đợi chi lâu"): **mọi** test/verify/đo
+  phải xong trong **≤ 60 giây**. Quá 60 s không ra kết quả = **lỗi cần sửa**, KHÔNG phải
+  "chờ thêm": cấm `sleep 30/60`, cấm retry 3–10 lần, cấm nâng timeout/ngân sách để "chắc ăn";
+  dừng, đổi đường đo, hoặc **báo user test trực tiếp**. Restart dùng `lampac nrestart` (tự chờ
+  `/sisi` 200). Luật này đã chép vào đầu các skill lampac (khối "LUẬT 60 GIÂY").
 - **"MODULE GỐC" = nhóm A + nhóm C, KHÔNG chỉ 14 module Adult**: nhóm A là 14 module Adult
   của upstream (`BongaCams`, `Chaturbate`, `Ebalovo`, `Eporner`, `HQporner`, `PornHub`,
   `Porntrex`, `Runetki`, `Spankbang`, `Tizam`, `Xhamster`, `Xnxx`, `Xvideos`, `XvideosRED`);
@@ -111,19 +113,26 @@ User gửi ảnh (đường dẫn, hoặc ảnh dán từ clipboard nằm ở `/
 - `read_image` (tool DSH) → model đang chạy không khai báo image input
 - `pi -p @file` → `@` chỉ nhận text, ảnh **không** được attach (model trả "No image was attached")
 
-Cách chạy thật (base64 → Kilo gateway, OpenAI-compatible):
+Cách chạy thật (base64 → gateway OpenAI-compatible):
 
 ```sh
-vsee <đường-dẫn-ảnh> [prompt] [--model M]
+vsee <đường-dẫn-ảnh> [prompt] [--model M] [--backend coarena|nvidia|kilo|zen]
 # vd: vsee /sdcard/DCIM/Screenshots/Screenshot_2026-11-22-10-09-34-194_io.github.dsh_app.jpg
 ```
 
-- Default model: `nvidia/nemotron-3.5-super-vl:free` (đọc chữ/布局 tốt, có quota riêng)
-- Gateway: `https://api.kilo.ai/api/gateway/chat/completions`, key `~/.config/opencode/kilo.key`
-- Chỉ dùng model có `meta.input` chứa `image` (list: `~/.pi/agent/models.json`).
-  Model thường vd `baidu/ernie-5.5-flash-preview:free` **không** có vision → lỗi.
-- Model :free ăn `429 FreeUsageLimitError` theo từng model, không phải lỗi app
-- Source: `~/bin/vsee` (kèm docstring giải thích lý do)
+- Chuỗi backend (`~/bin/vision_backends.py`, đo lại 2026-11-30): **coarena → nvidia → zen → kilo**
+- `coarena` (mặc định, tốt nhất): `https://coarena.ai/api/v1/chat/completions`,
+  model `gemini-3-8-flash`, key `~/.config/opencode/coarena.key` (free tier; model khác
+  ăn 402 "not part of the free tier"). Đọc chữ Việt chuẩn, ~3–10 s/ảnh.
+- `nvidia`: `https://integrate.api.nvidia.com/v1/chat/completions`,
+  model `nvidia/nemotron-3.5-super-vl-120b-a12b`, key `~/.config/opencode/nvidia.key`
+  (key mới 2026-11-30, user cấp). Nhanh nhưng **hay sai dấu tiếng Việt** → chỉ là dự phòng.
+- `zen` cần `~/.config/opencode/zen.key` (không có); `kilo` key chết 401 → nhánh cuối, đừng tin.
+- **FreePi (`api.freepi.ai`) KHÔNG dùng được cho vision**: mọi ảnh trả `403
+  image_input_not_allowed` ("image input is not available for this account") — giới hạn tài
+  khoản, không phải lỗi key/model/kích thước. Text thì vẫn OK. Đừng thử lại lần nữa.
+- Chỉ dùng model có vision thật (list: `~/.pi/agent/models.json`, `~/.free-pi/agent/models-store.json`).
+- Source: `~/bin/vsee` + `~/bin/vision_backends.py` (docstring ghi lý do + lịch sử).
 
 ## Commands
 
