@@ -682,7 +682,7 @@ Nguồn: `~/.config/opencode/skills/lampac-adult-module/references/card-thumbnai
 
 ## VIỆC TỐI NAY (2026-11-30) — thử Qwen3.5-4B local trên Termux
 
-Mạng hiện rất yếu (~0.2–3 MB/s), tải 2.7 GB không nổi nên tạm dừng. Đã dọn sạch file dở.
+Mạng di động yếu (~0.2–3 MB/s) nên lần đầu dừng; user tải ở **wifi nhà ~3 phút** → file nằm `/sdcard/Download/Qwen3.5-4B-Q4_K_M.gguf`, đã verify size + sha256 khớp rồi `cp` sang `~/models/` (6 s).
 
 **Đã xong / đã có sẵn**
 - [x] Build `llama.cpp` stock từ source (commit `9a278b0`, 2026-11-30) → `~/llama.cpp/build/bin/{llama-cli,llama-bench}`, CPU-only, `GGML_NATIVE=ON`, DOTPROD có. Giữ lại (378 MB) để tối khỏi build lại.
@@ -692,15 +692,15 @@ Mạng hiện rất yếu (~0.2–3 MB/s), tải 2.7 GB không nổi nên tạm 
       Chất lượng code thì ổn (ra đúng `is_prime` có tối ưu 6k±1). Bắt buộc tắt thinking: `--chat-template-kwargs '{"enable_thinking":false}'`.
 
 **Tối làm tiếp**
-- [ ] Tải `Qwen3.5-4B-Q4_K_M.gguf` (unsloth) → `~/models/`
+- [x] Tải `Qwen3.5-4B-Q4_K_M.gguf` (unsloth) → `~/models/` — **xong 2026-11-30 20:21**, `2740937888` B, sha256 `00fe7986…ef11a4` khớp (`sha256sum` 4.2 s).
       URL: `https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf`
       mirror: `https://hf-mirror.com/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf`
-      size **2.740.937.888 B** · sha256 `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4`
-- [ ] Tải xong chạy **`~/models/go.sh`** (đã viết sẵn: check size + sha256, bench pp128/tg64, 1 prompt code thinking off).
-      Tương đương thủ công: `~/llama.cpp/build/bin/llama-bench -m ~/models/Qwen3.5-4B-Q4_K_M.gguf -p 128 -n 64 -t 8`
-      Kỳ vọng nhanh hơn ternary ~3× ở prompt (Bonsai pp 4.7 t/s). Mạng nhà user ~2 GB/40 s nên tải ở nhà, không tải qua wifi yếu.
-- [ ] Có kết quả thì ghi số vào dòng này; nếu vẫn < 5 t/s gen ⇒ bỏ hướng chạy local trên máy, quay lại API (freepi).
-- [ ] Dọn `~/models` sau khi đo xong (model 2.7 GB) — `du -sh` trước khi xoá.
+      (`~/bin/qwenlink` echo lại link + size + hash, đọc thẳng từ file này)
+- [x] Chạy bench (`llama-bench` + 1 prompt code, thinking off) — **số đo 2026-11-30**:
+      pp128 **19.70 t/s** · tg64 **2.37 t/s** · chat thực tế (8 thread) **3.7 t/s gen / 11.5 t/s prompt**, 110 token mất 41.7 s.
+      So với Bonsai ternary: pp **4.2×** (4.68 → 19.70), gen **1.6–2.2×** (1.7 → 3.7). Đúng dự đoán kernel ternary chỉ nhanh trên CUDA/Metal.
+- [x] Kết luận: gen **3.7 t/s < 5 t/s** ⇒ theo tiêu chí đã đặt, **không dùng local Qwen3.5-4B để code trên điện thoại**, quay lại API (freepi). Chất lượng code ổn (is_prime đúng, có xử lý n<2, chẵn, chỉ lặp lẻ tới sqrt), chỉ chậm.
+- [ ] Dọn `~/models` (model 2.54 GiB) — **chờ user quyết**: giữ để thử llama-server local cho việc nhẹ (dịch/tóm tắt, 3.7 t/s đủ) hay xoá. `du -sh` trước khi xoá.
 
 **Bài học (đừng lặp lại)**
 - KHÔNG xoá `*.aria2` giữa chừng để "ép tải lại": aria2 ghi lệch offset → file có lỗ hổng, sha256 sai, model in ra rác (`periperiperi…`). Muốn resume an toàn thì dùng stream tuần tự (append từ `os.path.getsize`), hoặc để aria2 chạy tới hết rồi mới đụng vào file.
