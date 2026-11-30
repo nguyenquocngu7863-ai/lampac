@@ -37,7 +37,7 @@ if [ -z "$NETREF" ] || [ -z "$ASPREF" ]; then
 fi
 
 srcs=()
-while IFS= read -r f; do srcs+=("$f"); done < <(find "$dir" -maxdepth 1 -name '*.cs' | sort)
+while IFS= read -r f; do srcs+=("$f"); done < <(find "$dir" -name '*.cs' | sort)
 if [ ${#srcs[@]} -eq 0 ]; then
     echo "check.sh: không có file .cs trong $dir" >&2
     exit 2
