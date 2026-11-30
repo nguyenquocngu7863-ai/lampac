@@ -211,11 +211,10 @@ public class JavdbController : BaseSisiController
         if (string.IsNullOrEmpty(mag))
             return OnError("stream_links", refresh_proxy: true);
 
-        // Phai add torrent vao TorrServer truoc de lay hash, roi moi stream.
-        // TorrServer chay voi --httpauth; pass nam trong data/ts/accs.db.
-        string pass = TorrPass();
-        if (string.IsNullOrEmpty(pass))
-            return OnError("torrserver_off", refresh_proxy: false);
+        // TorrServer NGOAI (Service.TorrHost): add torrent -> lay hash -> stream thang.
+        string auth = string.IsNullOrEmpty(JavdbTo.TorrPass)
+            ? null
+            : "Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"ts:{JavdbTo.TorrPass}"));
 
         string memKey = ipkey($"javdb:tshash:{mag}");
         if (!hybridCache.TryGetValue(memKey, out string hash) || string.IsNullOrEmpty(hash))
@@ -223,11 +222,9 @@ public class JavdbController : BaseSisiController
             string body = "{\"action\":\"add\",\"link\":\"" +
                 mag.Replace("\\", "\\\\").Replace("\"", "\\\"") +
                 "\",\"title\":\"\",\"poster\":\"\",\"save_to_db\":false}";
-            string resp = await Http.Post($"{TorrBase()}/torrents", body, timeoutSeconds: 15,
-                headers: HeadersModel.Init(
-                    ("Content-Type", "application/json"),
-                    ("Authorization", $"Basic {Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"ts:{pass}"))}")
-                ));
+            string resp = await Http.Post($"{JavdbTo.TorrHost}/torrents", body, timeoutSeconds: 20,
+                headers: auth == null ? HeadersModel.Init("Content-Type", "application/json")
+                                      : HeadersModel.Init(("Content-Type", "application/json"), ("Authorization", auth)));
             if (!string.IsNullOrEmpty(resp))
             {
                 var m = System.Text.RegularExpressions.Regex.Match(resp, "\"hash\"\\s*:\\s*\"([^\"]+)\"");
@@ -235,117 +232,51 @@ public class JavdbController : BaseSisiController
             }
             if (string.IsNullOrEmpty(hash))
                 return OnError("torrserver_add_fail", refresh_proxy: false);
-            hybridCache.Set(memKey, hash, cacheTime(10));
+            hybridCache.Set(memKey, hash, cacheTime(30));
         }
 
-        return Redirect($"{host}/ts/stream?link={HttpUtility.UrlEncode(hash)}&index={await BestIndexAsync(pass, hash)}&play");
-    }
-
-    string TorrBase()
-    {
-        int port = 9085;
-        try
-        {
-            string cf = "current.conf";
-            if (System.IO.File.Exists(cf))
-            {
-                var mm = System.Text.RegularExpressions.Regex.Match(
-                    System.IO.File.ReadAllText(cf),
-                    "\"TorrServer\"\\s*:\\s*\\{[^}]*\"tsport\"\\s*:\\s*(\\d+)");
-                if (mm.Success && int.TryParse(mm.Groups[1].Value, out int v) && v > 0) port = v;
-            }
-        }
-        catch { }
-        return $"http://127.0.0.1:{port}";
+        int idx = await BestIndexAsync(auth, hash);
+        return Redirect($"{JavdbTo.TorrHost}/stream?link={HttpUtility.UrlEncode(hash)}&index={idx}&play");
     }
 
     // Chon index file LON NHAT trong torrent (file .nfo/.txt thuong dung dau).
-    async Task<int> BestIndexAsync(string pass, string hash)
+    async Task<int> BestIndexAsync(string auth, string hash)
     {
         string memKey = ipkey($"javdb:tsidx:{hash}");
         if (hybridCache.TryGetValue(memKey, out int cached))
             return cached;
-        int best = 0; long bestLen = -1; long bestBytes = -1;
-        try
-        {
-            string body = "{\"action\":\"get\",\"hash\":\"" + hash + "\"}";
-            string resp = await Http.Post($"{TorrBase()}/torrents", body, timeoutSeconds: 10,
-                headers: HeadersModel.Init(
-                    ("Content-Type", "application/json"),
-                    ("Authorization", $"Basic {Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"ts:{pass}"))}")
-                ));
-            if (!string.IsNullOrEmpty(resp))
-            {
-                // file_stats: [{"id":N,"path":"...","length":N}, ...]
-                var re = new System.Text.RegularExpressions.Regex(
-                    "\\{\\s*\"id\"\\s*:\\s*(\\d+)\\s*,\\s*\"path\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*\"length\"\\s*:\\s*(\\d+)");
-                foreach (System.Text.RegularExpressions.Match m in re.Matches(resp))
-                {
-                    if (long.TryParse(m.Groups[2].Value, out long len) && len > bestLen)
-                    {
-                        bestLen = len;
-                        int.TryParse(m.Groups[1].Value, out best);
-                    }
-                }
-            }
-        }
-        catch (Exception) { }
 
-        // Neu chua co file_stats (torrent chua load metadata) -> cho metadata roi
-        // doc lai; chi khi van khong co moi do index 0..4.
-        if (bestLen <= 0)
+        int best = 0;
+        long bestLen = -1;
+
+        for (int attempt = 0; attempt < 4 && bestLen <= 0; attempt++)
         {
-            for (int wait = 0; wait < 3 && bestLen <= 0; wait++)
+            if (attempt > 0) await Task.Delay(2000);
+            try
             {
-                await Task.Delay(2500);
-                try
+                string body = "{\"action\":\"get\",\"hash\":\"" + hash + "\"}";
+                string resp = await Http.Post($"{JavdbTo.TorrHost}/torrents", body, timeoutSeconds: 12,
+                    headers: auth == null ? HeadersModel.Init("Content-Type", "application/json")
+                                          : HeadersModel.Init(("Content-Type", "application/json"), ("Authorization", auth)));
+                if (!string.IsNullOrEmpty(resp))
                 {
-                    string body2 = "{\"action\":\"get\",\"hash\":\"" + hash + "\"}";
-                    string resp2 = await Http.Post($"{TorrBase()}/torrents", body2, timeoutSeconds: 10,
-                        headers: HeadersModel.Init(
-                            ("Content-Type", "application/json"),
-                            ("Authorization", $"Basic {Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"ts:{pass}"))}")
-                        ));
-                    if (!string.IsNullOrEmpty(resp2))
+                    var re = new System.Text.RegularExpressions.Regex(
+                        "\\{\\s*\"id\"\\s*:\\s*(\\d+)\\s*,\\s*\"path\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*\"length\"\\s*:\\s*(\\d+)");
+                    foreach (System.Text.RegularExpressions.Match m in re.Matches(resp))
                     {
-                        var re2 = new System.Text.RegularExpressions.Regex(
-                            "\\{\\s*\"id\"\\s*:\\s*(\\d+)\\s*,\\s*\"path\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*\"length\"\\s*:\\s*(\\d+)");
-                        foreach (System.Text.RegularExpressions.Match m in re2.Matches(resp2))
+                        if (long.TryParse(m.Groups[2].Value, out long len) && len > bestLen)
                         {
-                            if (long.TryParse(m.Groups[2].Value, out long len2) && len2 > bestLen)
-                            {
-                                bestLen = len2;
-                                int.TryParse(m.Groups[1].Value, out best);
-                            }
+                            bestLen = len;
+                            int.TryParse(m.Groups[1].Value, out best);
                         }
                     }
                 }
-                catch { }
             }
+            catch { }
         }
-        hybridCache.Set(memKey, best, cacheTime(120));
+
+        hybridCache.Set(memKey, best, cacheTime(180));
         return best;
-    }
-
-    static string torrPassCache;
-    static DateTime torrPassAt;
-
-    string TorrPass()
-    {
-        if (!string.IsNullOrEmpty(torrPassCache) && DateTime.UtcNow - torrPassAt < TimeSpan.FromMinutes(5))
-            return torrPassCache;
-        try
-        {
-            string p = "data/ts/accs.db";
-            if (!System.IO.File.Exists(p)) return null;
-            var m = System.Text.RegularExpressions.Regex.Match(
-                System.IO.File.ReadAllText(p), "\"ts\"\\s*:\\s*\"([^\"]+)\"");
-            if (!m.Success) return null;
-            torrPassCache = m.Groups[1].Value;
-            torrPassAt = DateTime.UtcNow;
-            return torrPassCache;
-        }
-        catch { return null; }
     }
 
     #region popup (long-press): diễn viên / hãng / series / mã + phim liên quan

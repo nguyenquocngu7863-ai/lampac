@@ -13,6 +13,10 @@ namespace JavDB;
 public static class JavdbTo
 {
     public const string SiteHost = "https://javdb.com";
+
+    // TorrServer NGOÀI (user cấu hình). Đổi ở đây nếu chuyển máy.
+    public const string TorrHost = "http://88.210.13.145:8093";
+    public const string TorrPass = "";   // rỗng = không có --httpauth
     public const int PageSize = 40;
 
     public const string ChromeUA =

@@ -26,31 +26,27 @@ Module **không** hardcode `index=0`:
 
 Đo thật: `.nfo`=id 1 (34B) bị bỏ, mp4=id 2 (8 408 331 393 B) được chọn.
 
-## TorrServer trên Termux/Android — bắt buộc proot
+## TorrServer
 
-Binary TorrServer là Go 1.22 gọi syscall **`faccessat2` (439)**, Android seccomp chặn →
-`SIGSYS: bad system call`. Lampac không spawn được binary này trực tiếp.
+Module dùng **TorrServer NGOÀI** (không dùng bản built-in của Lampac):
 
-Giải pháp đã triển khai:
-
-```
-~/lampac-run/data/ts/
-├── TorrServer-linux       # ELF wrapper (C, gcc) → exec proot
-├── TorrServer-linux.real  # binary AArch64 thật (MatriX.130)
-└── accs.db                # pass Basic auth cho TorrServer
+```csharp
+// Service.cs
+public const string TorrHost = "http://88.210.13.145:8093";
+public const string TorrPass = "";   // rỗng = không có --httpauth
 ```
 
-Wrapper C đổi `-p 9085` → `--port=9085` để tránh `pkill -f ' -p 9085 '` của module
-TorrServer tự giết chính nó.
+Luồng phát (giống `Modules/PidTor`):
 
-Bật/tắt thủ công (Lampac không tự spawn được trên máy này):
+1. `POST {TorrHost}/torrents` `{"action":"add","link":<magnet>}` → lấy `hash`
+2. `POST {TorrHost}/torrents` `{"action":"get","hash":…}` → đọc `file_stats[]`
+3. Chọn `id` có `length` lớn nhất (bỏ `.nfo` 34 byte)
+4. `302 → {TorrHost}/stream?link=<hash>&index=<id>&play`
 
-```sh
-~/bin/ts-keepalive start|stop|status|once
-```
+Đo 2026-11-30: `200 video/mp4`, **5.28 MB/s**, 290 MB / 55 s.
 
-`accs.db` bị Lampac **ghi đè mỗi lần restart** (pass mới) → luôn
-`ts-keepalive stop && ts-keepalive start` sau `lampac restart`.
+Ghi chú: server cũ `165.227.152.91:8090` hỏng (`action=add` treo, 71 torrent
+`stat:5` = không chạy) — đã chuyển sang `88.210.13.145:8093`.
 
 ## Config Lampac
 
