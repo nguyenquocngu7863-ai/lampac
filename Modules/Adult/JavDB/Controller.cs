@@ -156,15 +156,49 @@ public class JavdbController : BaseSisiController
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
 
-        string mag = await StreamAsync(uri);
-        if (string.IsNullOrEmpty(mag))
+        string html = await DetailHtmlAsync(uri);
+        if (string.IsNullOrEmpty(html))
             return OnError("stream_links", refresh_proxy: true);
 
-        // TorrServer: /ts/stream?link=<magnet>&index=0&play
-        var dict = new Dictionary<string, string>(StringComparer.Ordinal)
+        string code = JavdbTo.MovieCode(html);
+        var dict = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // Chọn nguồn: mỗi torrent Sukebei là 1 nguồn (kèm seed + dung lượng).
+        if (!string.IsNullOrEmpty(code))
         {
-            ["TorrServer"] = $"{host}/javdb/video?uri={HttpUtility.UrlEncode(uri)}"
-        };
+            string lk = ipkey($"javdb:sukelist:{code.ToUpperInvariant()}");
+            if (!hybridCache.TryGetValue(lk, out List<JavdbTo.TorrentLink> links) || links == null)
+            {
+                links = await JavdbTo.SukebeiLinksAsync(code, httpversion: init.httpversion);
+                if (links != null && links.Count > 0)
+                    hybridCache.Set(lk, links, cacheTime(360));
+                links ??= new List<JavdbTo.TorrentLink>();
+            }
+
+            var pick = links.Where(x => x.seed > 0).ToList();
+            if (pick.Count == 0) pick = links.ToList();   // không ai seed -> vẫn cho chọn thử
+
+            int n = 0;
+            foreach (var l in pick.Take(10))
+            {
+                n++;
+                var qm = System.Text.RegularExpressions.Regex.Match(l.title ?? "",
+                    "\\[(?<q>4K|FHD|HD|SD|VR)\\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                string q = qm.Success ? qm.Groups["q"].Value.ToUpperInvariant() + " · " : "";
+                string label = $"{n}. {q}{l.seed} seed · {l.size}".TrimEnd(' ', '·');
+                dict[label] = $"{host}/javdb/video?uri={HttpUtility.UrlEncode(uri)}&h={l.hash}";
+            }
+        }
+
+        // Không có torrent Sukebei -> fallback magnet JavDB như cũ.
+        if (dict.Count == 0)
+        {
+            string mag = JavdbTo.StreamUrl(html);
+            if (string.IsNullOrEmpty(mag))
+                return OnError("stream_links", refresh_proxy: true);
+            dict["TorrServer"] = $"{host}/javdb/video?uri={HttpUtility.UrlEncode(uri)}";
+        }
+
         return Json(new { qualitys = dict, recomends = await RecomendsAsync(uri) });
     }
 
@@ -217,14 +251,22 @@ public class JavdbController : BaseSisiController
     [HttpGet]
     [Route("javdb/video")]
     [Route("javdb/video.mp4")]
-    async public Task<ActionResult> Video(string uri)
+    async public Task<ActionResult> Video(string uri, string h)
     {
         if (await IsRequestBlocked(rch: true))
             return badInitMsg;
         if (string.IsNullOrEmpty(uri))
             return OnError("stream_links", refresh_proxy: true);
 
-        string mag = await StreamAsync(uri);
+        string mag = null;
+
+        // Nguồn user chọn trong popup: dựng magnet từ infohash.
+        if (!string.IsNullOrEmpty(h) && System.Text.RegularExpressions.Regex.IsMatch(h, "^[0-9a-fA-F]{40}$"))
+            mag = JavdbTo.MagnetFromHash(h.ToLowerInvariant());
+
+        if (string.IsNullOrEmpty(mag))
+            mag = await StreamAsync(uri);
+
         if (string.IsNullOrEmpty(mag))
             return OnError("stream_links", refresh_proxy: true);
 

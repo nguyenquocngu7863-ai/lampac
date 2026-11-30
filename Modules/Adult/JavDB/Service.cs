@@ -332,16 +332,24 @@ public static class JavdbTo
         "<td class=\"text-center\">(?<n>\\d+)</td>",
         RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
-    // Chọn torrent nhiều seeder nhất trong trang search (seed cao = phát nhanh).
-    public static string PickBestMagnet(string html, string code)
+    // Một torrent Sukebei khớp mã phim.
+    public sealed class TorrentLink
     {
-        if (string.IsNullOrEmpty(html) || string.IsNullOrEmpty(code)) return null;
+        public int seed;
+        public string size;
+        public string title;
+        public string hash;
+    }
+
+    // Parse các row khớp mã, sắp xếp seeder giảm dần.
+    public static List<TorrentLink> ParseLinks(string html, string code)
+    {
+        var list = new List<TorrentLink>();
+        if (string.IsNullOrEmpty(html) || string.IsNullOrEmpty(code)) return list;
+
         Regex match;
         try { match = new Regex(CodeRegex(code), RegexOptions.IgnoreCase); }
-        catch { return null; }
-
-        string best = null;
-        int bestSeed = -1;
+        catch { return list; }
 
         foreach (Match row in rxRow.Matches(html))
         {
@@ -354,20 +362,37 @@ public static class JavdbTo
             var mm = rxRowMagnet.Match(b);
             if (!mm.Success) continue;
 
+            var hm = Regex.Match(mm.Groups["m"].Value, "btih:(?<h>[0-9a-fA-F]{40})");
+            if (!hm.Success) continue;
+
             int seed = 0;
             var sm = rxRowSeed.Match(b);
             if (sm.Success) int.TryParse(sm.Groups["n"].Value, out seed);
 
-            if (seed > bestSeed)
+            var sz = Regex.Match(b, "<td class=\"text-center\">(?<s>[0-9.]+\\s*(?:GiB|MiB|GB|MB|TiB))</td>",
+                RegexOptions.IgnoreCase);
+
+            list.Add(new TorrentLink
             {
-                bestSeed = seed;
-                best = HttpUtility.HtmlDecode(mm.Groups["m"].Value).Replace("&amp;", "&");
-            }
+                seed = seed,
+                size = sz.Success ? sz.Groups["s"].Value : "",
+                title = title,
+                hash = hm.Groups["h"].Value.ToLowerInvariant()
+            });
         }
-        return best;
+
+        return list.OrderByDescending(x => x.seed).ToList();
     }
 
-    public static async Task<string> SukebeiMagnetAsync(string code, int httpversion = 1)
+    // Chọn torrent nhiều seeder nhất trong trang search (seed cao = phát nhanh).
+    public static string PickBestMagnet(string html, string code)
+    {
+        var best = ParseLinks(html, code).FirstOrDefault();
+        if (best == null) return null;
+        return MagnetFromHash(best.hash);
+    }
+
+    public static async Task<List<TorrentLink>> SukebeiLinksAsync(string code, int httpversion = 1)
     {
         if (string.IsNullOrWhiteSpace(code)) return null;
 
@@ -377,10 +402,28 @@ public static class JavdbTo
             string html = await GetHtmlAsync(url, SukebeiHost + "/", timeoutSeconds: 15, httpversion: httpversion);
             if (string.IsNullOrEmpty(html)) continue;
 
-            string mag = PickBestMagnet(html, code);
-            if (!string.IsNullOrEmpty(mag)) return mag;
+            var links = ParseLinks(html, code);
+            if (links.Count > 0) return links;
         }
         return null;
+    }
+
+    public static async Task<string> SukebeiMagnetAsync(string code, int httpversion = 1)
+    {
+        var links = await SukebeiLinksAsync(code, httpversion);
+        return links != null && links.Count > 0 ? MagnetFromHash(links[0].hash) : null;
+    }
+
+    // Magnet từ infohash + tracker công khai (không cần giữ nguyên dn= dài).
+    public static string MagnetFromHash(string hash)
+    {
+        if (string.IsNullOrEmpty(hash)) return null;
+        return "magnet:?xt=urn:btih:" + hash +
+            "&tr=udp%3A%2F%2Fopen.stealth.si%3A80%2Fannounce" +
+            "&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce" +
+            "&tr=udp%3A%2F%2Fexodus.desync.com%3A6969%2Fannounce" +
+            "&tr=udp%3A%2F%2Ftracker.torrent.eu.org%3A451%2Fannounce" +
+            "&tr=http%3A%2F%2Fsukebei.tracker.wf%3A8888%2Fannounce";
     }
 
     // ─────────────────── detail: chips (diễn viên / hãng / series / mã) ───────────────────

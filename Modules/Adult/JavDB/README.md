@@ -13,8 +13,9 @@ Phát qua **TorrServer**.
 | `/javdb?search=<q>` | Tìm kiếm (`/search?f=all&q=`) | ✅ `SSIS` → 40 phim SSIS |
 | `/javdb?sort=date` | Sắp xếp mới nhất (`sb=1`) | ✅ |
 | `/javdb?c=series/PVea` | Duyệt theo series/maker/actor/code | ✅ 40 items |
-| `/javdb/vidosik?uri=/v/<id>` | Magnet + 12 phim liên quan | ✅ cùng series |
-| `/javdb/video?uri=/v/<id>` | **302 → `/ts/stream?...`** | ✅ `video/mp4` 46MB |
+| `/javdb/vidosik?uri=/v/<id>` | **Danh sách nguồn torrent** (seed + dung lượng) + 12 phim liên quan | ✅ 2–10 nguồn |
+| `/javdb/video?uri=/v/<id>` | **302 → `/ts/stream?...`** (nguồn seed cao nhất) | ✅ `video/mp4` 46MB |
+| `/javdb/video?uri=/v/<id>&h=<infohash>` | Phát đúng torrent user chọn trong popup | ✅ |
 | `/javdb/genres?uri=/v/<id>` | Popup: Diễn viên / Hãng / Series / Mã phim / Đạo diễn / Liên quan | ✅ 5 nhóm |
 
 ## Nguồn magnet (Sukebei)
@@ -38,6 +39,22 @@ Luồng (`Controller.StreamAsync`):
 
 Lưu ý: **OneJAV không dùng được** — `onejav.com` chặn toàn site bằng Cloudflare
 "Just a moment" (curl_cffi, mirror, cả Jina Reader đều 403). Sukebei không có Cloudflare.
+
+## Chọn nguồn torrent trong popup
+
+Bấm phim → Lampa hỏi nguồn; module trả **mỗi torrent Sukebei là 1 nguồn**, có sẵn
+`seed` và dung lượng, sắp xếp seed giảm dần (tối đa 10):
+
+```
+1. FHD · 159 seed · 5.7 GiB
+2. 124 seed · 3.1 GiB
+3. 80 seed · 1.4 GiB
+```
+
+- Bỏ torrent `0 seed` khi còn lựa chọn khác (không ai seed = gần như không phát được).
+- Chọn xong → `GET /javdb/video?uri=…&h=<infohash>` → dựng magnet từ hash + 5 tracker công khai.
+- Không có mã/torrent nào → fallback 1 nguồn `TorrServer` (magnet JavDB) như cũ.
+- Cache danh sách 6 giờ theo mã phim.
 
 ## Chọn file trong torrent (quan trọng)
 
