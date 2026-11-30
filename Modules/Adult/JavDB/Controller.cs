@@ -126,7 +126,24 @@ public class JavdbController : BaseSisiController
         if (hybridCache.TryGetValue(memKey, out string cached) && !string.IsNullOrEmpty(cached))
             return cached;
         string html = await DetailHtmlAsync(uri);
-        string mag = JavdbTo.StreamUrl(html);
+        string code = JavdbTo.MovieCode(html);
+
+        // Uu tien magnet Sukebei (torrent khoẻ hơn nguồn JavDB), fallback JavDB.
+        string mag = null;
+        if (!string.IsNullOrEmpty(code))
+        {
+            string sk = ipkey($"javdb:sukebei:{code.ToUpperInvariant()}");
+            if (!hybridCache.TryGetValue(sk, out mag) || string.IsNullOrEmpty(mag))
+            {
+                mag = await JavdbTo.SukebeiMagnetAsync(code, httpversion: init.httpversion);
+                if (!string.IsNullOrEmpty(mag))
+                    hybridCache.Set(sk, mag, cacheTime(360));
+            }
+        }
+
+        if (string.IsNullOrEmpty(mag))
+            mag = JavdbTo.StreamUrl(html);
+
         if (string.IsNullOrEmpty(mag)) return null;
         hybridCache.Set(memKey, mag, cacheTime(20));
         return mag;

@@ -1,6 +1,8 @@
 # JavDB (Lampac Adult module)
 
-Nguồn: `https://javdb.com` — CSDL phim JAV, cung cấp **magnet link**, phát qua **TorrServer**.
+Nguồn dữ liệu: `https://javdb.com` (list, detail, search, popup).
+Nguồn **magnet**: `https://sukebei.nyaa.si` (torrent khoẻ hơn, chọn theo seeder) — xem §Nguồn magnet.
+Phát qua **TorrServer**.
 
 ## Tính năng (đã verify 2026-11-30)
 
@@ -14,6 +16,28 @@ Nguồn: `https://javdb.com` — CSDL phim JAV, cung cấp **magnet link**, phá
 | `/javdb/vidosik?uri=/v/<id>` | Magnet + 12 phim liên quan | ✅ cùng series |
 | `/javdb/video?uri=/v/<id>` | **302 → `/ts/stream?...`** | ✅ `video/mp4` 46MB |
 | `/javdb/genres?uri=/v/<id>` | Popup: Diễn viên / Hãng / Series / Mã phim / Đạo diễn / Liên quan | ✅ 5 nhóm |
+
+## Nguồn magnet (Sukebei)
+
+Vì sao không lấy magnet từ JavDB: torrent của JavDB và Sukebei phần lớn **cùng hash**,
+nhưng JavDB chỉ trả magnet đầu tiên, còn Sukebei có **số seeder** nên chọn được bản khoẻ nhất.
+
+Luồng (`Controller.StreamAsync`):
+
+1. Đọc mã phim từ trang detail JavDB: `title="Copy ID" data-clipboard-text="SSIS-960"`
+   (fallback: `<strong>ID:</strong> … <span class="value">`, rồi `<h2 class="title is-4"><strong>`)
+2. Search Sukebei với **nhiều biến thể** mã phim (vì tên torrent viết đủ kiểu):
+   `SSIS-960` → `SSIS 960` → `SSIS960` → `SSIS_960`
+3. Regex khớp mã trong tên torrent cho phép `-` `_` ` ` `.` thay nhau và **không dính số**
+   (`SSIS-960` không khớp `SSIS-9600`)
+4. Chọn magnet có **seeder cao nhất** (`&s=seeders&o=desc`)
+5. Cache 6 giờ theo mã; không tìm thấy → **fallback magnet JavDB**
+
+Đo 2026-11-30: `SSIS-960` → 14 torrent, chọn hash `2571eb6d…` (7 seed);
+`WAAA-714` → resolve 0,78 s; gọi lại 2,5 ms (cache).
+
+Lưu ý: **OneJAV không dùng được** — `onejav.com` chặn toàn site bằng Cloudflare
+"Just a moment" (curl_cffi, mirror, cả Jina Reader đều 403). Sukebei không có Cloudflare.
 
 ## Chọn file trong torrent (quan trọng)
 
@@ -77,3 +101,4 @@ Ví dụ: `[CN] [CnSub] SSIS-960 …`
 - Tên phim giữ tiếng Nhật gốc — đó là tên phim, không phải UI (menu/popup đều tiếng Việt).
 - Search phải dùng `/search?f=all&q=…`; `/?q=` trả về trang chủ (đã đo).
 - Magnet phụ thuộc peer: lần đầu 141 peers, tốc độ ~170 KB/s.
+- Magnet lấy từ Sukebei theo mã phim; JavDB chỉ là nguồn dữ liệu (list/detail/popup).

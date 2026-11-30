@@ -14,6 +14,9 @@ public static class JavdbTo
 {
     public const string SiteHost = "https://javdb.com";
 
+    // Magnet lấy từ Sukebei (OneJAV bị Cloudflare chặn toàn site).
+    public const string SukebeiHost = "https://sukebei.nyaa.si";
+
     // TorrServer NGOÀI (user cấu hình). Đổi ở đây nếu chuyển máy.
     public const string TorrHost = "http://88.210.13.145:8093";
     public const string TorrPass = "";   // rỗng = không có --httpauth
@@ -250,6 +253,134 @@ public static class JavdbTo
             if (!list.Contains(mag)) list.Add(mag);
         }
         return list;
+    }
+
+    // ─────────────────── mã phim (ID) từ trang detail ───────────────────
+
+    static readonly Regex rxCodeCopy = new Regex(
+        "title=\"Copy ID\"[^>]*data-clipboard-text=\"(?<c>[^\"]+)\"",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    static readonly Regex rxCodeId = new Regex(
+        "<strong>ID:</strong>\\s*&nbsp;\\s*<span class=\"value\">(?<c>.*?)</span>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    static readonly Regex rxCodeH2 = new Regex(
+        "<h2 class=\"title is-4\">\\s*<strong>(?<c>[^<]+)</strong>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    public static string MovieCode(string html)
+    {
+        if (string.IsNullOrEmpty(html)) return null;
+        var m = rxCodeCopy.Match(html);
+        if (!m.Success) m = rxCodeId.Match(html);
+        if (!m.Success) m = rxCodeH2.Match(html);
+        if (!m.Success) return null;
+        string c = Clean(m.Groups["c"].Value);
+        return string.IsNullOrEmpty(c) ? null : c;
+    }
+
+    // ─────────────────── Sukebei: tìm magnet theo mã phim ───────────────────
+
+    // Biến thể để chịu được mọi cách viết mã JAV trong tên torrent:
+    // SSIS-960 / SSIS960 / SSIS 960 / SSIS_960 ; FC2-PPV-1234 / FC2PPV1234 ...
+    public static List<string> CodeVariants(string code)
+    {
+        var list = new List<string>();
+        string c = (code ?? "").Trim();
+        if (c.Length < 4) return list;
+
+        void add(string s)
+        {
+            s = (s ?? "").Trim();
+            if (s.Length >= 4 && !list.Contains(s)) list.Add(s);
+        }
+
+        add(c);                                            // SSIS-960
+        add(Regex.Replace(c, "[-_]", " "));                // SSIS 960
+        add(c.Replace("-", "").Replace("_", "").Replace(" ", "")); // SSIS960
+        add(c.Replace("-", "_"));                          // SSIS_960
+        return list;
+    }
+
+    // Regex khớp mã trong tên torrent: cho phép '-' '_' ' ' '.' thay nhau,
+    // không cho dính số phía sau (SSIS-960 KHÔNG khớp SSIS-9600).
+    static string CodeRegex(string code)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char ch in code.Trim().ToUpperInvariant())
+        {
+            if (ch == '-' || ch == '_' || ch == ' ' || ch == '.') sb.Append("[-_ .]?");
+            else sb.Append(Regex.Escape(ch.ToString()));
+        }
+        return "(?<![A-Z0-9])" + sb + "(?![0-9])";
+    }
+
+    static readonly Regex rxRow = new Regex(
+        "<tr class=\"(?:default|success|danger)\">(?<r>.*?)</tr>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    static readonly Regex rxRowTitle = new Regex(
+        "<a href=\"/view/\\d+\" title=\"(?<t>[^\"]*)\"",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    static readonly Regex rxRowMagnet = new Regex(
+        "href=\"(?<m>magnet:\\?xt=urn:btih:[^\"]+)\"",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    static readonly Regex rxRowSeed = new Regex(
+        "<td class=\"text-center\">(?<n>\\d+)</td>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    // Chọn torrent nhiều seeder nhất trong trang search (seed cao = phát nhanh).
+    public static string PickBestMagnet(string html, string code)
+    {
+        if (string.IsNullOrEmpty(html) || string.IsNullOrEmpty(code)) return null;
+        Regex match;
+        try { match = new Regex(CodeRegex(code), RegexOptions.IgnoreCase); }
+        catch { return null; }
+
+        string best = null;
+        int bestSeed = -1;
+
+        foreach (Match row in rxRow.Matches(html))
+        {
+            string b = row.Groups["r"].Value;
+
+            var tm = rxRowTitle.Match(b);
+            string title = tm.Success ? HttpUtility.HtmlDecode(tm.Groups["t"].Value) : "";
+            if (!match.IsMatch(title)) continue;
+
+            var mm = rxRowMagnet.Match(b);
+            if (!mm.Success) continue;
+
+            int seed = 0;
+            var sm = rxRowSeed.Match(b);
+            if (sm.Success) int.TryParse(sm.Groups["n"].Value, out seed);
+
+            if (seed > bestSeed)
+            {
+                bestSeed = seed;
+                best = HttpUtility.HtmlDecode(mm.Groups["m"].Value).Replace("&amp;", "&");
+            }
+        }
+        return best;
+    }
+
+    public static async Task<string> SukebeiMagnetAsync(string code, int httpversion = 1)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return null;
+
+        foreach (string term in CodeVariants(code))
+        {
+            string url = SukebeiHost + "/?f=0&c=0_0&q=" + HttpUtility.UrlEncode(term) + "&s=seeders&o=desc";
+            string html = await GetHtmlAsync(url, SukebeiHost + "/", timeoutSeconds: 15, httpversion: httpversion);
+            if (string.IsNullOrEmpty(html)) continue;
+
+            string mag = PickBestMagnet(html, code);
+            if (!string.IsNullOrEmpty(mag)) return mag;
+        }
+        return null;
     }
 
     // ─────────────────── detail: chips (diễn viên / hãng / series / mã) ───────────────────
