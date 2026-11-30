@@ -18,8 +18,41 @@ public static class StripchatTo
 {
     public const string ChromeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-    static readonly Regex rxPsch = new(@"#EXT-X-MOUFLON:PSCH:([^:\r\n]+):([^\r\n]+)", RegexOptions.Compiled);
-    static readonly Regex rxStreamInf = new(@"#EXT-X-STREAM-INF:(.*)", RegexOptions.Compiled);
+    // Quốc gia / ngôn ngữ (ưu tiên Việt Nam)
+    public static readonly (string label, string tag)[] Countries = new[]
+    {
+        ("Việt Nam",    "tagLanguageVietnamese"),
+        ("Nhật Bản",    "tagLanguageJapanese"),
+        ("Hàn Quốc",    "tagLanguageKorean"),
+        ("Trung Quốc",  "tagLanguageChinese"),
+        ("Thái Lan",    "tagLanguageThai"),
+        ("Philippines", "tagLanguageFilipino"),
+        ("Indonesia",   "tagLanguageIndonesian"),
+        ("Malaysia",    "tagLanguageMalaysian"),
+        ("Nga",         "tagLanguageRussianSpeaking"),
+        ("Colombia",    "tagLanguageColombian"),
+        ("Brazil",      "tagLanguageBrazilian"),
+    };
+
+    // Bảng xếp hạng: trang /top/<giới tính>/<period>[-<châu lục>] (SSR,
+    // danh sách top nằm trong __PRELOADED_STATE__ -> api.queries["getTopModels(...)"])
+    public static readonly (string label, string tag)[] Periods = new[]
+    {
+        ("Bây giờ",   "recent"),
+        ("Tháng này", "current-month"),
+    };
+
+    public static readonly (string label, string tag)[] Continents = new[]
+    {
+        ("Châu Á - TBD", "asia-and-pacific"),
+        ("Châu Âu",      "europe"),
+        ("Bắc Mỹ",       "north-america"),
+        ("Nam Mỹ",       "south-america"),
+        ("Châu Phi",     "africa"),
+    };
+
+    static readonly Regex rxPreloaded = new(@"window\.__PRELOADED_STATE__\s*=\s*(\{.*?\});?\s*</script>", RegexOptions.Compiled | RegexOptions.Singleline);
+    static readonly Regex rxPsch = new(@"#EXT-X-MOUFLON:PSCH:([^:\r\n]+):([^\r\n]+)", RegexOptions.Compiled);    static readonly Regex rxStreamInf = new(@"#EXT-X-STREAM-INF:(.*)", RegexOptions.Compiled);
     static readonly Regex rxMouflonUri = new(@"^#EXT-X-MOUFLON:URI:(\S+)", RegexOptions.Compiled);
     static readonly Regex rxName = new("NAME=\"([^\"]+)\"", RegexOptions.Compiled);
     static readonly Regex rxRes = new("RESOLUTION=([0-9]+)x([0-9]+)", RegexOptions.Compiled);
@@ -95,7 +128,7 @@ public static class StripchatTo
     // -> API list/room lấy qua reader của jina (egress riêng) khi fetch trực tiếp hỏng.
     public static string JinaUri(string url) => "https://r.jina.ai/" + url;
 
-    public static string Uri(string host, string sort, string c, int pg)
+    public static string Uri(string host, string sort, string c, string co, int pg)
     {
         // primaryTag: girls | men | couples | trans
         string primaryTag = sort switch
@@ -110,11 +143,15 @@ public static class StripchatTo
         url.Append("/api/front/models?limit=60&filterGroup=presets&primaryTag=");
         url.Append(primaryTag);
 
-        // filterGroupTags=[["<alias>"]] (alias từ liveTags)
-        if (!string.IsNullOrWhiteSpace(c) && SafeTag.IsMatch(c))
+        // filterGroupTags=[["<alias>"]] (alias từ liveTags); danh mục + quốc gia = AND
+        var tags = new List<string>(2);
+        if (!string.IsNullOrWhiteSpace(c) && SafeTag.IsMatch(c)) tags.Add(c);
+        if (!string.IsNullOrWhiteSpace(co) && SafeTag.IsMatch(co)) tags.Add(co);
+
+        if (tags.Count > 0)
         {
             url.Append("&filterGroupTags=");
-            url.Append(HttpUtility.UrlEncode("[[\"" + c + "\"]]"));
+            url.Append(HttpUtility.UrlEncode("[[\"" + string.Join("\",\"", tags) + "\"]]"));
         }
 
         if (pg > 1)
@@ -122,6 +159,36 @@ public static class StripchatTo
             url.Append("&offset=");
             url.Append((pg - 1) * 60);
         }
+        return url.ToString();
+    }
+
+    // Trang bảng xếp hạng: /top/girls/recent | /top/girls/current-month-asia-and-pacific
+    public static string TopPageUri(string host, string sort, string type)
+    {
+        string primaryTag = sort switch
+        {
+            "men" => "men",
+            "couples" => "couples",
+            "trans" => "trans",
+            _ => "girls"
+        };
+        return $"{host}/top/{primaryTag}/{type}";
+    }
+
+    // Fallback khi không đọc được state của trang top: API list sắp theo ranking của site
+    public static string TopApiUri(string host, string sort, int pg)
+    {
+        string primaryTag = sort switch
+        {
+            "men" => "men",
+            "couples" => "couples",
+            "trans" => "trans",
+            _ => "girls"
+        };
+        var url = StringBuilderPool.ThreadInstance;
+        url.Append(host).Append("/api/front/models?limit=60&filterGroup=presets&primaryTag=").Append(primaryTag);
+        url.Append("&sortBy=stripRanking");
+        if (pg > 1) url.Append("&offset=").Append((pg - 1) * 60);
         return url.ToString();
     }
     #endregion
@@ -188,44 +255,187 @@ public static class StripchatTo
 
         return playlists;
     }
+
+    // Bảng xếp hạng: trang /top/* là SSR, danh sách nằm trong
+    // window.__PRELOADED_STATE__ -> api.queries["getTopModels({...})"].data.pages[].items[]
+    // (mỗi item { position, model{...} }). WebSocket chỉ dùng cho hydrate, không cần.
+    public static List<PlaylistItem> TopPlaylist(string route, ReadOnlySpan<char> html)
+    {
+        if (html.IsEmpty)
+            return null;
+
+        // "__PRELOADED_STATE__" xuất hiện cả trong script loader -> phải bám đúng assignment
+        var st = rxPreloaded.Match(html.ToString());
+        if (!st.Success)
+            return null;
+
+        JObject root;
+        try { root = JObject.Parse(st.Groups[1].Value); }
+        catch { return null; }
+
+        if (root["api"]?["queries"] is not JObject queries)
+            return null;
+
+        JToken top = null;
+        bool hourly = false;
+        foreach (var p in queries.Properties())
+        {
+            if (p.Name.StartsWith("getTopModels", StringComparison.Ordinal))
+            {
+                top = p.Value;
+                break;
+            }
+
+            if (p.Name.StartsWith("getHourlyTop", StringComparison.Ordinal))
+            {
+                top = p.Value;
+                hourly = true;
+                break;
+            }
+        }
+
+        if (top == null)
+            return null;
+
+        var playlists = new List<PlaylistItem>(100);
+
+        if (hourly)
+        {
+            // getHourlyTop: data.tops[].winners[] = { position, model{...} }
+            if (top["data"]?["tops"] is not JArray tops)
+                return null;
+
+            foreach (var t in tops)
+            {
+                if (t["winners"] is not JArray winners)
+                    continue;
+
+                foreach (var w in winners)
+                {
+                    if (w["model"] is not JObject m)
+                        continue;
+
+                    var pl = TopItem(route, m, w.Value<int?>("position") ?? 0);
+                    if (pl != null)
+                        playlists.Add(pl);
+                }
+            }
+
+            return playlists.Count == 0 ? null : playlists;
+        }
+
+        if (top["data"]?["pages"] is not JArray pages)
+            return null;
+
+        foreach (var page in pages)
+        {
+            if (page["items"] is not JArray items)
+                continue;
+
+            foreach (var it in items)
+            {
+                if (it["model"] is not JObject m)
+                    continue;
+
+                var pl = TopItem(route, m, it.Value<int?>("position") ?? 0);
+                if (pl != null)
+                    playlists.Add(pl);
+            }
+        }
+
+        return playlists.Count == 0 ? null : playlists;
+    }
+
+    static PlaylistItem TopItem(string route, JObject m, int position)
+    {
+        string username = m.Value<string>("username");
+        if (string.IsNullOrWhiteSpace(username))
+            return null;
+
+        bool live = m.Value<bool?>("isLive") == true;
+
+        string img = m.Value<string>("previewUrlThumbBig")
+                  ?? m.Value<string>("previewUrlThumbSmall")
+                  ?? m.Value<string>("avatarUrl") ?? "";
+        if (!string.IsNullOrEmpty(img))
+            img = img.Replace("\\", "");
+
+        int viewers = m.Value<int?>("viewersCount") ?? 0;
+        var parts = new List<string>(3);
+        if (position > 0) parts.Add($"#{position}");
+        if (live)
+        {
+            if (viewers > 0) parts.Add($"{viewers} watching");
+            if (parts.Count == 0) parts.Add("LIVE");
+        }
+        else
+        {
+            parts.Add("Ngoại tuyến");
+        }
+
+        return new PlaylistItem()
+        {
+            name = username,
+            video = $"{route}?baba={HttpUtility.UrlEncode(username)}",
+            picture = img,
+            quality = string.Join(" · ", parts),
+            time = live ? "LIVE" : "OFFLINE",
+            json = true
+        };
+    }
     #endregion
 
     #region Menu
-    static string ListUrl(string host, string sort, string tag)
+    static string ListUrl(string host, string sort, string tag, string top = null, string ct = null, string co = null)
     {
-        var url = StringBuilderPool.ThreadInstance;
-        url.Append(host);
-        url.Append("/strip");
+        string url = host + "/strip";
 
-        bool hasQ = false;
-        if (!string.IsNullOrWhiteSpace(sort))
-        {
-            url.Append("?sort=");
-            url.Append(sort);
-            hasQ = true;
-        }
-        if (!string.IsNullOrWhiteSpace(tag))
-        {
-            url.Append(hasQ ? "&c=" : "?c=");
-            url.Append(System.Uri.EscapeDataString(tag));
-        }
-        return url.ToString();
+        var query = new List<string>(5);
+        if (!string.IsNullOrWhiteSpace(sort)) query.Add("sort=" + sort);
+        if (!string.IsNullOrWhiteSpace(tag)) query.Add("c=" + System.Uri.EscapeDataString(tag));
+        if (!string.IsNullOrWhiteSpace(co)) query.Add("co=" + System.Uri.EscapeDataString(co));
+        if (!string.IsNullOrWhiteSpace(top)) query.Add("top=" + top);
+        if (!string.IsNullOrWhiteSpace(ct)) query.Add("ct=" + ct);
+
+        if (query.Count > 0)
+            url += "?" + string.Join("&", query);
+
+        return url;
     }
 
-    public static List<MenuItem> Menu(string host, string sort, string c)
+    // tag bảng xếp hạng (period + châu lục) -> type của trang /top/<gender>/<type>
+    //   "recent" = top giờ (getHourlyTop, toàn cầu)
+    //   "current-month[-<châu lục>]" = top tháng (getTopModels), site không có bản toàn cầu
+    public static string TopType(string top, string ct)
+    {
+        if (!IsPeriod(top))
+            return IsContinent(ct) ? "current-month-" + ct : null;
+
+        if (top == "current-month")
+            return "current-month-" + (IsContinent(ct) ? ct : "asia-and-pacific");
+
+        return "recent";
+    }
+
+    static bool IsPeriod(string top) => !string.IsNullOrWhiteSpace(top) && Periods.Any(x => x.tag == top);
+
+    static bool IsContinent(string ct) => !string.IsNullOrWhiteSpace(ct) && Continents.Any(x => x.tag == ct);
+
+    public static List<MenuItem> Menu(string host, string sort, string c, string top = null, string ct = null, string co = null)
     {
         var memoryCache = HybridCache.GetMemory();
-        string menuKey = $"Stripchat_menu_{host}_{sort}_{c}";
+        string menuKey = $"Stripchat_menu_{host}_{sort}_{c}_{top}_{ct}_{co}";
 
         if (memoryCache.TryGetValue(menuKey, out List<MenuItem> menu))
             return menu;
 
+        // đổi giới tính: giữ nguyên danh mục + quốc gia + bảng xếp hạng
         var sortmenu = new List<MenuItem>(4)
         {
-            new("Nữ", ListUrl(host, "girls", c)),
-            new("Nam", ListUrl(host, "men", c)),
-            new("Cặp đôi", ListUrl(host, "couples", c)),
-            new("Chuyển giới", ListUrl(host, "trans", c))
+            new("Nữ", ListUrl(host, "girls", c, top, ct, co)),
+            new("Nam", ListUrl(host, "men", c, top, ct, co)),
+            new("Cặp đôi", ListUrl(host, "couples", c, top, ct, co)),
+            new("Chuyển giới", ListUrl(host, "trans", c, top, ct, co))
         };
 
         string genderTitle = sort switch
@@ -236,18 +446,63 @@ public static class StripchatTo
             _ => "Nữ"
         };
 
+        // danh mục / quốc gia là filter của list API -> chọn là thoát bảng xếp hạng
         var catmenu = new List<MenuItem>(Categories.Length + 1)
         {
-            new("Tất cả", ListUrl(host, sort, null))
+            new("Tất cả", ListUrl(host, sort, null, null, null, co))
         };
         foreach (var (label, tag) in Categories)
-            catmenu.Add(new MenuItem(label, ListUrl(host, sort, tag)));
+            catmenu.Add(new MenuItem(label, ListUrl(host, sort, tag, null, null, co)));
 
         string catTitle = "tất cả";
         if (!string.IsNullOrWhiteSpace(c) && SafeTag.IsMatch(c))
             catTitle = Categories.FirstOrDefault(x => x.tag == c).label ?? "tất cả";
 
-        menu = new List<MenuItem>(2)
+        // Quốc gia (tag ngôn ngữ của site) — AND với danh mục
+        var comenu = new List<MenuItem>(Countries.Length + 1)
+        {
+            new("Tất cả", ListUrl(host, sort, c, null, null, null))
+        };
+        foreach (var (label, tag) in Countries)
+            comenu.Add(new MenuItem(label, ListUrl(host, sort, c, null, null, tag)));
+
+        string coTitle = "tất cả";
+        if (!string.IsNullOrWhiteSpace(co) && SafeTag.IsMatch(co))
+            coTitle = Countries.FirstOrDefault(x => x.tag == co).label ?? "tất cả";
+
+        // Bảng xếp hạng: trang /top (period, châu lục) -> chọn là bỏ danh mục/quốc gia
+        //   Bây giờ  = top giờ, toàn cầu (không có bản theo châu lục)
+        //   Tháng này = top tháng, site chỉ có theo châu lục (mặc định Châu Á - TBD)
+        string effCt = IsContinent(ct) ? ct : "asia-and-pacific";
+        string period = IsPeriod(top) ? top : (IsContinent(ct) ? "current-month" : null);
+
+        var topmenu = new List<MenuItem>(Periods.Length + 1)
+        {
+            new("Tất cả", ListUrl(host, sort, null, null, null, null))
+        };
+        foreach (var (label, tag) in Periods)
+        {
+            topmenu.Add(new MenuItem(label, tag == "current-month"
+                ? ListUrl(host, sort, null, tag, effCt, null)
+                : ListUrl(host, sort, null, tag, null, null)));
+        }
+
+        string topTitle = "tất cả";
+        if (period != null)
+            topTitle = Periods.FirstOrDefault(x => x.tag == period).label.ToLowerInvariant();
+
+        // Khu vực: continent của bảng xếp hạng tháng (site không có bảng tháng toàn cầu)
+        var ctmenu = new List<MenuItem>(Continents.Length);
+        foreach (var (label, tag) in Continents)
+            ctmenu.Add(new MenuItem(label, ListUrl(host, sort, null, "current-month", tag, null)));
+
+        string ctTitle = "tất cả";
+        if (IsContinent(ct))
+            ctTitle = Continents.FirstOrDefault(x => x.tag == ct).label;
+        else if (period == "current-month")
+            ctTitle = Continents.FirstOrDefault(x => x.tag == "asia-and-pacific").label;
+
+        menu = new List<MenuItem>(5)
         {
             new MenuItem()
             {
@@ -260,6 +515,24 @@ public static class StripchatTo
                 title = $"Danh mục: {catTitle}",
                 playlist_url = "submenu",
                 submenu = catmenu
+            },
+            new MenuItem()
+            {
+                title = $"Quốc gia: {coTitle}",
+                playlist_url = "submenu",
+                submenu = comenu
+            },
+            new MenuItem()
+            {
+                title = $"Bảng xếp hạng: {topTitle}",
+                playlist_url = "submenu",
+                submenu = topmenu
+            },
+            new MenuItem()
+            {
+                title = $"Khu vực: {ctTitle}",
+                playlist_url = "submenu",
+                submenu = ctmenu
             }
         };
 

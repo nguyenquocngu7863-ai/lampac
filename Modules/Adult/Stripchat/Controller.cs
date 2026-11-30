@@ -26,21 +26,53 @@ public class StripchatController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("strip")]
-    async public Task<ActionResult> Index(string sort, string c, int pg = 1)
+    async public Task<ActionResult> Index(string sort, string c, string top, string ct, string co, int pg = 1)
     {
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
 
         if (pg < 1) pg = 1;
 
+        string topType = StripchatTo.TopType(top, ct);
+
     rhubFallback:
-        var cache = await InvokeCacheResult($"stripchat:list:{sort}:{c}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
+        var cache = await InvokeCacheResult($"stripchat:list:{sort}:{c}:{co}:{topType}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
         {
             List<PlaylistItem> playlists = null;
 
-            string apiUrl = StripchatTo.Uri(init.host, sort, c, pg);
+            if (topType != null)
+            {
+                // Bảng xếp hạng: trang /top/* SSR, danh sách top nằm trong __PRELOADED_STATE__
+                // (API /api/front/v5/models/top cũ trả 500; getTopModels chỉ có qua websocket).
+                string pageUrl = StripchatTo.TopPageUri(init.host, sort, topType);
+                await httpHydra.GetSpan(pageUrl, span =>
+                {
+                    playlists = StripchatTo.TopPlaylist("strip/potok", span);
+                });
 
-            await httpHydra.GetSpan(apiUrl, span =>
+                // fallback: API list sắp theo ranking của site
+                if (playlists == null || playlists.Count == 0)
+                {
+                    string apiUrl = StripchatTo.TopApiUri(init.host, sort, pg);
+                    await httpHydra.GetSpan(apiUrl, span =>
+                    {
+                        playlists = StripchatTo.Playlist("strip/potok", span);
+                    });
+                }
+
+                if (playlists == null || playlists.Count == 0)
+                    return pg > 1 ? e.Success(new List<PlaylistItem>()) : e.Fail("playlists", refresh_proxy: true);
+
+                // trang top chỉ có 1 trang (100 model)
+                if (pg > 1)
+                    playlists = new List<PlaylistItem>();
+
+                return e.Success(playlists);
+            }
+
+            string listUrl = StripchatTo.Uri(init.host, sort, c, co, pg);
+
+            await httpHydra.GetSpan(listUrl, span =>
             {
                 playlists = StripchatTo.Playlist("strip/potok", span);
             });
@@ -48,7 +80,7 @@ public class StripchatController : BaseSisiController
             // stripchat.com chặn TLS client không phải Chrome -> thử reader jina
             if (playlists == null || playlists.Count == 0)
             {
-                await httpHydra.GetSpan(StripchatTo.JinaUri(apiUrl), span =>
+                await httpHydra.GetSpan(StripchatTo.JinaUri(listUrl), span =>
                 {
                     playlists = StripchatTo.Playlist("strip/potok", span);
                 });
@@ -63,7 +95,7 @@ public class StripchatController : BaseSisiController
         if (IsRhubFallback(cache))
             goto rhubFallback;
 
-        return PlaylistResult(cache, StripchatTo.Menu(host, sort, c));
+        return PlaylistResult(cache, StripchatTo.Menu(host, sort, c, top, ct, co));
     }
 
     [HttpGet, Staticache(manually: true)]

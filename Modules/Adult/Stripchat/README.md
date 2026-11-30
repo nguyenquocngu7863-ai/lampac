@@ -14,8 +14,36 @@ Webcam live (Stripchat). Route `/strip`.
 | route | việc |
 |---|---|
 | `/strip?sort=girls\|men\|couples\|trans&c=<tag>&pg=` | danh sách model từ API `/api/front/models` (60/trang), lọc theo `filterGroupTags=[["<tag>"]]` |
+| `/strip?...&co=<tagLanguageXxx>` | lọc quốc gia/ngôn ngữ, AND với `c` (`filterGroupTags=[["<c>","<co>"]]`) |
+| `/strip?...&top=<recent\|current-month>&ct=<asia-and-pacific\|europe\|north-america\|south-america\|africa>` | bảng xếp hạng: trang SSR `/top/<gender>/<type>` — `recent` = top giờ toàn cầu (40), `current-month-<ct>` = top tháng theo châu lục (100) |
 | `/strip/potok?baba=<username>&id=<streamName>` | trả `qualitys` thật (source/960p60/960p/480p/240p) |
 | `/strip/video.m3u8?uri=<variant>` (alias `/strip/hls`) | rewrite playlist MOUFLON → segment URL thật |
+
+## Bảng xếp hạng (đã đo 2026-11-30)
+
+- `/api/front/v5/models/top` (bản cũ) trả **500** → bỏ.
+- Dữ liệu top thật nằm trong trang SSR `/top/<gender>/<type>` (`window.__PRELOADED_STATE__`):
+  - `recent` → `api.queries["getHourlyTop(...)"].data.tops[].winners[]` (top giờ, **toàn cầu**, 40 model).
+  - `current-month-<châu lục>` → `api.queries["getTopModels(...)"].data.pages[].items[]`
+    (top tháng, 100 model, có `position`). Site **không** có bảng tháng toàn cầu
+    (`/top/girls/current-month` = 404) nên mặc định `asia-and-pacific`.
+  - `getTopModels`/`getHourlyTop` chỉ gọi được qua websocket → phải đọc state của trang SSR.
+- Fallback khi trang top đổi cấu trúc: `/api/front/models?...&sortBy=stripRanking`.
+- Châu lục hợp lệ: `asia-and-pacific|europe|north-america|south-america|africa`
+  (không có Châu Đại Dương; `recent-month-*` là tháng trước, không dùng).
+- Chọn danh mục / quốc gia sẽ thoát bảng xếp hạng (2 filter này không áp cho trang top);
+  chọn châu lục sẽ vào bảng tháng của châu lục đó.
+
+Đo thật (server-side, tạm tắt rhub): `top=recent` → 40 item (`#1 lucie_mehott LIVE`);
+`top=current-month` → 100 item (`#1 winter11 Ngoại tuyến`); `top=current-month&ct=europe` → 100;
+`sort=men&top=current-month&ct=asia-and-pacific` → 60; menu 5 dòng đúng tiêu đề.
+
+## Quốc gia (đã đo 2026-11-30)
+
+`/api/front/models/liveTags` chỉ có tag `tagLanguage*` (không có `tagCountry*`), nên mục
+"Quốc gia" dùng tag ngôn ngữ của site và AND với danh mục — đo thực tế:
+`[["tagLanguageVietnamese"]]` → 200/20 model; `[["tagLanguageVietnamese","bodyTypePetite"]]`
+→ 200, tập model khác (lọc AND có tác dụng).
 
 ## Video thật (đã đo bằng Chrome, không đoán)
 
