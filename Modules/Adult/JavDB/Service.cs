@@ -47,30 +47,36 @@ public static class JavdbTo
 
     public static string PageUrl(string search, string c, string sort, int pg)
     {
-        var q = new List<string>();
-        string sb = sort == "date" ? "1" : null;
+        // Sort của site = vft/vst (đo 2026-11-30: home ?vft=1&vst=2 khác thứ tự
+        // so với &vst=1, cùng 40 card). `sb=` cũ là no-op.
+        string SortQuery() => "vft=1&vst=" + (sort == "date" ? "1" : "2");
 
-        // c = "actors/8VYva" | "makers/MgJ" ... -> /<kind>/<id>
+        // c = "actors/8VYva" | "makers/MgJ?f=download" | "rankings/movies?p=daily&t=censored"
         if (!string.IsNullOrWhiteSpace(c))
         {
             string cc = c.Trim().TrimStart('/');
-            string tail = pg > 1 ? "?page=" + pg : "";
-            if (sb != null) tail += (tail.Contains('?') ? "&" : "?") + "sb=" + sb;
-            return SiteHost + "/" + cc + tail;
+            string path = cc, query = "";
+            int qi = cc.IndexOf('?');
+            if (qi >= 0) { path = cc.Substring(0, qi); query = cc.Substring(qi + 1); }
+
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(query)) parts.Add(query);
+            // Sort chỉ đo được ở home -> không gửi vft/vst vào category.
+            if (pg > 1) parts.Add("page=" + pg);
+            return SiteHost + "/" + path + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
         }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            q.Add("f=all");
-            q.Add("q=" + HttpUtility.UrlEncode(search.Trim()));
-            if (sb != null) q.Add("sb=" + sb);
+            // `?search=` đo 2026-11-30: vft/vst là no-op -> không gửi.
+            var q = new List<string> { "f=all", "q=" + HttpUtility.UrlEncode(search.Trim()) };
             if (pg > 1) q.Add("page=" + pg);
             return SiteHost + "/search?" + string.Join("&", q);
         }
 
-        if (sb != null) q.Add("sb=" + sb);
-        if (pg > 1) q.Add("page=" + pg);
-        return SiteHost + "/" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
+        var home = new List<string> { SortQuery() };
+        if (pg > 1) home.Add("page=" + pg);
+        return SiteHost + "/?" + string.Join("&", home);
     }
 
     public static string DetailUrl(string uri)
@@ -451,31 +457,199 @@ public static class JavdbTo
 
     // ─────────────────── menu / sort ───────────────────
 
-    public static string ClampSort(string sort)
+    public static string ClampSort(string sort, string search, string c)
     {
-        return sort switch
-        {
-            "date" => "date",
-            _ => "relevance"
-        };
+        var ok = SortsFor(search, c);
+        if (ok.Length == 0) return "";
+        string n = (sort ?? "").Trim().ToLowerInvariant();
+        foreach (var s in ok)
+            if (s.id == n) return n;
+        return ok[0].id;
     }
 
+    // Đo 2026-11-30 (2 lượt, so sequence 40 card):
+    //  - home: `?vft=1&vst=2` (Magnet Updated) vs `&vst=1` (Released) -> THỨ TỰ KHÁC = sort thật.
+    //  - `?search=SSIS` + vst=1 -> y hệt baseline (cùng 40 id, cùng thứ tự) = no-op.
+    //  - series/actor/maker chưa đo được -> không hiện dòng 2 ở các context đó.
+    public static readonly (string id, string name)[] Sorts =
+    {
+        ("",     "Mới nhất"),
+        ("date", "Ngày phát hành")
+    };
+
+    public static (string id, string name)[] SortsFor(string search, string c)
+    {
+        if (!string.IsNullOrWhiteSpace(search) || !string.IsNullOrWhiteSpace(c))
+            return Array.Empty<(string, string)>();
+        return Sorts;
+    }
+
+    public static string SortLabel(string sort)
+    {
+        foreach (var s in Sorts)
+            if (s.id == (sort ?? "")) return s.name;
+        return Sorts[0].name;
+    }
+
+    // ─────────────────── taxonomy (menu dòng 3+) ───────────────────
+
+    static readonly Regex rxTaxBox = new Regex(
+        "<a\\s+class=\"box\"\\s+title=\"(?<t>[^\"]*)\"\\s+href=\"(?<h>/[^\"]+)\"",
+        RegexOptions.IgnoreCase);
+
+    static readonly Regex rxTaxActor = new Regex(
+        "<a\\s+href=\"(?<h>/actors/[^\"]+)\"\\s+title=\"(?<t>[^\"]*)\"",
+        RegexOptions.IgnoreCase);
+
+    static readonly Regex rxCjk = new Regex(
+        "[\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af]");
+
+    // Tên Nhật/Trung không được vào menu (luật ngôn ngữ menu).
+    static bool MenuName(ref string name)
+    {
+        name = HttpUtility.HtmlDecode(name ?? "").Trim();
+        int cut = name.LastIndexOf(", ", StringComparison.Ordinal);
+        if (cut > 0 && name.IndexOf("movie(s)", cut, StringComparison.OrdinalIgnoreCase) > 0)
+            name = name.Substring(0, cut).Trim();
+        return name.Length > 0 && !rxCjk.IsMatch(name);
+    }
+
+    static List<(string name, string c)> TaxLinks(string html, string kind)
+    {
+        var list = new List<(string name, string c)>();
+        if (string.IsNullOrEmpty(html)) return list;
+
+        var rx = kind == "actors" ? rxTaxActor : rxTaxBox;
+        foreach (Match m in rx.Matches(html))
+        {
+            string name = m.Groups["t"].Value;
+            if (!MenuName(ref name)) continue;
+
+            string path = m.Groups["h"].Value.Trim();
+            if (!path.StartsWith("/" + kind + "/", StringComparison.OrdinalIgnoreCase)) continue;
+
+            string c = path.Substring(1);
+            if (list.Any(x => x.c == c)) continue;
+            list.Add((name, c));
+        }
+        return list;
+    }
+
+    public static async Task<List<(string name, string c)>> TaxonomyAsync(
+        string kind, int pages, int httpversion = 1)
+    {
+        var tasks = new List<Task<string>>();
+        for (int p = 1; p <= pages; p++)
+        {
+            string url = SiteHost + "/" + kind + (p > 1 ? "?page=" + p : "");
+            tasks.Add(GetHtmlAsync(url, SiteHost + "/", timeoutSeconds: 15, httpversion: httpversion));
+        }
+
+        string[] htmls;
+        try { htmls = await Task.WhenAll(tasks); }
+        catch { return new List<(string name, string c)>(); }
+
+        var res = new List<(string name, string c)>();
+        foreach (string html in htmls)
+            foreach (var it in TaxLinks(html, kind))
+                if (!res.Any(x => x.c == it.c))
+                    res.Add(it);
+        return res;
+    }
+
+    // ─────────────────── menu ───────────────────
+
+    // head: phụ thuộc search/c/sort -> dựng lại mỗi request (rẻ, không cache).
     public static List<MenuItem> MenuHead(string host, string search, string c, string sort)
     {
-        var head = new List<MenuItem>();
-        string cur = ClampSort(sort);
-        head.Add(new MenuItem { title = $"Sắp xếp: {(cur == "date" ? "Mới nhất" : "Liên quan")}" });
-        head.Add(new MenuItem { title = "Mới nhất", playlist_url = $"{host}/javdb?sort=date" });
-        head.Add(new MenuItem { title = "Liên quan", playlist_url = $"{host}/javdb?sort=relevance" });
+        host = host.TrimEnd('/');
+        string root = host + "/javdb";
+
+        var head = new List<MenuItem>(2)
+        {
+            new MenuItem { title = "Tìm kiếm", search_on = "search_on", playlist_url = root }
+        };
+
+        var opts = SortsFor(search, c);
+        if (opts.Length > 0)
+        {
+            var sub = new List<MenuItem>(opts.Length);
+            foreach (var s in opts)
+            {
+                string q;
+                if (!string.IsNullOrWhiteSpace(search)) q = "search=" + HttpUtility.UrlEncode(search);
+                else if (!string.IsNullOrWhiteSpace(c)) q = "c=" + HttpUtility.UrlEncode(c);
+                else q = "";
+                if (!string.IsNullOrEmpty(s.id))
+                    q += (q.Length == 0 ? "" : "&") + "sort=" + s.id;
+
+                sub.Add(new MenuItem(s.name, q.Length == 0 ? root : root + "?" + q));
+            }
+
+            head.Add(new MenuItem
+            {
+                title = "Sắp xếp: " + SortLabel(sort),
+                playlist_url = "submenu",
+                submenu = sub
+            });
+        }
+
         return head;
     }
 
-    public static List<MenuItem> Menu(string host)
+    // base: không phụ thuộc context -> cache 1 lần (taxonomy tải nền, 6h).
+    public static List<MenuItem> Menu(string host,
+        List<(string name, string c)> series,
+        List<(string name, string c)> makers,
+        List<(string name, string c)> actors)
     {
-        return new List<MenuItem>
+        host = host.TrimEnd('/');
+        string Link(string c) => host + "/javdb?c=" + HttpUtility.UrlEncode(c);
+
+        var menu = new List<MenuItem>(6);
+
+        menu.Add(new MenuItem
         {
-            new MenuItem { title = "Mới nhất", playlist_url = $"{host}/javdb" },
-            new MenuItem { title = "Mới ra mắt", playlist_url = $"{host}/javdb?sort=date" }
-        };
+            title = "Danh sách",
+            playlist_url = "submenu",
+            submenu = new List<MenuItem>
+            {
+                new MenuItem("Mới nhất", host + "/javdb"),
+                new MenuItem("Mới ra mắt", host + "/javdb?sort=date"),
+                new MenuItem("Có phụ đề", Link("?vft=2")),
+                new MenuItem("Có review", Link("?vft=3")),
+                new MenuItem("Tất cả", Link("?vft=0"))
+            }
+        });
+
+        menu.Add(new MenuItem
+        {
+            title = "Bảng xếp hạng",
+            playlist_url = "submenu",
+            submenu = new List<MenuItem>
+            {
+                new MenuItem("Hàng ngày", Link("rankings/movies?p=daily&t=censored")),
+                new MenuItem("Hàng tuần", Link("rankings/movies?p=weekly&t=censored")),
+                new MenuItem("Hàng tháng", Link("rankings/movies?p=monthly&t=censored")),
+                new MenuItem("Western — ngày", Link("rankings/movies?p=daily&t=western")),
+                new MenuItem("Western — tuần", Link("rankings/movies?p=weekly&t=western")),
+                new MenuItem("Western — tháng", Link("rankings/movies?p=monthly&t=western"))
+            }
+        });
+
+        void AddGroup(string title, List<(string name, string c)> items)
+        {
+            if (items == null || items.Count == 0) return;
+            var sub = new List<MenuItem>(items.Count);
+            foreach (var it in items)
+                sub.Add(new MenuItem(it.name, Link(it.c)));
+            menu.Add(new MenuItem { title = title, playlist_url = "submenu", submenu = sub });
+        }
+
+        AddGroup("Diễn viên", actors);
+        AddGroup("Series", series);
+        AddGroup("Hãng sản xuất", makers);
+
+        return menu;
     }
 }

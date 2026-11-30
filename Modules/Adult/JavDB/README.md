@@ -11,8 +11,8 @@ Phát qua **TorrServer**.
 | `/javdb` | Mới nhất, 40/trang | ✅ 40 items |
 | `/javdb?pg=N` | Phân trang | ✅ total_pages nối tiếp |
 | `/javdb?search=<q>` | Tìm kiếm (`/search?f=all&q=`) | ✅ `SSIS` → 40 phim SSIS |
-| `/javdb?sort=date` | Sắp xếp mới nhất (`sb=1`) | ✅ |
-| `/javdb?c=series/PVea` | Duyệt theo series/maker/actor/code | ✅ 40 items |
+| `/javdb?sort=date` | Sắp xếp theo **ngày phát hành** (`?vft=1&vst=1`) | ✅ thứ tự khác hẳn mặc định |
+| `/javdb?c=series/PVea` | Duyệt theo series/maker/actor/ranking | ✅ 40–60 items |
 | `/javdb/vidosik?uri=/v/<id>` | **Danh sách nguồn torrent** (seed + dung lượng) + 12 phim liên quan | ✅ 2–10 nguồn |
 | `/javdb/video?uri=/v/<id>` | **302 → `/ts/stream?...`** (nguồn seed cao nhất) | ✅ `video/mp4` 46MB |
 | `/javdb/video?uri=/v/<id>&h=<infohash>` | Phát đúng torrent user chọn trong popup | ✅ |
@@ -55,6 +55,29 @@ Bấm phim → Lampa hỏi nguồn; module trả **mỗi torrent Sukebei là 1 n
 - Chọn xong → `GET /javdb/video?uri=…&h=<infohash>` → dựng magnet từ hash + 5 tracker công khai.
 - Không có mã/torrent nào → fallback 1 nguồn `TorrServer` (magnet JavDB) như cũ.
 - Cache danh sách 6 giờ theo mã phim.
+
+## Menu 2 tầng
+
+`MenuHead` (mỗi request) + `Menu` (cache 6h):
+
+| Dòng | Nhóm | Nội dung |
+|---|---|---|
+| 1 | Tìm kiếm | `search_on` → `/javdb` |
+| 2 | `Sắp xếp: <đang mở>` | Mới nhất (mặc định) · Ngày phát hành — **chỉ ở home** |
+| 3 | Danh sách | Mới nhất · Mới ra mắt · Có phụ đề · Có review · Tất cả |
+| 4 | Bảng xếp hạng | Censored + Western: ngày / tuần / tháng |
+| 5 | Series | taxonomy `/series` (4 trang, tên Latin) |
+| 6 | Hãng sản xuất | taxonomy `/makers` (4 trang, tên Latin) |
+
+Ghi chú đo 2026-11-30:
+
+- Sort thật của site là `vft`/`vst` (`vst=2` = cập nhật magnet, `vst=1` = ngày phát hành).
+  `sb=` trong code cũ là **no-op**.
+- `?search=` bỏ qua `vft/vst` (cùng id, cùng thứ tự) → **không có dòng 2** khi tìm kiếm.
+- `/tags/uncensored`, `/makers/<id>`, `/rankings/playback`, `/rankings/top`, `/video_codes`
+  đòi đăng nhập (trả trang Sign in) → không dùng làm danh mục.
+- `/rankings/movies` chỉ mở với `t=censored|western`; `t=uncensored|fc2` → Sign in.
+- Tên Nhật/Trung bị lọc khỏi menu (luật ngôn ngữ menu) — tên phim vẫn giữ nguyên.
 
 ## Chọn file trong torrent (quan trọng)
 

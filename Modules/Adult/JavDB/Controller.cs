@@ -31,7 +31,7 @@ public class JavdbController : BaseSisiController
             return await RelatedList(rel);
 
         if (pg < 1) pg = 1;
-        sort = JavdbTo.ClampSort(sort);
+        sort = JavdbTo.ClampSort(sort, search, c);
 
         var menuTask = MenuAsync(search, c, sort);
 
@@ -86,18 +86,36 @@ public class JavdbController : BaseSisiController
     {
         var head = JavdbTo.MenuHead(host, search, c, sort);
 
-        string memKey = ipkey("javdb:menu:v1");
+        string memKey = ipkey("javdb:menu:v2");
         if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
             return head.Concat(hit).ToList();
 
         if (!await menuLock.WaitAsync(2000))
             return head;
+
         try
         {
             if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) && hit2 != null && hit2.Count > 0)
                 return head.Concat(hit2).ToList();
 
-            var menu = JavdbTo.Menu(host);
+            // Taxonomy tải song song: diễn viên (1 trang), series (2), hãng (2).
+            List<(string name, string c)> actors = null, series = null, makers = null;
+            try
+            {
+                var tasks = new[]
+                {
+                    JavdbTo.TaxonomyAsync("actors", 1, init.httpversion),
+                    JavdbTo.TaxonomyAsync("series", 4, init.httpversion),
+                    JavdbTo.TaxonomyAsync("makers", 4, init.httpversion)
+                };
+                await Task.WhenAll(tasks);
+                actors = tasks[0].Result;
+                series = tasks[1].Result;
+                makers = tasks[2].Result;
+            }
+            catch { }
+
+            var menu = JavdbTo.Menu(host, series, makers, actors);
             hybridCache.Set(memKey, menu, cacheTime(360), true);
             return head.Concat(menu).ToList();
         }
