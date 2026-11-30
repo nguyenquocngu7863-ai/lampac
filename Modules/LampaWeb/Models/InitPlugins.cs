@@ -74,6 +74,9 @@ public class InitPlugins
     /// <summary>Loads AIOEpPick — popup chọn nguồn cho tập phim AIOStreams.</summary>
     public bool aioeppick { get; set; } = true;
 
+    /// <summary>Loads JavdbEpPick — popup chọn nguồn torrent cho module JavDB.</summary>
+    public bool javdbeppick { get; set; } = true;
+
     /// <summary>Loads FastHide — ẩn control player nhanh hơn mặc định của Lampa.</summary>
     public bool fasthide { get; set; } = true;
 
