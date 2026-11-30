@@ -700,7 +700,7 @@ Mạng di động yếu (~0.2–3 MB/s) nên lần đầu dừng; user tải ở
       pp128 **19.70 t/s** · tg64 **2.37 t/s** · chat thực tế (8 thread) **3.7 t/s gen / 11.5 t/s prompt**, 110 token mất 41.7 s.
       So với Bonsai ternary: pp **4.2×** (4.68 → 19.70), gen **1.6–2.2×** (1.7 → 3.7). Đúng dự đoán kernel ternary chỉ nhanh trên CUDA/Metal.
 - [x] Kết luận: gen **3.7 t/s < 5 t/s** ⇒ theo tiêu chí đã đặt, **không dùng local Qwen3.5-4B để code trên điện thoại**, quay lại API (freepi). Chất lượng code ổn (is_prime đúng, có xử lý n<2, chẵn, chỉ lặp lẻ tới sqrt), chỉ chậm.
-- [ ] Dọn `~/models` (model 2.54 GiB) — **chờ user quyết**: giữ để thử llama-server local cho việc nhẹ (dịch/tóm tắt, 3.7 t/s đủ) hay xoá. `du -sh` trước khi xoá.
+- [x] Dọn `~/models`: xoá `Qwen3.5-4B-Q4_K_M.gguf` (2.6 GB → thư mục còn **12K**, chỉ `bench.sh` + `go.sh`), user chốt "xoa luon". Giữ `~/llama.cpp` (378 MB) để khỏi build lại; file gốc vẫn còn `/sdcard/Download/Qwen3.5-4B-Q4_K_M.gguf` nếu cần đo lại.
 
 **Bài học (đừng lặp lại)**
 - KHÔNG xoá `*.aria2` giữa chừng để "ép tải lại": aria2 ghi lệch offset → file có lỗ hổng, sha256 sai, model in ra rác (`periperiperi…`). Muốn resume an toàn thì dùng stream tuần tự (append từ `os.path.getsize`), hoặc để aria2 chạy tới hết rồi mới đụng vào file.
