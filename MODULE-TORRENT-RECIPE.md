@@ -121,3 +121,29 @@ Cần `~/bin/ts-keepalive start` sau mỗi `lampac restart` (accs.db bị ghi đ
 
 `Modules/Adult/JavDB/` — home, phân trang, search, sort, popup 6 nhóm, phim liên quan,
 badge poster, stream TorrServer. Đo: 5.28 MB/s, 290MB/55s.
+
+## 8) Nguồn magnet thay thế theo mã phim (Sukebei)
+
+Site index (JavDB) có magnet nhưng **không có seeder**; Sukebei (`sukebei.nyaa.si`, không
+Cloudflare) có cả magnet + seeder. Lấy magnet từ Sukebei theo **mã phim**:
+
+```csharp
+public const string SukebeiHost = "https://sukebei.nyaa.si";
+
+public static List<string> CodeVariants(string code) => new()
+{
+    code,                                         // SSIS-960
+    Regex.Replace(code, "[-_]", " "),             // SSIS 960
+    code.Replace("-", "").Replace("_", ""),       // SSIS960
+    code.Replace("-", "_")                        // SSIS_960
+};
+
+// regex khớp mã: - _ space . thay nhau, KHÔNG dính số (SSIS-960 ≠ SSIS-9600)
+// (?<![A-Z0-9])SSIS[-_ .]?960(?![0-9])
+
+// search: /?f=0&c=0_0&q=<term>&s=seeders&o=desc
+// mỗi <tr class="default|success|danger">: /view/<id> title="…", magnet href, seeder = <td class="text-center">N</td> đầu tiên
+// chọn magnet có seeder cao nhất; cache 6h theo mã; miss → magnet của site index
+```
+
+Kết quả đo (2026-11-30): `SSIS-960` 14 torrent → hash `2571eb6d…`; `WAAA-714` resolve 0,78 s.
