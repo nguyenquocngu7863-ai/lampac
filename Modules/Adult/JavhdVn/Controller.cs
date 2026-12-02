@@ -168,42 +168,155 @@ public class JavhdVnController : BaseSisiController
         return Json(new { items = new object[0], groups });
     }
 
-    async Task<Dictionary<string, string>> ResolveAsync(string uri)
+    static readonly System.Net.Http.HttpClient ajaxClient =
+        new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler
+        {
+            AutomaticDecompression = System.Net.DecompressionMethods.All
+        });
+
+    static async Task<string> PostFormAsync(string url, string form, string referer, int timeoutSeconds)
     {
-        string memKey = ipkey($"javhdvn:stream:{uri}");
-        if (hybridCache.TryGetValue(memKey, out Dictionary<string, string> cached))
-            return cached;
-
-        string pageUrl = uri;
-        if (pageUrl.StartsWith("/"))
-            pageUrl = JavhdVnTo.SiteHost + pageUrl;
-
-        string detail = null;
-        await httpHydra.GetSpan(pageUrl, span =>
+        try
         {
-            detail = span.ToString();
-        }, addheaders: SiteHeaders());
+            using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, url)
+            {
+                Content = new System.Net.Http.StringContent(form, System.Text.Encoding.UTF8,
+                    "application/x-www-form-urlencoded")
+            };
+            req.Headers.TryAddWithoutValidation("User-Agent", JavhdVnTo.ChromeUA);
+            req.Headers.TryAddWithoutValidation("Referer", referer);
+            req.Headers.TryAddWithoutValidation("X-Requested-With", "XMLHttpRequest");
+            req.Headers.TryAddWithoutValidation("Accept", "*/*");
 
-        string master = JavhdVnTo.MasterUrl(detail);
-        if (string.IsNullOrEmpty(master))
-            return null;
+            using var res = await ajaxClient.SendAsync(req,
+                System.Net.Http.HttpCompletionOption.ResponseContentRead)
+                .WaitAsync(TimeSpan.FromSeconds(timeoutSeconds));
+            if (!res.IsSuccessStatusCode)
+                return null;
+            return await res.Content.ReadAsStringAsync();
+        }
+        catch { return null; }
+    }
 
-        string masterText = null;
-        await httpHydra.GetSpan(master, span =>
+    static async Task<string> PostJsonAsync(string url, string json, string referer, int timeoutSeconds)
+    {
+        try
         {
-            masterText = span.ToString();
-        }, addheaders: SiteHeaders());
+            using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, url)
+            {
+                Content = new System.Net.Http.StringContent(json, System.Text.Encoding.UTF8,
+                    "application/json")
+            };
+            req.Headers.TryAddWithoutValidation("User-Agent", JavhdVnTo.ChromeUA);
+            req.Headers.TryAddWithoutValidation("Referer", referer);
+            req.Headers.TryAddWithoutValidation("Accept", "*/*");
 
-        var links = new Dictionary<string, string>();
-        foreach (var (q, url) in JavhdVnTo.Variants(master, masterText))
-            links[q] = url;
+            using var res = await ajaxClient.SendAsync(req,
+                System.Net.Http.HttpCompletionOption.ResponseContentRead)
+                .WaitAsync(TimeSpan.FromSeconds(timeoutSeconds));
+            if (!res.IsSuccessStatusCode)
+                return null;
+            return await res.Content.ReadAsStringAsync();
+        }
+        catch { return null; }
+    }
 
-        // Master hong/khong co variant -> van phat bang master.
-        if (links.Count == 0)
-            links["Auto"] = master;
+    static async Task<string> GetTextAsync(string url, string referer, int timeoutSeconds)
+    {
+        try
+        {
+            using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, url);
+            req.Headers.TryAddWithoutValidation("User-Agent", JavhdVnTo.ChromeUA);
+            req.Headers.TryAddWithoutValidation("Referer", referer);
+            req.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,*/*;q=0.8");
 
-        hybridCache.Set(memKey, links, cacheTime(20));
-        return links;
+            using var res = await ajaxClient.SendAsync(req,
+                System.Net.Http.HttpCompletionOption.ResponseContentRead)
+                .WaitAsync(TimeSpan.FromSeconds(timeoutSeconds));
+            if (!res.IsSuccessStatusCode)
+                return null;
+            return await res.Content.ReadAsStringAsync();
+        }
+        catch { return null; }
+    }
+
+    async Task<bool> AliveAsync(string url, string referer)
+    {
+        string body = await GetTextAsync(url, referer, 3);
+        return body != null && body.TrimStart().StartsWith("#EXTM3U");
+    }
+
+    // 1 = HLS TikTok CDN (base64 trong trang detail)
+    // 2..N = iframe embed (POST /ajax -> hot embed) -> packer -> links.hls4/hls3/hls2
+    async Task<(string master, string referer)> ResolveServerAsync(string uri, string detailHtml, int srv)
+    {
+        string key = ipkey($"javhdvn:srv:{srv}:{uri}");
+        if (hybridCache.TryGetValue(key, out (string master, string referer) hit))
+            return hit;
+
+        string master = null, referer = JavhdVnTo.SiteHost + "/";
+
+        if (srv == 1)
+        {
+            master = JavhdVnTo.MasterUrl(detailHtml);
+            if (!string.IsNullOrEmpty(master) && !await AliveAsync(master, referer))
+                master = null;
+        }
+        else
+        {
+            string id = JavhdVnTo.VideoId(detailHtml);
+            if (!string.IsNullOrEmpty(id))
+            {
+                string body = await PostFormAsync(JavhdVnTo.SiteHost + "/ajax",
+                    "id=" + id + "&server=" + srv, uri, 4);
+
+                string embedUrl = JavhdVnTo.IframeUrl(body);
+                if (!string.IsNullOrEmpty(embedUrl))
+                {
+                    var u = new Uri(embedUrl);
+                    referer = u.Scheme + "://" + u.Host + "/";
+
+                    // VidHide-family: API lay streaming_url truc tiep (nhanh, khong can packer).
+                    string code = JavhdVnTo.FileCode(embedUrl);
+                    if (!string.IsNullOrEmpty(code))
+                    {
+                        string api = await PostJsonAsync(referer + "api/stream",
+                            "{\"filecode\":\"" + code + "\",\"device\":\"web\",\"codecs\":\"\"}", uri, 4);
+
+                        string apiMaster = JavhdVnTo.StreamingUrl(api);
+                        if (!string.IsNullOrEmpty(apiMaster) && await AliveAsync(apiMaster, referer))
+                            master = apiMaster;
+                    }
+
+                    if (string.IsNullOrEmpty(master))
+                    {
+                        string embed = await GetTextAsync(embedUrl, uri, 4);
+                        string unpacked = JavhdVnTo.Unpack(embed);
+
+                        var cands = JavhdVnTo.Candidates(unpacked, embedUrl);
+                        if (cands.Count == 0)
+                        {
+                            string direct = JavhdVnTo.DirectMaster(unpacked ?? embed);
+                            if (!string.IsNullOrEmpty(direct))
+                                cands.Add(direct);
+                        }
+
+                        foreach (string cand in cands)
+                        {
+                            if (await AliveAsync(cand, referer))
+                            {
+                                master = cand;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        var res = (master, referer);
+        hybridCache.Set(key, res, cacheTime(string.IsNullOrEmpty(master) ? 60 : 600));
+        return res;
     }
 
     [HttpGet, Staticache(manually: true)]
@@ -213,14 +326,29 @@ public class JavhdVnController : BaseSisiController
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
 
-        var links = await ResolveAsync(uri);
-        if (links == null || links.Count == 0)
+        string detailHtml = await DetailHtmlAsync(uri);
+        if (string.IsNullOrEmpty(detailHtml))
+            return OnError("stream_links", refresh_proxy: true);
+
+        var servers = JavhdVnTo.Servers(detailHtml);
+        if (servers.Count == 0)
+            servers.Add(1);
+
+        var probes = await Task.WhenAll(servers.Select(s => ResolveServerAsync(uri, detailHtml, s)));
+
+        var qualitys = new Dictionary<string, string>();
+        for (int i = 0; i < servers.Count; i++)
+        {
+            if (!string.IsNullOrEmpty(probes[i].master))
+                qualitys[$"Server {servers[i]}"] = $"{host}/javhdvn/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={servers[i]}";
+        }
+
+        if (qualitys.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
 
         return Json(new
         {
-            qualitys = links.ToDictionary(k => k.Key, v =>
-                $"{host}/javhdvn/video.m3u8?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(v.Key)}"),
+            qualitys,
             recomends = new List<PlaylistItem>()
         });
     }
@@ -233,18 +361,22 @@ public class JavhdVnController : BaseSisiController
         if (await IsRequestBlocked(rch: true))
             return badInitMsg;
 
-        var links = await ResolveAsync(uri);
-        if (links == null || links.Count == 0)
+        int srv = int.TryParse(q, out int n) ? n : 1;
+        string detailHtml = await DetailHtmlAsync(uri);
+        var (master, referer) = await ResolveServerAsync(uri, detailHtml, srv);
+
+        if (string.IsNullOrEmpty(master) && srv != 1)
+        {
+            // q khong hop le -> thu server 1
+            (master, referer) = await ResolveServerAsync(uri, detailHtml, 1);
+        }
+
+        if (string.IsNullOrEmpty(master))
             return OnError("stream_links", refresh_proxy: true);
 
-        string link = null;
-        if (!string.IsNullOrEmpty(q))
-            links.TryGetValue(q, out link);
-        if (string.IsNullOrEmpty(link))
-            link = links.FirstOrDefault().Value;
-        if (string.IsNullOrEmpty(link))
-            return OnError("stream_links", refresh_proxy: true);
-
-        return Redirect(HostStreamProxy(link, httpHeaders(init, SiteHeaders())));
+        return Redirect(HostStreamProxy(master, httpHeaders(init, HeadersModel.Init(
+            ("User-Agent", JavhdVnTo.ChromeUA),
+            ("Referer", referer)
+        ))));
     }
 }

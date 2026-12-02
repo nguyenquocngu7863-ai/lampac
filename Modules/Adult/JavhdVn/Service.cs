@@ -258,6 +258,145 @@ public static class JavhdVnTo
         return m.Success ? m.Groups[1].Value : null;
     }
 
+    // ===== nhieu server: 1 = TikTok CDN (base64 trong trang), 3/4 = iframe embed =====
+
+    public static List<int> Servers(string html)
+    {
+        var res = new List<int>();
+        if (string.IsNullOrWhiteSpace(html))
+            return res;
+        foreach (Match m in Regex.Matches(html, @"onclick=""server\(\d+,\s*(\d+)\)"""))
+            if (int.TryParse(m.Groups[1].Value, out int n) && !res.Contains(n))
+                res.Add(n);
+        res.Sort();
+        return res;
+    }
+
+    public static string VideoId(string html)
+    {
+        var m = Regex.Match(html ?? "", @"id=""video""\s+data-id=""(\d+)""");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    public static string IframeUrl(string ajaxJson)
+    {
+        if (string.IsNullOrWhiteSpace(ajaxJson))
+            return null;
+        string plain = ajaxJson.Replace("\\\"", "\"");
+        var m = Regex.Match(plain, @"<iframe[^>]+src=""([^""]+)""");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    // Giai P.A.C.K.E.R: eval(function(p,a,c,k,e,d){...}('payload',a,c,'dict'.split('|')))
+    public static string Unpack(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+            return null;
+
+        var m = Regex.Match(html,
+            @"eval\(function\(p,a,c,k,e,d\)\{[\s\S]*?\}\('([\s\S]*?)',(\d+),(\d+),'([\s\S]*?)'\.split\('\|'\)");
+        if (!m.Success)
+            return null;
+
+        string p = m.Groups[1].Value.Replace("\\'", "'").Replace("\\\\", "\\");
+        if (!int.TryParse(m.Groups[2].Value, out int a))
+            a = 36;
+        if (!int.TryParse(m.Groups[3].Value, out int c))
+            return null;
+
+        string[] k = m.Groups[4].Value.Split('|');
+
+        string b36(int n)
+        {
+            const string abc = "0123456789abcdefghijklmnopqrstuvwxyz";
+            if (n == 0) return "0";
+            var s = "";
+            while (n > 0) { s = abc[n % a] + s; n /= a; }
+            return s;
+        }
+
+        for (int i = c - 1; i >= 0; i--)
+        {
+            if (i >= k.Length || string.IsNullOrEmpty(k[i]))
+                continue;
+            string token = b36(i);
+            p = Regex.Replace(p, $@"\b{Regex.Escape(token)}\b", k[i].Replace("$", "$$"));
+        }
+
+        return p;
+    }
+
+    // VidHide-family (/e/<code>): POST {origin}/api/stream {"filecode":..} -> {"streaming_url":"..."}
+    public static string FileCode(string embedUrl)
+    {
+        if (string.IsNullOrWhiteSpace(embedUrl))
+            return null;
+        try
+        {
+            string path = new Uri(embedUrl).AbsolutePath.Trim('/');
+            int i = path.LastIndexOf('/');
+            string code = i >= 0 ? path.Substring(i + 1) : path;
+            return code.Length > 0 ? code : null;
+        }
+        catch { return null; }
+    }
+
+    public static string StreamingUrl(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        var m = Regex.Match(json, @"""streaming_url""\s*:\s*""([^""]+)""");
+        if (!m.Success)
+            return null;
+        string u = m.Groups[1].Value.Replace("\\/", "/");
+        return u.StartsWith("http") ? u : null;
+    }
+
+    // Embed khong dong goi: tim thang URL m3u8 trong markup.
+    public static string DirectMaster(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+            return null;
+        var m = Regex.Match(html, @"[""'](https?://[^""']+\.m3u8[^""']*)[""']");
+        return m.Success ? m.Groups[1].Value.Replace("\\/", "/") : null;
+    }
+
+    // Embed khai bao: var links={"hls4":"/stream/.../master.m3u8","hls3":null,"hls2":"https://..."}
+    // Player chon links.hls4||links.hls3||links.hls2 -> tra ve theo dung thu tu do, da tuyet doi hoa.
+    public static List<string> Candidates(string unpacked, string embedUrl)
+    {
+        var res = new List<string>();
+        if (string.IsNullOrWhiteSpace(unpacked))
+            return res;
+
+        var block = Regex.Match(unpacked, @"var\s+links\s*=\s*\{([^}]*)\}");
+        if (!block.Success)
+            return res;
+
+        var found = new Dictionary<string, string>();
+        foreach (Match m in Regex.Matches(block.Groups[1].Value, @"""(hls\d)""\s*:\s*""([^""]+)"""))
+            found[m.Groups[1].Value] = m.Groups[2].Value.Replace("\\/", "/");
+
+        string origin = null;
+        if (System.Uri.TryCreate(embedUrl, UriKind.Absolute, out var u))
+            origin = u.Scheme + "://" + u.Host;
+
+        foreach (string k in new[] { "hls4", "hls3", "hls2" })
+        {
+            if (!found.TryGetValue(k, out string v) || string.IsNullOrEmpty(v))
+                continue;
+            if (v.StartsWith("/"))
+            {
+                if (origin == null) continue;
+                v = origin + v;
+            }
+            if (!res.Contains(v))
+                res.Add(v);
+        }
+
+        return res;
+    }
+
     // Tra ve q -> URL variant tuyet doi (480p/720p/1080p) tu master playlist.
     public static List<(string q, string url)> Variants(string masterUrl, string masterText)
     {
