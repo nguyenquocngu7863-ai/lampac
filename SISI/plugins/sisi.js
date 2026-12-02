@@ -26,11 +26,10 @@
     framework: ''
   };
 
-  var luid = Lampa.Storage.get('lampac_unic_id', '');
-  if (!luid) {
-    luid = Lampa.Utils.uid(8).toLowerCase();
-    Lampa.Storage.set('lampac_unic_id', luid);
-  }
+  // UID dung chung cho moi trinh duyet (backend SISI la mot) -> lich su + bookmark khong mat
+  // khi doi trinh duyet/thiet bi. Muon tach rieng thi sua hang duoi thanh uid rieng.
+  var luid = 'lampac';
+  Lampa.Storage.set('lampac_unic_id', luid);
 
   Lampa.Lang.add({
     lampac_sisiname: {
@@ -1232,12 +1231,9 @@
   function startPlugin() {
     injectSisiAssets();
     window['plugin_sisi_' + Defined.use_api + '_ready'] = true;
-    var unic_id = Lampa.Storage.get('sisi_unic_id', '');
-
-    if (!unic_id) {
-      unic_id = Lampa.Utils.uid(8).toLowerCase();
-      Lampa.Storage.set('sisi_unic_id', unic_id);
-    }
+    // Cung uid dung chung (box_mac) de dong nhat voi lampac_unic_id
+    var unic_id = 'lampac';
+    Lampa.Storage.set('sisi_unic_id', unic_id);
 
     Lampa.Component.add('sisi_' + Defined.use_api, Sisi);
     Lampa.Component.add('sisi_view_' + Defined.use_api, View);
