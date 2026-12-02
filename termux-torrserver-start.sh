@@ -19,10 +19,10 @@ if curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/"; then
   exit 0
 fi
 
-pkill -f "TorrServer-(android-arm64|linux\.bin) --httpauth" 2>/dev/null || true
+pkill -f "TorrServer-(android-arm64|linux\.bin) -p $PORT" 2>/dev/null || true
 unset LD_LIBRARY_PATH LD_PRELOAD
 
-nohup setsid "$BIN" --httpauth -p "$PORT" -d "$DIR" >> "$DIR/native.log" 2>&1 &
+nohup setsid "$BIN" -p "$PORT" -d "$DIR" >> "$DIR/native.log" 2>&1 &
 
 # chờ port mở (tối đa 10 s) để nrestart trả về là /ts dùng được ngay
 for _ in $(seq 1 10); do

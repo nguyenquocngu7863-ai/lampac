@@ -51,7 +51,7 @@ TorrServer запускается **отдельно**, нативно:
 
 - `~/lampac-clean/termux-torrserver-start.sh` → `~/lampac-native/start-torrserver.sh`
   — запускает `data/ts/TorrServer-android-arm64` (MatriX.152) с `unset LD_LIBRARY_PATH LD_PRELOAD`
-  и `--httpauth -p 9085 -d data/ts`, лог в `data/ts/native.log`.
+  и `-p 9085 -d data/ts` (без `--httpauth` — auth отключён), лог в `data/ts/native.log`.
 - `termux-lampac-cli.sh` (`lampac nstart|nrestart`) вызывает этот скрипт **после** `/sisi` 200,
   чтобы TorrServer прочитал `accs.db` с актуальным `tspass`; `nstop` гасит и TorrServer.
 - Клиент по-прежнему ходит через Lampac: `http://<host>:9118/ts` (прокси модуля) и `/ts.js`.
