@@ -281,7 +281,7 @@ public class JavhdVnController : BaseSisiController
                     if (!string.IsNullOrEmpty(code))
                     {
                         string api = await PostJsonAsync(referer + "api/stream",
-                            "{\"filecode\":\"" + code + "\",\"device\":\"web\",\"codecs\":\"\"}", uri, 4);
+                            "{\"filecode\":\"" + code + "\",\"device\":\"web\",\"codecs\":\"\"}", embedUrl, 4);
 
                         string apiMaster = JavhdVnTo.StreamingUrl(api);
                         if (!string.IsNullOrEmpty(apiMaster) && await AliveAsync(apiMaster, referer))
