@@ -228,7 +228,7 @@ public class ModInit : IModuleLoaded
             while (!IsShutdown && File.Exists(tspath))
             {
                 if (!CoreInit.Win32NT)
-                    await Bash.ComandAsync($"pkill -f ' -p {conf.tsport} '");
+                    await Bash.ComandAsync($"pkill -f 'TorrServer-linux.real --httpauth --port={conf.tsport}'");
 
                 try
                 {
@@ -240,6 +240,11 @@ public class ModInit : IModuleLoaded
                     tsprocess.StartInfo.Arguments = $"--httpauth -p {conf.tsport} -d \"{homedir}\"";
 
                     tsprocess.Start();
+
+                    // Termux: process cha (dotnet-host) mang LD_LIBRARY_PATH cua glibc/proot,
+                    // linker bionic khong tim thay libc.so/libdl.so -> tro ve thu muc he thong.
+                    if (!CoreInit.Win32NT)
+                        tsprocess.StartInfo.Environment["LD_LIBRARY_PATH"] = "/system/lib64:/vendor/lib64";
 
                     tsprocess.OutputDataReceived += (sender, args) => { };
                     tsprocess.ErrorDataReceived += (sender, args) => { };

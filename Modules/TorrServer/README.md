@@ -41,3 +41,19 @@
 ## Остановка
 
 При выгрузке модуля процесс TorrServer принудительно завершается (`Dispose`).
+
+## Termux / Android (native arm64)
+
+На Termux дочерний процесс модуля наследует `LD_LIBRARY_PATH` от `dotnet-host`
+(там пути glibc/proot-distro), из-за чего bionic-linker не может запустить
+`data/ts/TorrServer-linux` («cannot find libc.so / libdl.so»). Поэтому
+TorrServer запускается **отдельно**, нативно:
+
+- `~/lampac-clean/termux-torrserver-start.sh` → `~/lampac-native/start-torrserver.sh`
+  — запускает `data/ts/TorrServer-android-arm64` (MatriX.152) с `unset LD_LIBRARY_PATH LD_PRELOAD`
+  и `--httpauth -p 9085 -d data/ts`, лог в `data/ts/native.log`.
+- `termux-lampac-cli.sh` (`lampac nstart|nrestart`) вызывает этот скрипт **после** `/sisi` 200,
+  чтобы TorrServer прочитал `accs.db` с актуальным `tspass`; `nstop` гасит и TorrServer.
+- Клиент по-прежнему ходит через Lampac: `http://<host>:9118/ts` (прокси модуля) и `/ts.js`.
+
+Проверка: `curl -o /dev/null -w '%{http_code}' http://127.0.0.1:9118/ts` → **200**.

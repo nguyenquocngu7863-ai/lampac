@@ -183,6 +183,11 @@ vsee <đường-dẫn-ảnh> [prompt] [--model M] [--backend coarena|nvidia|kilo
   Từ 2026-11-28 script **tự chờ sẵn sàng** (poll `/sisi` tới khi 200, in tiến độ, trả về ngay):
   **KHÔNG dùng `sleep 40/60` thủ công nữa**. Tùy biến: `LAMPAC_READY_PATH=/vietmup`,
   `LAMPAC_READY_TIMEOUT=150`.
+- `~/*/start-torrserver.sh` — **TorrServer native arm64** (MatriX.152) trên port 9085, chạy KHÔNG
+  proot: `termux-torrserver-start.sh` → `~/lampac-native/start-torrserver.sh`, tự `unset LD_LIBRARY_PATH
+  LD_PRELOAD` (biến glibc từ `dotnet-host` làm linker bionic chết). `lampac nstart/nrestart` gọi script
+  này sau `/sisi` 200; `nstop` kill luôn. Client đi qua proxy của module: `http://127.0.0.1:9118/ts`.
+  Verify: `curl -o /dev/null -w '%{http_code}' http://127.0.0.1:9118/ts` = 200.
 - `nwait [giây]` — chỉ chờ app sẵn sàng (không restart).
 - `nreload <Module>` — copy `*.cs` (+`manifest.json`) từ repo sang `~/lampac-run/module/Adult/<Module>`
   rồi restart + chờ sẵn sàng, gộp đúng chuỗi "copy → restart → sleep" cũ.
