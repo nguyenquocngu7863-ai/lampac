@@ -96,6 +96,16 @@ Skill môi trường / công cụ:
   (`grep -n 'Route(' Modules/Adult/<X>/Controller*.cs`). Đo 2026-11-25: memory ghi Tizam còn
   thiếu popup trong khi `Controller.cs` đã có cả `/genres` + `?rel=` → suýt làm lại việc đã làm.
   Xác nhận rồi mới hành động, và ghi lại trạng thái đúng.
+- **Tra memory bằng MCP, không đoán lại từ đầu** (chốt 2026-12-02): DSH có memory graph ở
+  `~/.dsh/reference-memory.jsonl` (MCP server `memory`, tool `mcp__memory__*`), đã nhập 744 mục
+  từ sổ opencode (`~/.config/opencode/memory/`) + Hermes + Mnemon + OpenChamber. Gặp câu hỏi
+  dạng "cái này đã chốt chưa", "trước đây đo thế nào", "host/alias nào" → gọi
+  `mcp__memory__search_nodes("<scope hoặc từ khoá>")` TRƯỚC khi tự đo lại. Truy vấn hẹp mới ăn:
+  scope (`torrserver`, `lampac`, `freepi`), ngày (`2026-11-30`), hoặc `mem/preference` để xem
+  mọi điều user đã chốt. Memory **không tự nạp** vào context — phải gọi tay.
+  Nhưng memory là ảnh chụp cũ, KHÔNG PHẢI sự thật hiện tại: đọc xong vẫn phải grep/đo xác nhận
+  (luật ngay trên). Sổ opencode vẫn là nguồn sống — có mục mới thì nhập lại, đừng coi graph là
+  mới nhất. Có quyết định/đổi domain mới thì ghi lại bằng `mcp__memory__create_entities`.
 - **Script verify (`play.sh`, `check.sh`, smoke script) coi như read-only**: sửa chúng để cho ra
   PASS là reward hacking, không phải fix. Muốn đổi tiêu chí verify thì nói rõ lý do và tách
   khỏi thay đổi code module.
