@@ -58,6 +58,22 @@ NextHUB chỉ bị tắt hẳn ở phase cuối, không xoá.
       (h264 720p, 206 video/mp4 358 MB) · menu 0 CJK/Cyrillic · uri rác/host lạ → rỗng.
 - [x] Bỏ debug `Console.WriteLine`; deploy + commit.
 
+### Nhóm mới — NextHUB → module lẻ (theo dõi tiến độ)
+
+Mỗi site chỉ tick khi verify live đủ: home · pg2 · search · category · vidosik (quality+stream) ·
+`/genres` + `?rel=` (`tp=1`) · `play.sh` PASS · `popup.sh` PASS · menu 0 CJK/Cyrillic.
+
+- [x] **`Vtrahe`** (`x.vtrahe.io`, Nga/cp1251) — verify lại 2026-12-03: home 24 · pg2 24 ·
+      search 12 · category 24 · vidosik 5 quality · genres 2 nhóm/5 chip · rel 6/`tp=1` ·
+      `popup.sh vtrahe` **PASS** · stream `d1.vstor.top/whlvid/...` **PHÁT ĐƯỢC** (206 video/mp4,
+      decode 5 s đầu+cuối) · menu 3 dòng 0 CJK/Cyrillic. User đã test Lampa **OK** (2026-12-03).
+- [x] **`Analdin`** (`www.analdin.com`, KVS) — xong 2026-12-03 (commit `41da03de`): home 100/`tp=2821` ·
+      pg2–pg5 khác trang · search 100/`tp=69` · cat 100/`tp=69` · vidosik 3 quality (resolve → `ahcdn.com`) ·
+      genres 4 nhóm/38 chip · rel 10/`tp=1` · `play.sh` **PHÁT ĐƯỢC** 206 video/mp4 358 MB ·
+      `popup.sh analdin` **PASS** · menu 0 CJK/Cyrillic.
+- [ ] Còn **45 site** port được — theo Phase 1–5 bên dưới (5 site chết + 3 CF 403 đã ghi lý do).
+- [ ] Khi hết site sống: `Modules/NextHUB` `enable:false`, giữ yaml + README làm spec.
+
 ### Phase 1 — Nhóm A tĩnh (dễ nhất, làm theo batch 5 site)
 
 Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit 1 lần.
