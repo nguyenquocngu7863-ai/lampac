@@ -4,8 +4,8 @@ using Shared.Attributes;
 using Shared.Models.SISI.Base;
 using Shared.Services;
 using System.Collections.Generic;
+using System;
 using System.Net.Http;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace Chaturbate;
@@ -13,7 +13,6 @@ namespace Chaturbate;
 public class ChaturbateController : BaseSisiController
 {
     static readonly HttpClient http2Client = FriendlyHttp.CreateHttp2Client();
-    static readonly Regex SafeTag = new("^[a-z0-9_-]+$", RegexOptions.Compiled);
 
     public ChaturbateController() : base(ModInit.conf)
     {
@@ -26,7 +25,7 @@ public class ChaturbateController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("chu")]
-    async public Task<ActionResult> Index(string search, string sort, string c, int pg = 1)
+    async public Task<ActionResult> Index(string search, string sort, string c, string r, int pg = 1)
     {
         if (!string.IsNullOrEmpty(search))
             return OnError("no search", false);
@@ -34,30 +33,40 @@ public class ChaturbateController : BaseSisiController
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
 
-        if (!string.IsNullOrEmpty(c) && !SafeTag.IsMatch(c))
-            c = null;
+        c = ChaturbateTo.ClampTags(c);
+        sort = ChaturbateTo.ClampGender(sort);
+        if (!ChaturbateTo.IsRegion(r))
+            r = null;
 
     rhubFallback:
-        var cache = await InvokeCacheResult($"Chaturbate:list:{sort}:{c}:{pg}", 5, jsonContext.ListPlaylistItem, async e =>
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            $"Chaturbate:list:{sort}:{c}:{r}:{pg}", 5, async e =>
         {
             List<PlaylistItem> playlists = null;
+            int total = 0;
 
-            await httpHydra.GetSpan(ChaturbateTo.Uri(init.host, sort, c, pg), span =>
+            await httpHydra.GetSpan(ChaturbateTo.Uri(init.host, sort, c, r, pg), span =>
             {
-                playlists = ChaturbateTo.Playlist("chu/potok", span);
+                playlists = ChaturbateTo.Playlist("chu/potok", span, out total);
             });
 
             if (playlists == null || playlists.Count == 0)
-                return e.Fail("playlists", refresh_proxy: true);
+                return pg > 1 ? e.Success((new List<PlaylistItem>(), 1)) : e.Fail("playlists", refresh_proxy: true);
 
-            return e.Success(playlists);
+            int total_pages = total > 0 ? Math.Max(1, (int)Math.Ceiling(total / 90.0)) : pg;
+            return e.Success((playlists, total_pages));
         });
 
         if (IsRhubFallback(cache))
             goto rhubFallback;
 
-        return PlaylistResult(cache, ChaturbateTo.Menu(host, sort, c));
+        return PlaylistResult(cache.Value.playlists, cache.ISingleCache, ChaturbateTo.Menu(host, sort, c, r), total_pages: cache.Value.total_pages);
     }
+
+    [HttpGet]
+    [Route("chu/menu")]
+    public ActionResult Menu(string sort, string c, string r)
+        => Json(ChaturbateTo.Menu(host, ChaturbateTo.ClampGender(sort), ChaturbateTo.ClampTags(c), ChaturbateTo.IsRegion(r) ? r : null));
 
 
     [HttpGet, Staticache(manually: true)]

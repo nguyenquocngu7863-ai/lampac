@@ -83,6 +83,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf.kit = false;
         // Khong ep rhub: khong co hub ket noi thi moi request an {"rch":true}.
         // De init.conf quyet dinh (mac dinh local truc tiep).
+        conf.rhub = false;
         conf.rhub_fallback = true;
         conf.rhub_streamproxy = true;
         conf.qualitys_proxy = false;

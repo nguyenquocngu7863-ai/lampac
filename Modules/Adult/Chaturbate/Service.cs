@@ -14,9 +14,116 @@ namespace Chaturbate;
 public static class ChaturbateTo
 {
     static readonly Regex SafeTag = new("^[a-z0-9_-]+$", RegexOptions.Compiled);
+    static readonly Regex SafeRegion = new("^(NA|SA|AS|ER|O)$", RegexOptions.Compiled);
+
+    // Ma vung cua API room-list (do 2026-12-03 tu window config: NA,SA,AS,ER,O).
+    public static readonly (string slug, string label)[] Regions =
+    {
+        ("NA", "Bắc Mỹ"),
+        ("SA", "Nam Mỹ"),
+        ("AS", "Châu Á"),
+        ("ER", "Âu/Nga"),
+        ("O", "Khác")
+    };
+
+    // genders: rong = tat ca (do 2026-12-03: bo param = 8060 phong).
+    static readonly (string slug, string label)[] Genders =
+    {
+        ("", "Tất cả"),
+        ("f", "Nữ"),
+        ("c", "Cặp đôi"),
+        ("m", "Nam"),
+        ("t", "Chuyển giới")
+    };
+
+    // Chi giu tag da do co ket qua (2026-12-03). Tag chet: korean, interactive,
+    // outdoor, shaven, muscular, gangbang -> khong dua vao menu.
+    static readonly (string title, (string slug, string label)[] items)[] TagGroups =
+    {
+        ("Dân tộc", new[]
+        {
+            ("asian", "Châu Á"),
+            ("latina", "Latinh"),
+            ("ebony", "Da đen"),
+            ("indian", "Ấn Độ"),
+            ("arab", "Ả Rập"),
+            ("russian", "Nga"),
+            ("white", "Da trắng"),
+            ("japanese", "Nhật Bản")
+        }),
+        ("Tóc", new[]
+        {
+            ("blonde", "Tóc vàng"),
+            ("brunette", "Tóc nâu"),
+            ("redhead", "Tóc đỏ"),
+            ("hairy", "Có lông")
+        }),
+        ("Dáng", new[]
+        {
+            ("petite", "Nhỏ nhắn"),
+            ("curvy", "Đầy đặn"),
+            ("slim", "Mảnh mai"),
+            ("bigass", "Mông lớn"),
+            ("bigtits", "Ngực lớn"),
+            ("athletic", "Thể thao")
+        }),
+        ("Độ tuổi", new[]
+        {
+            ("teen", "18–21"),
+            ("milf", "MILF"),
+            ("mature", "Trưởng thành")
+        }),
+        ("Hành động", new[]
+        {
+            ("anal", "Anal"),
+            ("squirt", "Squirt"),
+            ("masturbation", "Tự sướng"),
+            ("lesbian", "Lesbian"),
+            ("cum", "Cum"),
+            ("bdsm", "BDSM"),
+            ("roleplay", "Nhập vai"),
+            ("cosplay", "Cosplay")
+        }),
+        ("Tính năng", new[]
+        {
+            ("new", "Mới lên sóng"),
+            ("lovense", "Lovense"),
+            ("toys", "Đồ chơi"),
+            ("tattoo", "Xăm"),
+            ("feet", "Chân"),
+            ("smoking", "Hút thuốc"),
+            ("gaming", "Gaming")
+        })
+    };
+
+    public static bool IsRegion(string r)
+        => !string.IsNullOrWhiteSpace(r) && SafeRegion.IsMatch(r);
+
+    public static string ClampGender(string sort)
+        => Genders.Any(x => string.Equals(x.slug ?? "", sort ?? "", StringComparison.OrdinalIgnoreCase))
+            ? (string.IsNullOrEmpty(sort) ? null : sort)
+            : null;
+
+    static bool KnownTag(string slug)
+        => TagGroups.Any(g => g.items.Any(x => string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)));
+
+    // c co the chua nhieu tag ngan cach dau phay (API AND, do 2026-12-03).
+    public static string ClampTags(string tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+            return null;
+
+        var tags = tag.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                      .Where(x => SafeTag.IsMatch(x) && KnownTag(x))
+                      .Distinct(StringComparer.OrdinalIgnoreCase)
+                      .Take(5);
+
+        string value = string.Join(",", tags);
+        return value.Length == 0 ? null : value;
+    }
 
     #region Uri
-    public static string Uri(string host, string sort, string tag, int pg)
+    public static string Uri(string host, string sort, string tag, string region, int pg)
     {
         var url = StringBuilderPool.ThreadInstance;
 
@@ -29,10 +136,17 @@ public static class ChaturbateTo
             url.Append(sort);
         }
 
-        if (!string.IsNullOrWhiteSpace(tag) && SafeTag.IsMatch(tag))
+        if (IsRegion(region))
+        {
+            url.Append("&regions=");
+            url.Append(region);
+        }
+
+        string tags = ClampTags(tag);
+        if (tags != null)
         {
             url.Append("&hashtags=");
-            url.Append(tag);
+            url.Append(tags);
         }
 
         if (pg > 1)
@@ -46,14 +160,15 @@ public static class ChaturbateTo
     #endregion
 
     #region Playlist
-    public static List<PlaylistItem> Playlist(string route, ReadOnlySpan<char> html, Func<PlaylistItem, PlaylistItem> onplaylist = null)
+    public static List<PlaylistItem> Playlist(string route, ReadOnlySpan<char> html, out int total, Func<PlaylistItem, PlaylistItem> onplaylist = null)
     {
+        total = 0;
         if (html.IsEmpty)
             return null;
 
         // API room-list tra JSON {rooms:[{username,current_show,img,...}]}.
         // Trang HTML gio chi la age-wall (khong con display_age) -> parse JSON truoc.
-        var fromJson = PlaylistJson(route, html, onplaylist);
+        var fromJson = PlaylistJson(route, html, out total, onplaylist);
         if (fromJson != null && fromJson.Count > 0)
             return fromJson;
 
@@ -93,8 +208,9 @@ public static class ChaturbateTo
         return playlists;
     }
 
-    static List<PlaylistItem> PlaylistJson(string route, ReadOnlySpan<char> html, Func<PlaylistItem, PlaylistItem> onplaylist)
+    static List<PlaylistItem> PlaylistJson(string route, ReadOnlySpan<char> html, out int total, Func<PlaylistItem, PlaylistItem> onplaylist)
     {
+        total = 0;
         string json = html.ToString();
         int at = json.IndexOf("\"rooms\"");
         if (at < 0)
@@ -105,6 +221,8 @@ public static class ChaturbateTo
             if (!doc.RootElement.TryGetProperty("rooms", out var rooms) ||
                 rooms.ValueKind != System.Text.Json.JsonValueKind.Array)
                 return null;
+            if (doc.RootElement.TryGetProperty("total_count", out var tc) && tc.ValueKind == System.Text.Json.JsonValueKind.Number)
+                total = tc.GetInt32();
             var list = new List<PlaylistItem>();
             foreach (var r in rooms.EnumerateArray())
             {
@@ -135,7 +253,7 @@ public static class ChaturbateTo
     #endregion
 
     #region Menu
-    static string ListUrl(string host, string sort, string tag)
+    static string ListUrl(string host, string sort, string tag, string region)
     {
         var url = StringBuilderPool.ThreadInstance;
         url.Append(host);
@@ -155,87 +273,99 @@ public static class ChaturbateTo
         }
 
         append("sort", sort);
-        append("c", tag);
+        append("r", region);
+        append("c", ClampTags(tag));
         return url.ToString();
     }
 
-    public static List<MenuItem> Menu(string host, string sort, string tag)
+    static string[] SplitTags(string tag)
+        => string.IsNullOrWhiteSpace(tag)
+            ? Array.Empty<string>()
+            : tag.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    static bool InGroup((string slug, string label)[] items, string slug)
+        => items.Any(x => string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase));
+
+    static string LabelFor((string slug, string label)[] source, string slug, string fallback)
+    {
+        foreach (var x in source)
+            if (string.Equals(x.slug ?? "", slug ?? "", StringComparison.OrdinalIgnoreCase))
+                return x.label;
+        return fallback;
+    }
+
+    // Giu tag cua nhom khac, thay tag cua nhom dang bam (multi-tag AND).
+    static string ComposeTag((string slug, string label)[] group, string tag, string pick)
+    {
+        var keep = SplitTags(tag).Where(s => !InGroup(group, s)).ToList();
+        if (!string.IsNullOrWhiteSpace(pick))
+            keep.Add(pick);
+        return ClampTags(string.Join(",", keep));
+    }
+
+    static string TagLabel((string slug, string label)[] group, string tag)
+    {
+        var labels = SplitTags(tag)
+            .Where(s => InGroup(group, s))
+            .Select(s => LabelFor(group, s, s))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return labels.Count == 0 ? "tất cả" : string.Join(" + ", labels);
+    }
+
+    public static List<MenuItem> Menu(string host, string sort, string tag, string region)
     {
         var memoryCache = HybridCache.GetMemory();
-        string menuKey = $"Chaturbate_menu_{host}_{sort}_{tag}";
+        string menuKey = $"Chaturbate_menu_{host}_{sort}_{tag}_{region}";
 
         if (memoryCache.TryGetValue(menuKey, out List<MenuItem> menu))
             return menu;
 
-        var sortmenu = new List<MenuItem>(5)
+        var sortmenu = new List<MenuItem>(Genders.Length);
+        foreach (var x in Genders)
+            sortmenu.Add(new MenuItem(x.label, ListUrl(host, x.slug, tag, region)));
+
+        var regionmenu = new List<MenuItem>(Regions.Length + 1)
         {
-            new("Tốt nhất", ListUrl(host, null, tag)),
-            new("Nữ", ListUrl(host, "f", tag)),
-            new("Cặp đôi", ListUrl(host, "c", tag)),
-            new("Nam", ListUrl(host, "m", tag)),
-            new("Chuyển giới", ListUrl(host, "t", tag))
+            new("Tất cả", ListUrl(host, sort, tag, null))
         };
+        foreach (var x in Regions)
+            regionmenu.Add(new MenuItem(x.label, ListUrl(host, sort, tag, x.slug)));
 
-        var catmenu = new List<MenuItem>(34)
-        {
-            new("Tất cả", ListUrl(host, sort, null)),
-            new("Á châu", ListUrl(host, sort, "asian")),
-            new("Nhật Bản", ListUrl(host, sort, "japanese")),
-            new("Hàn Quốc", ListUrl(host, sort, "korean")),
-            new("Ấn Độ", ListUrl(host, sort, "indian")),
-            new("Ả Rập", ListUrl(host, sort, "arab")),
-            new("Nga", ListUrl(host, sort, "russian")),
-            new("Latinh", ListUrl(host, sort, "latina")),
-            new("Da đen", ListUrl(host, sort, "ebony")),
-            new("Da trắng", ListUrl(host, sort, "white")),
-            new("Tóc vàng", ListUrl(host, sort, "blonde")),
-            new("Tóc nâu", ListUrl(host, sort, "brunette")),
-            new("Tóc đỏ", ListUrl(host, sort, "redhead")),
-            new("MILF", ListUrl(host, sort, "milf")),
-            new("Trưởng thành", ListUrl(host, sort, "mature")),
-            new("Nhỏ nhắn", ListUrl(host, sort, "petite")),
-            new("Ngực lớn", ListUrl(host, sort, "bigtits")),
-            new("Mông lớn", ListUrl(host, sort, "bigass")),
-            new("Mới lên sóng", ListUrl(host, sort, "new")),
-            new("Lovense", ListUrl(host, sort, "lovense")),
-            new("Tương tác", ListUrl(host, sort, "interactive")),
-            new("Anal", ListUrl(host, sort, "anal")),
-            new("Squirt", ListUrl(host, sort, "squirt")),
-            new("Lesbian", ListUrl(host, sort, "lesbian")),
-            new("Tự sướng", ListUrl(host, sort, "masturbation")),
-            new("Đồ chơi", ListUrl(host, sort, "toys")),
-            new("Ngoài trời", ListUrl(host, sort, "outdoor")),
-            new("Xăm", ListUrl(host, sort, "tattoo")),
-            new("Hút thuốc", ListUrl(host, sort, "smoking")),
-            new("Chân", ListUrl(host, sort, "feet")),
-            new("BDSM", ListUrl(host, sort, "bdsm")),
-            new("Có lông", ListUrl(host, sort, "hairy")),
-            new("Cạo", ListUrl(host, sort, "shaven"))
-        };
-
-        string genderTitle = string.IsNullOrWhiteSpace(sort)
-            ? "Tốt nhất"
-            : sortmenu.FirstOrDefault(i => i.playlist_url.Contains($"sort={sort}"))?.title ?? "Tốt nhất";
-
-        string catTitle = string.IsNullOrWhiteSpace(tag)
-            ? "tất cả"
-            : catmenu.FirstOrDefault(i => i.playlist_url.Contains($"c={tag}"))?.title ?? tag;
-
-        menu = new List<MenuItem>(2)
+        menu = new List<MenuItem>(2 + TagGroups.Length)
         {
             new MenuItem()
             {
-                title = $"Giới tính: {genderTitle}",
+                title = $"Giới tính: {LabelFor(Genders, sort, "Tất cả")}",
                 playlist_url = "submenu",
                 submenu = sortmenu
             },
             new MenuItem()
             {
-                title = $"Danh mục: {catTitle}",
+                title = $"Vùng: {LabelFor(Regions, region, "Tất cả")}",
                 playlist_url = "submenu",
-                submenu = catmenu
+                submenu = regionmenu
             }
         };
+
+        foreach (var group in TagGroups)
+        {
+            var submenu = new List<MenuItem>(group.items.Length + 1)
+            {
+                new("Tất cả", ListUrl(host, sort, ComposeTag(group.items, tag, null), region))
+            };
+
+            foreach (var x in group.items)
+                submenu.Add(new MenuItem(x.label, ListUrl(host, sort, ComposeTag(group.items, tag, x.slug), region)));
+
+            menu.Add(new MenuItem()
+            {
+                title = group.title + ": " + TagLabel(group.items, tag),
+                playlist_url = "submenu",
+                submenu = submenu
+            });
+        }
 
         if (CoreInit.conf.lowMemoryMode == false)
             memoryCache.Set(menuKey, menu, TimeSpan.FromDays(1));
