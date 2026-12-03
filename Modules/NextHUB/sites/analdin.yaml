@@ -1,4 +1,4 @@
-enable: true
+enable: false
 displayindex: 32
 displayname: Analdin
 rch_access: apk,cors
