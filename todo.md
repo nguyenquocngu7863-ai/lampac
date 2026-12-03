@@ -9,6 +9,90 @@ User tắt bớt module để **giảm bảo trì** — nhiều quá, xem cũng 
 - Chỉ sửa khi **user yêu cầu trực tiếp** một module cụ thể.
 - Số liệu trong file này tính trên **72 module đang bật** (90 thư mục − 18 tắt).
 - Mọi việc còn lại giữ nguyên trạng thái chờ, KHÔNG tự triển khai.
+## KẾ HOẠCH — NextHUB → module lẻ (2026-12-03)
+
+Mục tiêu: mỗi site trong `Modules/NextHUB/sites/*.yaml` thành **module Adult độc lập**
+(`Modules/Adult/<Name>/` với Service + Controller + ModInit + manifest), parser tĩnh hoặc
+browser đúng nhu cầu site; **giữ yaml làm spec** nhưng `enable: false` sau khi module lẻ PASS.
+NextHUB chỉ bị tắt hẳn ở phase cuối, không xoá.
+
+### Trạng thái đo 2026-12-03 (không tin memory)
+
+- 57 yaml · **49 enabled / 8 tắt** — trong 8 tắt có 4 đã port (`analdin`, `pornhub`,
+  `vtrahe`, `xasiat`), 4 tắt sẵn từ trước.
+- **Analdin: ĐÃ CHẠY** (2026-12-03) — `/analdin` 100 card, tp=2821; popup 4 nhóm; stream
+  resolve redirect bằng Chromium → `ahcdn.com` (Host cuối tải được bằng client thường).
+- Phân nhóm theo `view:` trong yaml: **A = 37 tĩnh** (viewsource+regexMatch) ·
+  **B = 20 cần browser/iframe/eval** · 0 nhóm khác.
+- 5 site chết (theo `notes/sisi-domain-check-2026-12-02.md`): `24rolika`, `vporno`,
+  `vtrahetv`, `prostoporno`, `huyamba` → **không port** (ghi lý do, giữ yaml).
+- 3 site Cloudflare 403: `batsa`, `fapguru`, `yaeby` → chỉ port nếu Chrome headful qua được,
+  **không gắn relay** (luật module gốc).
+- Ước tính còn **45 site port được** (53 còn lại − 5 chết − 3 CF chặn).
+
+### Quy tắc chuyển (áp cho mọi site)
+
+1. Đọc yaml làm **spec**: `host`, `menu.sort/categories`, `list.uri`, `search.uri`,
+   `contentParse`, `view.regexMatch` — không copy engine generic của NextHUB.
+2. Service: parse HTML tĩnh trước; chỉ dùng Playwright khi site thật sự cần (ghi bằng chứng
+   trong comment: "đo ngày …").
+3. Controller: 4 route `/<mod>`, `/<mod>/menu`, `/<mod>/vidosik`, `/<mod>/genres` (+ `?rel=`).
+4. Menu **tiếng Việt/Anh**; **chỉ thêm dòng Sắp xếp khi site có sort thật**; không bịa sort.
+5. Popup theo skill `lampac-popup`; recomends (`?rel=`) 6–12 card.
+6. **Không gắn relay/CF worker** cho module gốc. Site chặn thật → báo user quyết định.
+7. Nghiệm thu 1 site (tất cả ≤ 60 s/lệnh): `check.sh <Mod>` 0 error · `/` ≥ 20 card ·
+   `?pg=2` khác trang 1 · search có kết quả · vidosik ra quality + stream ·
+   `play.sh <mod>` PASS · `popup.sh <mod>` PASS · menu 0 chữ CJK/Cyrillic.
+8. Xong 1 site = 1 commit (code + yaml `enable:false` + README module + dòng log `todo.md`).
+
+### Phase 0 — Analdin (✅ XONG 2026-12-03)
+
+- [x] Chữa `/analdin` 503 `playlists`: nguyên nhân **parse**, không phải CF — site đổi
+      `<strong>` → `<strong class="title">` nên regex title trượt → 0 card. HTML thuần (httpHydra)
+      vẫn 200; giữ Chromium headful làm fallback.
+- [x] Stream: `get_file` bị CF chặn với HttpClient .NET, nhưng site `302 → vcdn → ahcdn` và host
+      cuối tải được (`206`). Resolve chuỗi redirect bằng `page.RouteAsync` (abort tại `ahcdn.com`,
+      không tải file) rồi trả link CDN trực tiếp.
+- [x] Verify: home 100/tp2821 · pg2 100 · search 100/tp69 · category 100/tp69 · list top-rated 100 ·
+      genres 4 nhóm/38 chip · rel 10/tp1 · `popup.sh analdin` **PASS** · `play.sh` **PHÁT ĐƯỢC**
+      (h264 720p, 206 video/mp4 358 MB) · menu 0 CJK/Cyrillic · uri rác/host lạ → rỗng.
+- [x] Bỏ debug `Console.WriteLine`; deploy + commit.
+
+### Phase 1 — Nhóm A tĩnh (dễ nhất, làm theo batch 5 site)
+
+Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit 1 lần.
+
+- [ ] Batch 1: `3movs`, `bigboss`, `crocotube`, `familyporn`, `fpo`
+- [ ] Batch 2: `gayporntube`, `hellporno`, `jopaonline`, `lenkino`, `lenporno`
+- [ ] Batch 3: `noodlemagazine`, `perfektdamen`, `porn4days`, `pornk`, `porno365`
+- [ ] Batch 4: `porno666`, `pornoakt`, `pornobolt`, `pornobriz`, `pornokaef`
+- [ ] Batch 5: `pornve`, `rusvideos`, `sexxxxhub`, `uporno`, `veporn`
+- [ ] Batch 6: `watchporn`, `xozilla`, `xxxperevod`, `youjizz`, `24video`
+
+### Phase 2 — Nhóm B iframe/API/bindingToIP
+
+- [ ] `ebun`, `sexporno`, `sosushka`, `porndig` (iframe → cần resolve embed)
+- [ ] `ebasos`, `pornone`, `sex-studentki`, `trahkino`, `rusporno`
+
+### Phase 3 — Nhóm B cần browser (waitForResponse/patternFile/eval)
+
+- [ ] `hochutv`, `oxax`, `film-adult`
+- [ ] `beeg`, `brazzrus` (SPA/JS)
+- [ ] `yaeby`, `fapguru`, `batsa` — chỉ sau khi Phase 0 chứng minh Chrome headful qua CF;
+      nếu không qua → ghi BLOCKED, không relay.
+
+### Phase 4 — Loại trừ / đặc biệt
+
+- [ ] `cam4` — cam live, cần thiết kế route riêng (không dùng khung tube).
+- [ ] Skip có lý do: `24rolika` (DNS), `vporno` (DNS), `vtrahetv` (DNS), `prostoporno`
+      (connect refused), `huyamba` (cert mismatch). Đánh dấu trong yaml bằng comment.
+
+### Phase 5 — Đóng NextHUB
+
+- [ ] Khi hết site sống: `enable: false` cho `Modules/NextHUB`, giữ yaml + README làm spec.
+- [ ] Cập nhật `Modules/NextHUB/README.md` (bảng site → module lẻ / lý do skip).
+- [ ] Cập nhật `Modules/Adult/MODULE-ORIGIN.md` + dòng log trong `todo.md`.
+
 ## KẾ HOẠCH CHUNG (cập nhật 2026-11-27)
 
 Thứ tự làm, cái nào xong đánh `[x]`:
@@ -732,3 +816,4 @@ Mạng di động yếu (~0.2–3 MB/s) nên lần đầu dừng; user tải ở
 | 2026-12-02 | **Nhập sổ memory opencode/Hermes/Mnemon/OpenChamber vào DSH (MCP memory)** | Bật MCP memory trong profile DSH `web` (`~/.dsh/profiles/web/cordis.patch.yml`, row `mcp-manager`, `MEMORY_FILE_PATH=~/.dsh/reference-memory.jsonl`); verify round-trip `create_entities` → `search_nodes`. Nhập **754 entity** (426 KB): 744 từ `~/.config/opencode/memory/2026-*.logfmt`, 3 từ `~/.hermes/memories/MEMORY.md`, 4 từ `~/.mnemon/runtime/MEMORY.md`, 1 từ `~/.config/openchamber/memory.json`. Phân loại: learning 278 · context 255 · decision 77 · pattern 75 · preference 53 · blocker 7 · note 7. Tên `<scope>/<YYYY-MM-DD>/<kw-slug>`, `entityType=mem/<type>`, giữ nguyên content + dòng `meta:` (date/type/scope/status/tags/kw) để keyword gốc còn tra được; thêm entity `_index/imported-memory` làm chỉ mục cách tra. Script nhập lại: `~/.dsh/import-opencode-memory.py`. AGENTS.md thêm luật **"Tra memory bằng MCP"** (gọi `mcp__memory__search_nodes` trước khi đo lại, nhưng vẫn phải grep xác nhận vì memory là ảnh chụp cũ) | Parse logfmt phải cắt theo dòng `^ts=2026-…` chứ không dùng regex một dòng: 118/825 record có `content` nhiều dòng, regex neo cuối bắt hụt còn 707. CẤM ghi tay vào `reference-memory.jsonl` khi server đang chạy — `saveGraph()` ghi đè cả file từ graph trong RAM. File JSONL phải có key `type:"entity"` mỗi dòng, thiếu là server trả "Unexpected non-whitespace character after JSON" |
 | 2026-12-03 | **CodeBuddy CLI 2 acc riêng (cb1/cb2)** | User: "muốn cả hai acc đều có cli riêng" | Dựng `~/bin/cb1` (acc1 nguyenquocngu7863, uid cabe4cee) + `~/bin/cb2` (acc2 nvs4636, uid 384c0fd1). Biến THẬT CLI đọc auth = `CODEBUDDY_AUTH_FILE_PATH` (biến cũ `CODEBUDDY_CLI_AUTH_FILE` trong config.fish là no-op → thay bằng comment). Tách session bằng `CODEBUDDY_CONFIG_DIR` = `~/.codebuddy-home/acc1\|acc2`. cb1 dùng copy auth `~/.codebuddy-auth/acc1/auth.info` (từ file backup 2026-11-30); cb2 dùng file live để refresh token không bị ghi đè. Binary chạy `node $PREFIX/.../bin/codebuddy` (shebang /usr/bin/env node chết trên Termux). Thêm alias cb1/cb2 vào config.fish (backup `config.fish.bak-cb12-*`, `fish -n` OK). Verify: `cb1 -p` → CB1_OK + log uid cabe4cee; `cb2 -p` → CB2_OK + log uid 384c0fd1 |
 | 2026-12-03 | **Module mới `Vtrahe` — x.vtrahe.io (Nga, DLE cp1251)** | Nối tiếp session DSH bị chặn (`FREEPI_ADS_REQUIRED`): công thức stream lấy offline từ `~/lampac-native/jqry.decoded.js` (giải obfuscate, `_0x40babd(0xf6)="vid/"`): `https://{data-n}.vstor.top/whlvid/{ts}/{token}/{floor(id/1000)*1000}/{id}/{id}{_q}.mp4/{id}{_q}.mp4`, `_q` rỗng với 720p. Đo thật: **cả 4 quality 206 video/mp4 + box ftyp** (khác FapClub dùng `whpvid` + 1 path). Cấu trúc: home `/`, page `/latest-updates/page/N/`, category `/{slug}/page/N/`, list `/top/` `/most-popular/`, search `index.php?do=search&subaction=search&story=q&search_start=N&result_from=(N-1)*12+1` (12/trang), detail `/YYYY/MM/DD/slug.html`, related sau `relattitle`, chip sau `catspisok`. **Site không có sort** → bỏ hẳn dòng 2. HTML là **cp1251** nên `Http.GetSpan(..., Encoding.GetEncoding(1251))` (UTF8 sẽ vỡ tiếng Nga). Menu thể loại lấy động từ `#leftcat` (26 slug) + nhãn tiếng Việt tĩnh. Verify: `check.sh` 0 error · `loaded module: Vtrahe` · `/vtrahe/menu` 3 dòng 26 thể loại · playlist c 24 / search 12 / list=top 24 / pg=2 khác trang 1 · `/vtrahe/vidosik` 4 quality + auto + 6 recomends · `/vtrahe/genres` 2 nhóm · `related=true` 6 card · 4 link quality 206 + ftyp. **User test trên Lampa: OK (2026-12-03)**. |
+| 2026-12-03 | **Analdin — fix 503 `playlists` + popup + stream (ĐÓNG Phase 0)** | User: "fix analdin dc chưa" | Hai lỗi tách biệt: (1) **parse title** — site đổi `<strong>` → `<strong class="title">`, regex `"<strong>([^<]+)</strong>"` trượt ⇒ 0 card dù trang 200 (622 KB, 100 card); đổi `<strong[^>]*>`. (2) **stream** — `get_file` trả **403 Cloudflare** với HttpClient .NET (curl_cffi chrome124 = 206), nhưng site `302 → vcdn.analdin.com → ip*.ahcdn.com` và **host cuối `ahcdn.com` tải được bằng client thường** (`requests` Range 0-1 = 206). Thêm `ResolveStreamAsync` + `RedirectAsync`: mở Chromium headful (`DISPLAY=127.0.0.1:1`, `HeadlessOverride=false`), `page.RouteAsync` chặn `ahcdn.com` → chụp URL rồi abort (không tải file), các hop `get_file`/`vcdn` continue; trả link CDN trực tiếp, cache 300 s. Listing giờ có `total_pages` thật (`li.last-page`, vd 2821) thay vì 0; popup đổi sang typed `PopupResult` (bỏ `Dictionary<string,object>`). ModInit thêm `headers_stream` Referer/Origin (giữ cho hop gốc). Verify: home 100/tp2821 · pg2 100 · pg3/4/5 khác trang · search 100/tp69 · cat anal 100/tp69 · list top-rated 100/tp2810 · genres 4 nhóm/38 chip · rel 10/tp1 · `related=true` 10/tp1 · uri rác + host lạ → `{items:[],groups:[]}` / 503 `stream_links` (không 500) · menu 8 dòng 0 CJK/Cyrillic · `popup.sh analdin` **PASS** · `play.sh` link ahcdn **PHÁT ĐƯỢC** h264 720p, 206 video/mp4 ~358 MB, decode 5 s đầu+cuối · `check.sh` 0 error, đã deploy + restart. |

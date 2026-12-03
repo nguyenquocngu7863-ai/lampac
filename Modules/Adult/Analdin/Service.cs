@@ -126,6 +126,16 @@ public static class AnaldinTo
     public static List<PlaylistItem> Playlist(string host, ReadOnlySpan<char> html)
         => Cards(host, html);
 
+    // trang list có <li class="last-page"><a href="/latest-updates/2821/">Last</a>
+    public static int TotalPages(ReadOnlySpan<char> html)
+    {
+        int idx = html.IndexOf("class=\"last-page\"");
+        if (idx < 0)
+            return 1;
+        string n = Rx.Match(html.Slice(idx), "href=\"[^\"]*?/([0-9]+)/\"");
+        return int.TryParse(n, out int pages) && pages > 0 ? pages : 1;
+    }
+
     // khối "Related Videos": <div class="related-videos" id="list_videos_related_videos">
     public static List<PlaylistItem> Related(string host, ReadOnlySpan<char> html)
     {
@@ -154,7 +164,8 @@ public static class AnaldinTo
             string href = card.Match("href=\"" + SiteHost + "(/videos/[0-9]+/[^\"]+/)\"");
             if (string.IsNullOrEmpty(href) || !seen.Add(href))
                 continue;
-            string title = card.Match("<strong>([^<]+)</strong>", trim: true);
+            // đo 2026-12-03: site đổi <strong> -> <strong class="title">
+            string title = card.Match("<strong[^>]*>([^<]+)</strong>", trim: true);
             if (string.IsNullOrWhiteSpace(title))
                 title = card.Match("title=\"([^\"]+)\"");
             if (string.IsNullOrWhiteSpace(title))
@@ -262,8 +273,8 @@ public static class AnaldinTo
         };
     }
 
-    // Chip của CHÍNH video: flashvars video_categories / video_models / video_tags (CSV)
-    public static List<PopupGroup> Popup(string host, string uri, ReadOnlySpan<char> html, List<MenuItem> categories)
+    // Popup long-press: thể loại của video + "Liên quan" (typed như Vtrahe)
+    public static PopupResult Popup(string host, string uri, ReadOnlySpan<char> html, List<MenuItem> categories)
     {
         if (html.IsEmpty)
             return null;
@@ -322,7 +333,13 @@ public static class AnaldinTo
             });
         }
 
-        return groups.Count > 0 ? groups : null;
+        return groups.Count > 0 ? new PopupResult { groups = groups } : null;
+    }
+
+    public class PopupResult
+    {
+        public object[] items { get; set; } = new object[0];
+        public List<PopupGroup> groups { get; set; }
     }
 
     public class PopupGroup

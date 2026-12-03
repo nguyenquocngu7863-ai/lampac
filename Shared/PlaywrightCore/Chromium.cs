@@ -42,6 +42,12 @@ public class Chromium : PlaywrightBase, IDisposable
 
     public static PlaywrightStatus Status { get; private set; } = PlaywrightStatus.disabled;
 
+    /// <summary>
+    /// Override chế độ headless cho lần launch kế tiếp (null = theo CoreInit.conf.chromium.Headless).
+    /// Module cần CF/JS challenge có thể set false để chạy headed trên Xvnc :1, xong reset về null.
+    /// </summary>
+    public static bool? HeadlessOverride { get; set; }
+
     public static int ContextsCount => browser?.Contexts?.Count ?? 0;
 
     async public static Task CreateAsync()
@@ -49,8 +55,33 @@ public class Chromium : PlaywrightBase, IDisposable
         try
         {
             var init = CoreInit.conf.chromium;
-            if (!init.enable || browser != null || shutdown)
+            if (!init.enable || shutdown)
                 return;
+
+            bool? ovr = HeadlessOverride;
+            bool wantHeadless = ovr ?? init.Headless;
+
+            if (browser != null)
+            {
+                // không override -> giữ nguyên hành vi cũ (dùng browser đang có)
+                if (ovr == null || (Status == PlaywrightStatus.headless) == wantHeadless)
+                    return;
+
+                // đổi chế độ -> đóng browser cũ rồi launch lại
+                try
+                {
+                    browser.CloseAsync().GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "CatchId={CatchId}", "id_hf0rm0de");
+                }
+
+                browser = null;
+                keepopen_context = null;
+                pages_keepopen.Clear();
+                Status = PlaywrightStatus.disabled;
+            }
 
             string executablePath = init.executablePath;
 
@@ -147,7 +178,7 @@ public class Chromium : PlaywrightBase, IDisposable
 
             browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
             {
-                Headless = init.Headless,
+                Headless = wantHeadless,
                 ExecutablePath = executablePath,
                 Args = init.Args,
                 //Devtools = init.Devtools
@@ -155,7 +186,7 @@ public class Chromium : PlaywrightBase, IDisposable
 
             Console.WriteLine("Chromium: LaunchAsync");
 
-            Status = init.Headless ? PlaywrightStatus.headless : PlaywrightStatus.NoHeadless;
+            Status = wantHeadless ? PlaywrightStatus.headless : PlaywrightStatus.NoHeadless;
             Console.WriteLine($"Chromium: v{browser.Version} / {Status.ToString()} / {browser.IsConnected}");
 
             if (CoreInit.conf.chromium.context.keepopen)

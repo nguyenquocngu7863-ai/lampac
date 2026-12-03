@@ -40,10 +40,24 @@ public class AnaldinController : BaseSisiController
         if (res != null)
             return res;
 
-        await PlaywrightHttp.GetSpan(init.plugin, init.cors(url, null, requestInfo), span =>
+        // analdin chỉ qua CF ở chế độ headful (Xvnc :1) — đo 2026-12-03
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+            Environment.SetEnvironmentVariable("DISPLAY", "127.0.0.1:1");
+
+        Shared.PlaywrightCore.Chromium.HeadlessOverride = false;
+        try
         {
-            res = parse(span);
-        });
+            await Shared.PlaywrightCore.Chromium.CreateAsync();
+
+            await PlaywrightHttp.GetSpan(init.plugin, init.cors(url, null, requestInfo), span =>
+            {
+                res = parse(span);
+            });
+        }
+        finally
+        {
+            Shared.PlaywrightCore.Chromium.HeadlessOverride = null;
+        }
         return res;
     }
 
@@ -67,20 +81,28 @@ public class AnaldinController : BaseSisiController
         var menuTask = MenuAsync(list);
 
     rhubFallback:
-        var cache = await InvokeCacheResult($"analdin:{c}:{search}:{list}:{pg}", 60, jsonContext.ListPlaylistItem, async e =>
+        int totalPages = 1;
+        var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
+            $"analdin:{c}:{search}:{list}:{pg}", 60, async e =>
         {
-            var playlists = await Fetch(AnaldinTo.Uri(init.host, c, search, pg, list), span =>
+            List<PlaylistItem> playlists = null;
+            await Fetch(AnaldinTo.Uri(init.host, c, search, pg, list), span =>
             {
                 var l2 = AnaldinTo.Playlist(init.host, span);
-                return l2 != null && l2.Count >= 5 ? l2 : null;
+                if (l2 != null && l2.Count >= 5)
+                {
+                    totalPages = AnaldinTo.TotalPages(span);
+                    playlists = l2;
+                }
+                return playlists;
             });
             if (playlists == null || playlists.Count == 0)
                 return e.Fail("playlists", refresh_proxy: true);
-            return e.Success(playlists);
+            return e.Success((playlists, System.Math.Max(totalPages, pg)));
         });
         if (IsRhubFallback(cache))
             goto rhubFallback;
-        return PlaylistResult(cache, await menuTask);
+        return PlaylistResult(cache.Value.playlists, cache.ISingleCache, await menuTask, total_pages: cache.Value.total_pages);
     }
 
     [HttpGet]
@@ -182,17 +204,25 @@ public class AnaldinController : BaseSisiController
             return badInitMsg;
 
     rhubFallback:
-        var cache = await InvokeCacheResult($"analdin:view:{page}", 180, jsonContext.StreamItem, async e =>
+        var cache = await InvokeCacheResult($"analdin:view:{page}", 300, jsonContext.StreamItem, async e =>
         {
-            var stream = await Fetch(AnaldinTo.SiteHost + page, span =>
+            string detail = await Fetch(AnaldinTo.SiteHost + page, span =>
             {
-                var s2 = AnaldinTo.Stream(span);
-                if (s2 != null)
-                    s2.recomends = AnaldinTo.Related(AnaldinTo.SiteHost, span);
-                return s2;
+                string t = new string(span);
+                return t.Contains("video_url") ? t : null;
             });
+            if (string.IsNullOrEmpty(detail))
+                return e.Fail("stream_links", refresh_proxy: true);
+
+            var stream = AnaldinTo.Stream(detail.AsSpan());
             if (stream == null)
                 return e.Fail("stream_links", refresh_proxy: true);
+
+            stream.recomends = AnaldinTo.Related(AnaldinTo.SiteHost, detail.AsSpan());
+
+            // get_file bị CF chặn với .NET nhưng site 302 -> vcdn -> ahcdn (host cuối tải được).
+            // Resolve bằng Chromium rồi trả link ahcdn trực tiếp, KHÔNG proxy qua HttpClient .NET.
+            await ResolveStreamAsync(stream);
             return e.Success(stream);
         });
         if (related)
@@ -201,6 +231,92 @@ public class AnaldinController : BaseSisiController
         if (IsRhubFallback(cache))
             goto rhubFallback;
         return OnResult(cache);
+    }
+
+    async Task ResolveStreamAsync(StreamItem stream)
+    {
+        if (stream?.qualitys == null || stream.qualitys.Count == 0)
+            return;
+
+        var resolved = new Dictionary<string, string>(stream.qualitys.Count);
+        foreach (var kv in stream.qualitys)
+        {
+            string url = kv.Value;
+            if (url != null && url.Contains("analdin.com/get_file"))
+                url = await RedirectAsync(url) ?? url;
+            resolved[kv.Key] = url;
+        }
+
+        if (!resolved.ContainsKey("auto"))
+        {
+            foreach (string q in new[] { "1080p", "720p", "540p", "480p", "360p" })
+            {
+                if (resolved.TryGetValue(q, out string u)) { resolved["auto"] = u; break; }
+            }
+        }
+
+        stream.qualitys = resolved;
+    }
+
+    // Đi theo chuỗi redirect bằng Chromium: chặn request, chụp URL ahcdn rồi abort (không tải file)
+    async Task<string> RedirectAsync(string url)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+                Environment.SetEnvironmentVariable("DISPLAY", "127.0.0.1:1");
+
+            Shared.PlaywrightCore.Chromium.HeadlessOverride = false;
+            try
+            {
+                using var browser = new Shared.PlaywrightCore.PlaywrightBrowser(init.priorityBrowser);
+                var page = await browser.NewPageAsync(init.plugin, null, default, keepopen: false);
+                if (page == null)
+                    return null;
+
+                string final = null;
+                await page.RouteAsync("**/*", async route =>
+                {
+                    string u = route.Request.Url;
+                    if (u.Contains("ahcdn.com"))
+                    {
+                        final = u;
+                        await route.AbortAsync();
+                        return;
+                    }
+                    if (u.Contains("/get_file/") || u.Contains("vcdn.analdin.com"))
+                    {
+                        await route.ContinueAsync();
+                        return;
+                    }
+                    await route.AbortAsync();
+                });
+
+                try
+                {
+                    await page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
+                    {
+                        Timeout = 15000,
+                        WaitUntil = Microsoft.Playwright.WaitUntilState.Commit
+                    });
+                }
+                catch { }
+
+                if (!string.IsNullOrEmpty(final))
+                    return final;
+                if (page.Url != null && page.Url.Contains("ahcdn.com"))
+                    return page.Url;
+            }
+            finally
+            {
+                Shared.PlaywrightCore.Chromium.HeadlessOverride = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "CatchId={CatchId}", "id_q7adln2v");
+        }
+        return null;
     }
 
     [HttpGet]
@@ -214,7 +330,7 @@ public class AnaldinController : BaseSisiController
             return badInitMsg;
 
     rhubFallback:
-        var cache = await InvokeCacheResult<Dictionary<string, object>>($"analdin:info:{page}", 360, async e =>
+        var cache = await InvokeCacheResult<AnaldinTo.PopupResult>($"analdin:info:{page}", 360, async e =>
         {
             string detailHtml = await Fetch(AnaldinTo.SiteHost + page, span =>
             {
@@ -226,15 +342,10 @@ public class AnaldinController : BaseSisiController
 
             var categories = await CategoriesAsync();
             var popup = AnaldinTo.Popup(host, page, detailHtml.AsSpan(), categories);
-            if (popup == null || popup.Count == 0)
+            if (popup == null || popup.groups == null || popup.groups.Count == 0)
                 return e.Fail("popup", refresh_proxy: true);
 
-            var obj = new Dictionary<string, object>()
-            {
-                ["items"] = new object[0],
-                ["groups"] = popup
-            };
-            return e.Success(obj);
+            return e.Success(popup);
         });
         if (IsRhubFallback(cache))
             goto rhubFallback;

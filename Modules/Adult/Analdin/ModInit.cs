@@ -30,7 +30,12 @@ public class ModInit : IModuleLoaded, IModuleSisi
     {
         conf = ModuleInvoke.Init("Analdin", new SisiSettings("Analdin", "https://www.analdin.com")
         {
-            displayindex = 32
+            displayindex = 32,
+            // CDN get_file bắt buộc Referer/Origin trang site — thiếu là 403
+            headers_stream = HeadersModel.Init(Http.defaultFullHeaders,
+                ("Referer", "https://www.analdin.com/"),
+                ("Origin", "https://www.analdin.com")
+            ).ToDictionary()
         });
     }
 }
