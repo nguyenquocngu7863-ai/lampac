@@ -28,18 +28,9 @@ public class AnaldinController : BaseSisiController
     async Task<T> Fetch<T>(string url, Func<ReadOnlySpan<char>, T> parse) where T : class
     {
         T res = null;
-        try
-        {
-            await httpHydra.GetSpan(url, span =>
-            {
-                res = parse(span);
-            });
-        }
-        catch { }
 
-        if (res != null)
-            return res;
-
+        // LUÔN đi browser: httpHydra lúc site chặn TLS treo tới 15s (-> Lampa hết 30s),
+        // còn Chrome headful đã warm nên chỉ ~1-5s và ổn định.
         // analdin chỉ qua CF ở chế độ headful (Xvnc :1) — đo 2026-12-03
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
             Environment.SetEnvironmentVariable("DISPLAY", "127.0.0.1:1");
@@ -49,10 +40,47 @@ public class AnaldinController : BaseSisiController
         {
             await Shared.PlaywrightCore.Chromium.CreateAsync();
 
-            await PlaywrightHttp.GetSpan(init.plugin, init.cors(url, null, requestInfo), span =>
+            using var browser = new Shared.PlaywrightCore.PlaywrightBrowser(init.priorityBrowser);
+            Microsoft.Playwright.IPage page = null;
+            for (int i = 0; i < 2 && page == null; i++)
             {
-                res = parse(span);
-            });
+                page = await browser.NewPageAsync(init.plugin, null, default, keepopen: false);
+                if (page == null) await Task.Delay(1000);
+            }
+            if (page == null)
+                return null;
+
+            // Đôi khi navigation lần đầu sau cold start fail (about:blank) -> thử lại tối đa 3 lần.
+            for (int attempt = 0; attempt < 3 && res == null; attempt++)
+            {
+                try
+                {
+                    await page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
+                    {
+                        Timeout = 10000,
+                        WaitUntil = Microsoft.Playwright.WaitUntilState.DOMContentLoaded
+                    });
+                }
+                catch { }
+
+                string html = null;
+                try { html = await page.ContentAsync(); } catch { }
+                if (!string.IsNullOrEmpty(html))
+                {
+                    string h = html;
+                    try { res = parse(h.AsSpan()); }
+                    catch { }
+                }
+
+                if (res == null)
+                {
+                    try { await Task.Delay(800); } catch { }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "CatchId={CatchId}", "id_an4ld1n");
         }
         finally
         {
@@ -238,22 +266,35 @@ public class AnaldinController : BaseSisiController
         if (stream?.qualitys == null || stream.qualitys.Count == 0)
             return;
 
-        var resolved = new Dictionary<string, string>(stream.qualitys.Count);
-        foreach (var kv in stream.qualitys)
+        // Resolve 1 quality cao nhất rồi map tất cả về link đó: mỗi navigation ~10-15s,
+        // resolve cả 3 sẽ vượt timeout 30s của Lampa.
+        string bestKey = null;
+        foreach (string q in new[] { "1080p", "720p", "540p", "480p", "360p" })
         {
-            string url = kv.Value;
-            if (url != null && url.Contains("analdin.com/get_file"))
-                url = await RedirectAsync(url) ?? url;
-            resolved[kv.Key] = url;
+            if (stream.qualitys.ContainsKey(q)) { bestKey = q; break; }
         }
+        if (bestKey == null)
+        {
+            foreach (var k in stream.qualitys.Keys) { bestKey = k; break; }
+        }
+        if (bestKey == null)
+            return;
 
-        if (!resolved.ContainsKey("auto"))
+        string best = stream.qualitys[bestKey];
+        if (best != null && best.Contains("analdin.com/get_file"))
         {
-            foreach (string q in new[] { "1080p", "720p", "540p", "480p", "360p" })
-            {
-                if (resolved.TryGetValue(q, out string u)) { resolved["auto"] = u; break; }
-            }
+            string r = await RedirectAsync(best);
+            if (string.IsNullOrEmpty(r) || r.Contains("analdin.com/get_file"))
+                return;
+            best = r;
         }
+        if (string.IsNullOrEmpty(best))
+            return;
+
+        var resolved = new Dictionary<string, string>(stream.qualitys.Count + 1);
+        foreach (var k in stream.qualitys.Keys)
+            resolved[k] = best;
+        resolved["auto"] = best;
 
         stream.qualitys = resolved;
     }
@@ -269,36 +310,46 @@ public class AnaldinController : BaseSisiController
             Shared.PlaywrightCore.Chromium.HeadlessOverride = false;
             try
             {
+                await Shared.PlaywrightCore.Chromium.CreateAsync();
+
                 using var browser = new Shared.PlaywrightCore.PlaywrightBrowser(init.priorityBrowser);
-                var page = await browser.NewPageAsync(init.plugin, null, default, keepopen: false);
+                var page = await browser.NewPageAsync(init.plugin, init.headers_stream, default, keepopen: false);
                 if (page == null)
                     return null;
 
+                // get_file là media: GotoAsync top-level bị Chrome đóng kết nối (ERR_CONNECTION_CLOSED),
+                // nhưng redirect vẫn xảy ra ở tầng network. Nghe CDP Network giống netspy để chụp URL ahcdn.
                 string final = null;
-                await page.RouteAsync("**/*", async route =>
+                var cdp = await page.Context.NewCDPSessionAsync(page);
+                await cdp.SendAsync("Network.enable");
+                cdp.Event("Network.requestWillBeSent").OnEvent += (_, ev) =>
                 {
-                    string u = route.Request.Url;
-                    if (u.Contains("ahcdn.com"))
+                    try
                     {
-                        final = u;
-                        await route.AbortAsync();
-                        return;
+                        var request = ev.Value.GetProperty("request");
+                        string u = request.GetProperty("url").GetString();
+                        if (!string.IsNullOrEmpty(u) && u.Contains("ahcdn.com"))
+                            final = u;
                     }
-                    if (u.Contains("/get_file/") || u.Contains("vcdn.analdin.com"))
-                    {
-                        await route.ContinueAsync();
-                        return;
-                    }
-                    await route.AbortAsync();
-                });
+                    catch { }
+                };
 
                 try
                 {
                     await page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
                     {
-                        Timeout = 15000,
+                        Timeout = 12000,
                         WaitUntil = Microsoft.Playwright.WaitUntilState.Commit
                     });
+                }
+                catch { }
+
+                if (!string.IsNullOrEmpty(final))
+                    return final;
+
+                try
+                {
+                    await Task.Delay(1500);
                 }
                 catch { }
 

@@ -17,14 +17,23 @@ Menu **tiếng Việt**, site **không có sort** → không dựng dòng "Sắp
 
 ## Cloudflare / stream (đo 2026-12-03)
 
-- Trang list/detail: `httpHydra` (.NET) bị CF trả trang rỗng ~5 KB / 0 card → fallback
-  **Chromium headful** trên `DISPLAY=127.0.0.1:1` (`Chromium.HeadlessOverride=false`).
-  HTML chuẩn là ~622 KB / 100 card. Site đổi title `<strong>` → `<strong class="title">`.
+- Trang list/detail: **luôn đi Chromium headful** trên `DISPLAY=127.0.0.1:1`
+  (`Chromium.HeadlessOverride=false`). `httpHydra` (.NET) lúc site chặn TLS sẽ treo tới timeout
+  15 s → cộng launch Chrome vượt timeout 30 s của Lampa, nên đã **bỏ hẳn nhánh httpHydra**.
+  HTML chuẩn ~622 KB / 100 card; site đổi title `<strong>` → `<strong class="title">`.
+- `ModInit.Loaded` warm Chrome **bất đồng bộ** (KHÔNG block: block `CreateAsync()` ở startup gây
+  deadlock, dotnet 99% CPU). `Fetch` retry `NewPageAsync` 2 lần + `GotoAsync` tối đa 3 lần
+  (`DOMContentLoaded`, 10 s) để chịu race lúc Chrome đang launch. Cold sau restart ~15–20 s,
+  các trang sau ~2–3 s.
+- **Cảnh báo throttle**: gọi dồn dập nhiều trang trong thời gian ngắn có thể bị site trả trang
+  rỗng (0 card) hoặc `get_file` treo/SSL closed. Gặp vậy đợi vài phút, không spam retry.
 - `get_file/...?v-acctoken` bị **CF challenge với HttpClient .NET (403)**, nhưng chuỗi redirect
   `www.analdin.com/get_file` → `vcdn.analdin.com` → `ip*.ahcdn.com` và **host cuối `ahcdn.com`
   tải được bằng client thường** (206 video/mp4).
-  → `RedirectAsync()` mở Chromium, `page.RouteAsync` cho qua hop `get_file`/`vcdn`, **abort tại
-  `ahcdn.com` và chụp URL** (không tải file), trả link CDN trực tiếp. Cache `vidosik` 300 s.
+  → `RedirectAsync()` mở Chromium, nghe **CDP `Network.requestWillBeSent`** để chụp URL
+  `ahcdn.com` khi Chrome đi redirect (không tải body media). Trả link CDN trực tiếp. Cache
+  `vidosik` 300 s. `ResolveStreamAsync` chỉ resolve **1 quality cao nhất** rồi map mọi quality
+  (720/540/auto) về link đó — resolve cả 3 sẽ là 3 navigation, vượt 30 s của Lampa.
 - Không dùng relay/CF worker.
 
 ## Verify (2026-12-03)

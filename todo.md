@@ -56,6 +56,17 @@ NextHUB chỉ bị tắt hẳn ở phase cuối, không xoá.
 - [x] Verify: home 100/tp2821 · pg2 100 · search 100/tp69 · category 100/tp69 · list top-rated 100 ·
       genres 4 nhóm/38 chip · rel 10/tp1 · `popup.sh analdin` **PASS** · `play.sh` **PHÁT ĐƯỢC**
       (h264 720p, 206 video/mp4 358 MB) · menu 0 CJK/Cyrillic · uri rác/host lạ → rỗng.
+- [x] **Fix home timeout 30 s trong Lampa (2026-12-03 tối)**: Lampa báo `Request GET
+      http://localhost:9118/analdin... time: 30s ... hết thời gian chờ`. Nguyên nhân: `Fetch` thử
+      `httpHydra` trước (site chặn TLS → treo 15 s) rồi mới launch Chrome (~15–20 s) → >30 s.
+      Sửa: **bỏ hẳn httpHydra**, luôn đi browser; `ModInit.Loaded` warm Chrome **async**
+      (block đồng bộ gây deadlock dotnet 99% CPU); `Fetch` retry `NewPageAsync` 2 lần +
+      `GotoAsync` 3 lần (`DOMContentLoaded` 10 s). Đo: cold ~18 s (lần đầu sau restart), các
+      trang sau **~2–3 s**; pg14/16 = 100 card / tp 2821. Đã xoá debug `Console.WriteLine`.
+- [ ] **Lưu ý throttle**: test dồn dập hôm nay khiến site chặn IP — trang list trả 0 card và
+      `get_file` treo/SSL closed (cả curl_cffi lẫn x.sh). Không phải lỗi code; đợi vài phút
+      rồi test lại. 720p từng resolve `ip*.ahcdn.com` và `play.sh` **PHÁT ĐƯỢC**; khi bị chặn,
+      vidosik trả lại `www.analdin.com/get_file` (cần Referer) → xem lại sau khi hết throttle.
 - [x] Bỏ debug `Console.WriteLine`; deploy + commit.
 
 ### Nhóm mới — NextHUB → module lẻ (theo dõi tiến độ)
