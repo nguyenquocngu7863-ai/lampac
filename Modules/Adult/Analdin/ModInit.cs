@@ -24,21 +24,8 @@ public class ModInit : IModuleLoaded, IModuleSisi
         updateConf();
         EventListener.UpdateInitFile += updateConf;
 
-        // Warm browser headful chạy NỀN (KHÔNG block Loaded: block async ở startup gây deadlock).
-        // Fetch có retry page để chịu race lúc Chrome đang launch.
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
-                    Environment.SetEnvironmentVariable("DISPLAY", "127.0.0.1:1");
-
-                Shared.PlaywrightCore.Chromium.HeadlessOverride = false;
-                try { await Shared.PlaywrightCore.Chromium.CreateAsync(); }
-                finally { Shared.PlaywrightCore.Chromium.HeadlessOverride = null; }
-            }
-            catch { }
-        });
+        // KHÔNG warm nền: chạy CreateAsync song song với request sẽ tranh lock launch → treo.
+        // Fetch tự CreateAsync (retry page 2 lần) là đủ; cold ~10-12s < 30s.
     }
     public void Dispose()
     {

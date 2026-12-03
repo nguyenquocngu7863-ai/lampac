@@ -21,12 +21,17 @@ Menu **tiếng Việt**, site **không có sort** → không dựng dòng "Sắp
   (`Chromium.HeadlessOverride=false`). `httpHydra` (.NET) lúc site chặn TLS sẽ treo tới timeout
   15 s → cộng launch Chrome vượt timeout 30 s của Lampa, nên đã **bỏ hẳn nhánh httpHydra**.
   HTML chuẩn ~622 KB / 100 card; site đổi title `<strong>` → `<strong class="title">`.
-- `ModInit.Loaded` warm Chrome **bất đồng bộ** (KHÔNG block: block `CreateAsync()` ở startup gây
-  deadlock, dotnet 99% CPU). `Fetch` retry `NewPageAsync` 2 lần + `GotoAsync` tối đa 3 lần
-  (`DOMContentLoaded`, 10 s) để chịu race lúc Chrome đang launch. Cold sau restart ~15–20 s,
-  các trang sau ~2–3 s.
-- **Cảnh báo throttle**: gọi dồn dập nhiều trang trong thời gian ngắn có thể bị site trả trang
-  rỗng (0 card) hoặc `get_file` treo/SSL closed. Gặp vậy đợi vài phút, không spam retry.
+- **Tối ưu navigation (quan trọng)**: `DOMContentLoaded` bị media/script treo >10 s → retry 3 lần
+  = ~34 s (Lampa timeout). Đổi sang `Commit` + `WaitForSelector("div.item")` rồi `ContentAsync`.
+  MỌI await đều bọc `WaitAsync` cứng (Goto 7 s · selector 4 s · Content 2 s, retry 2 lần) vì
+  `ContentAsync` có thể treo vô hạn khi media bị đóng kết nối. Đo healthy: trang mới **~2,2 s**
+  (pg18); khi bị chặn thì fail-fast **<30 s** thay vì treo.
+- **KHÔNG warm Chrome nền**: chạy `CreateAsync` song song với request đầu sẽ tranh lock launch →
+  request chờ vô hạn. Chỉ `Fetch` tự `CreateAsync` (retry `NewPageAsync` 2 lần). Cold lần đầu
+  ~10–12 s (launch), vẫn < 30 s.
+- **Cảnh báo throttle**: gọi dồn dập nhiều trang trong thời gian ngắn có thể bị site chặn IP —
+  list trả 0 card/503 hoặc `get_file` treo/SSL closed (cả curl_cffi lẫn Chrome đều timeout).
+  Không phải lỗi code; đợi vài phút, không spam retry.
 - `get_file/...?v-acctoken` bị **CF challenge với HttpClient .NET (403)**, nhưng chuỗi redirect
   `www.analdin.com/get_file` → `vcdn.analdin.com` → `ip*.ahcdn.com` và **host cuối `ahcdn.com`
   tải được bằng client thường** (206 video/mp4).

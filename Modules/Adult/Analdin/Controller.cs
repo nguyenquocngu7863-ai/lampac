@@ -50,31 +50,38 @@ public class AnaldinController : BaseSisiController
             if (page == null)
                 return null;
 
-            // Đôi khi navigation lần đầu sau cold start fail (about:blank) -> thử lại tối đa 3 lần.
-            for (int attempt = 0; attempt < 3 && res == null; attempt++)
+            // List là server-rendered: Commit + chờ đúng selector div.item rồi lấy Content.
+            // MỌI await đều bọc WaitAsync cứng: ContentAsync/Goto có thể treo vô hạn khi media
+            // bị đóng kết nối (đo 2026-12-03: treo >50s dù đã có timeout của Playwright).
+            for (int attempt = 0; attempt < 2 && res == null; attempt++)
             {
                 try
                 {
                     await page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
                     {
-                        Timeout = 10000,
-                        WaitUntil = Microsoft.Playwright.WaitUntilState.DOMContentLoaded
-                    });
+                        Timeout = 6000,
+                        WaitUntil = Microsoft.Playwright.WaitUntilState.Commit
+                    }).WaitAsync(TimeSpan.FromSeconds(7));
+                }
+                catch { }
+
+                try
+                {
+                    await page.WaitForSelectorAsync("div.item", new Microsoft.Playwright.PageWaitForSelectorOptions()
+                    {
+                        Timeout = 4000,
+                        State = Microsoft.Playwright.WaitForSelectorState.Attached
+                    }).WaitAsync(TimeSpan.FromSeconds(4));
                 }
                 catch { }
 
                 string html = null;
-                try { html = await page.ContentAsync(); } catch { }
+                try { html = await page.ContentAsync().WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
                 if (!string.IsNullOrEmpty(html))
                 {
                     string h = html;
                     try { res = parse(h.AsSpan()); }
                     catch { }
-                }
-
-                if (res == null)
-                {
-                    try { await Task.Delay(800); } catch { }
                 }
             }
         }
@@ -320,6 +327,7 @@ public class AnaldinController : BaseSisiController
                 // get_file là media: GotoAsync top-level bị Chrome đóng kết nối (ERR_CONNECTION_CLOSED),
                 // nhưng redirect vẫn xảy ra ở tầng network. Nghe CDP Network giống netspy để chụp URL ahcdn.
                 string final = null;
+                var finalTcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var cdp = await page.Context.NewCDPSessionAsync(page);
                 await cdp.SendAsync("Network.enable");
                 cdp.Event("Network.requestWillBeSent").OnEvent += (_, ev) =>
@@ -329,29 +337,30 @@ public class AnaldinController : BaseSisiController
                         var request = ev.Value.GetProperty("request");
                         string u = request.GetProperty("url").GetString();
                         if (!string.IsNullOrEmpty(u) && u.Contains("ahcdn.com"))
+                        {
                             final = u;
+                            finalTcs.TrySetResult(u);
+                        }
                     }
                     catch { }
                 };
 
-                try
+                // Return NGAY khi CDP bắt được ahcdn — không chờ GotoAsync (media bị đóng kết nối
+                // nên goto treo tới timeout 12s dù redirect đã xong).
+                var gotoTask = page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
                 {
-                    await page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
-                    {
-                        Timeout = 12000,
-                        WaitUntil = Microsoft.Playwright.WaitUntilState.Commit
-                    });
-                }
-                catch { }
-
-                if (!string.IsNullOrEmpty(final))
-                    return final;
+                    Timeout = 15000,
+                    WaitUntil = Microsoft.Playwright.WaitUntilState.Commit
+                });
 
                 try
                 {
-                    await Task.Delay(1500);
+                    await Task.WhenAny(gotoTask, finalTcs.Task).WaitAsync(TimeSpan.FromSeconds(12));
                 }
                 catch { }
+
+                if (finalTcs.Task.IsCompletedSuccessfully && !string.IsNullOrEmpty(finalTcs.Task.Result))
+                    return finalTcs.Task.Result;
 
                 if (!string.IsNullOrEmpty(final))
                     return final;
