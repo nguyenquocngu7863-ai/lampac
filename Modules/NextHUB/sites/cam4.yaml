@@ -1,4 +1,4 @@
-enable: true
+enable: false
 displayindex: 63
 displayname: cam4
 rch_access: apk,cors
