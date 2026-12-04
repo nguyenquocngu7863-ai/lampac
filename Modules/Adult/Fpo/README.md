@@ -3,6 +3,9 @@
 Nguồn: `https://www.fpo.xxx` — KVS/Porntex tube (EN), HTML server-side, ~20 card/trang.
 Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/fpo.yaml` (yaml giữ lại, `enable:false`).
 
+> ⚠️ **2026-12-04** — user test app: nguồn **không ổn định, tải chậm**. Vẫn để `enable: true`
+> (user chưa muốn tắt), giữ `streamproxy = false` chờ xử lý.
+
 ## Route
 
 | route | ghi chú |

@@ -4,6 +4,9 @@ Nguồn: `https://www.gayporntube.com` — KVS tube (EN), HTML server-side, ~41 
 Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/gayporntube.yaml`
 (yaml giữ lại, `enable:false`).
 
+> ⛔ **ĐÃ TẮT (2026-12-04)** — theo yêu cầu user: **không bật nội dung LGBT**. Giữ code làm
+> tham chiếu, `manifest.json` để `enable: false` nên không còn xuất hiện trong `/sisi`.
+
 ## Route
 
 | route | ghi chú |
