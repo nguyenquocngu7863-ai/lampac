@@ -8,7 +8,7 @@ namespace Vietmup;
 
 public static class VietmupTo
 {
-    public static string SiteHost = "https://vietmup.lol";
+    public static string SiteHost = "https://vietmup.cc";
 
     public static string ChromeUA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 
@@ -71,7 +71,7 @@ public static class VietmupTo
     }
 
     // Card list: home (/watch), phim (/films), phim ngắn (/drama) — cùng component
-    //   <div class="group..."><a href="/(watch|films|drama)/<slug>">...<img src="cdn..." alt="TÊN">
+    //   <div class="group..."><a href="/(watch|films|drama)/<slug>">...<img src="https://a248.akamai-sg.me/..." alt="TÊN">
     // Phim ngắn dùng <h3> thay alt rỗng, nên đọc alt trước rồi mới tới h3.
     public static List<Shared.Models.SISI.Base.PlaylistItem> Playlist(string uri, string html)
     {
@@ -103,7 +103,7 @@ public static class VietmupTo
                 continue;
 
             string poster = "";
-            var im = Regex.Match(b, "src=\"(https://cdn\\d*\\.vietmup\\.lol/[^\"]+)\"");
+            var im = Regex.Match(b, "src=\"(https://[^\"]+\\.(?:jpg|jpeg|png|webp))\"");
             if (im.Success)
                 poster = im.Groups[1].Value;
 
@@ -173,6 +173,27 @@ public static class VietmupTo
     {
         var m = Regex.Match(tag, name + "=\"([^\"]*)\"", RegexOptions.IgnoreCase);
         return m.Success ? m.Groups[1].Value : null;
+    }
+
+    // ===== BIND STREAM (đo 2026-12-04) =====
+    // Trang chỉ cấp 1 TICKET `/api/stream?t=…`; player trong app.js trade ticket
+    // tại `POST /api/p/<data-pk>` (body `t=<ticket>`) để nhận URL ký theo IP.
+    // Ticket chưa trade trả 403 "Link expired" (kể cả khi vừa lấy từ trang).
+    public static string PageKey(string html)
+    {
+        if (string.IsNullOrEmpty(html))
+            return null;
+        var m = Regex.Match(html, "data-pk=\"([^\"]+)\"");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    public static string StreamTicket(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return null;
+        const string path = "/api/stream?t=";
+        int i = url.IndexOf(path, StringComparison.Ordinal);
+        return i < 0 ? null : url.Substring(i + path.Length);
     }
 
     // ===== SERVER "Google" (blogger) — công thức F14 của mbbg =====
@@ -331,7 +352,7 @@ public static class VietmupTo
         var pm = Regex.Match(html, "<meta property=\"og:image\" content=\"([^\"]+)\"");
 
         if (!pm.Success)
-            pm = Regex.Match(html, "<img src=\"(https://cdn[^\"]+/cover\\.(?:jpg|jpeg|png|webp))\"");
+            pm = Regex.Match(html, "<img src=\"(https://[^\"]+/cover\\.(?:jpg|jpeg|png|webp))\"");
 
         if (pm.Success)
             poster = HttpUtility.HtmlDecode(pm.Groups[1].Value);
@@ -575,7 +596,7 @@ public static class VietmupTo
                 continue;
 
             string poster = "";
-            var im = Regex.Match(body, "src=\"(https://cdn[^\"]+\\.(?:jpg|jpeg|png|webp))\"");
+            var im = Regex.Match(body, "src=\"(https://[^\"]+\\.(?:jpg|jpeg|png|webp))\"");
             if (im.Success)
                 poster = im.Groups[1].Value;
 

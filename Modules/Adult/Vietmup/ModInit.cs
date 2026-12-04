@@ -37,7 +37,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     void updateConf()
     {
-        conf = ModuleInvoke.Init("Vietmup", new SisiSettings("Vietmup", "https://vietmup.lol")
+        conf = ModuleInvoke.Init("Vietmup", new SisiSettings("Vietmup", "https://vietmup.cc")
         {
             displayindex = 10,
             streamproxy = true,
@@ -46,11 +46,11 @@ public class ModInit : IModuleLoaded, IModuleSisi
             stream_access = "apk",
             headers_stream = HeadersModel.Init(
                 ("User-Agent", VietmupTo.ChromeUA),
-                ("Referer", "https://vietmup.lol/")
+                ("Referer", "https://vietmup.cc/")
             ).ToDictionary(),
             headers_image = HeadersModel.Init(
                 ("User-Agent", VietmupTo.ChromeUA),
-                ("Referer", "https://vietmup.lol/")
+                ("Referer", "https://vietmup.cc/")
             ).ToDictionary()
         });
     }

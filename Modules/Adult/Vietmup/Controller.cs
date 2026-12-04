@@ -8,6 +8,7 @@ using System;
 using System.Net.Http;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -287,7 +288,7 @@ public class VietmupController : BaseSisiController
     // value trong dict có tiền tố loại nguồn: "hls|<url>", "mp4|<url>", "abyss|<url>"
     async Task<Dictionary<string, string>> ResolveLinksAsync(string uri)
     {
-        string memKey = ipkey($"vietmup:view:v4:{uri}");
+        string memKey = ipkey($"vietmup:view:v5:{uri}");
         if (hybridCache.TryGetValue(memKey, out Dictionary<string, string> cache)
             && cache != null && cache.Count > 0)
             return cache;
@@ -309,6 +310,8 @@ public class VietmupController : BaseSisiController
 
         if (!string.IsNullOrEmpty(pageHtml))
         {
+            string pk = VietmupTo.PageKey(pageHtml);
+
             // Trang watch / films: nhiều server (m3u8 · hls · direct · abyss)
             foreach (var (label, kind, url) in VietmupTo.Servers(pageHtml))
             {
@@ -354,7 +357,7 @@ public class VietmupController : BaseSisiController
                     }
                 }
                 else
-                    links.TryAdd(key, "hls|" + url);
+                    links.TryAdd(key, "hls|" + await BindStreamAsync(url, pk));
             }
 
             // Trang tập phim ngắn: data-manifest-url (HLS) / data-direct-url (mp4)
@@ -363,7 +366,7 @@ public class VietmupController : BaseSisiController
                 var (manifest, direct) = VietmupTo.DramaManifest(pageHtml);
 
                 if (!string.IsNullOrEmpty(manifest))
-                    links.TryAdd("HLS", "hls|" + manifest);
+                    links.TryAdd("HLS", "hls|" + await BindStreamAsync(manifest, VietmupTo.PageKey(pageHtml)));
                 if (!string.IsNullOrEmpty(direct))
                     links.TryAdd("MP4", "mp4|" + direct);
             }
@@ -476,6 +479,46 @@ public class VietmupController : BaseSisiController
     }
 
 
+    // Trade ticket /api/stream?t=<ticket> tại POST /api/p/<data-pk> để lấy URL ký
+    // theo IP người xem (đo 2026-12-04). Ticket chưa trade -> 403 "Link expired".
+    // Lỗi mạng/JSON -> trả nguyên URL (hành vi cũ), không làm fail cả resolve.
+    async Task<string> BindStreamAsync(string url, string pk)
+    {
+        string ticket = VietmupTo.StreamTicket(url);
+        if (string.IsNullOrEmpty(ticket) || string.IsNullOrEmpty(pk))
+            return url;
+
+        string resp = await Http.Post(
+            VietmupTo.SiteHost + "/api/p/" + pk,
+            "t=" + HttpUtility.UrlEncode(ticket),
+            headers: HeadersModel.Init(
+                ("User-Agent", VietmupTo.ChromeUA),
+                ("Referer", VietmupTo.SiteHost + "/"),
+                ("Origin", VietmupTo.SiteHost),
+                ("Content-Type", "application/x-www-form-urlencoded")
+            ),
+            timeoutSeconds: 15,
+            httpversion: 1);
+
+        if (string.IsNullOrEmpty(resp))
+            return url;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(resp);
+            if (doc.RootElement.TryGetProperty("u", out var u) && u.ValueKind == JsonValueKind.String)
+            {
+                string bound = u.GetString();
+                if (!string.IsNullOrEmpty(bound))
+                    return bound.StartsWith("http", StringComparison.Ordinal)
+                        ? bound : VietmupTo.SiteHost + bound;
+            }
+        }
+        catch { }
+
+        return url;
+    }
+
     // Passthrough googlevideo (blogger): gửi UA + Range, KHÔNG qua /proxy/.
     // Host này từ chối request không có User-Agent (403 text/plain) và không nhận
     // link proxy của Lampac (đo 2026-11-28). Range được chuyển tiếp để app tua được.
@@ -573,7 +616,7 @@ public class VietmupController : BaseSisiController
             ? uri : VietmupTo.SiteHost + "/" + uri.Trim('/');
 
         // chống SSRF: chỉ trang của site
-        if (!pageUrl.Contains("vietmup.lol", StringComparison.OrdinalIgnoreCase))
+        if (!pageUrl.Contains("vietmup.cc", StringComparison.OrdinalIgnoreCase))
             return Json(new { items = new object[0], groups = new object[0] });
 
         if (_infoCache.TryGetValue(uri, out var hit)
@@ -682,7 +725,7 @@ public class VietmupController : BaseSisiController
         string url = rel.StartsWith("http", StringComparison.OrdinalIgnoreCase)
             ? rel : VietmupTo.SiteHost + "/" + rel.Trim('/');
 
-        if (!url.Contains("vietmup.lol", StringComparison.OrdinalIgnoreCase))
+        if (!url.Contains("vietmup.cc", StringComparison.OrdinalIgnoreCase))
             return OnError("stream_links");
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(

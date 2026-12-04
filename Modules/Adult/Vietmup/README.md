@@ -1,15 +1,15 @@
 # Vietmup Module
 
-**Site**: https://vietmup.lol  
+**Site**: https://vietmup.cc  
 **Route**: `/vietmup`  
-**Status**: ✅ Hoạt động (cập nhật 2026-11-25)
+**Status**: ✅ Hoạt động (cập nhật 2026-12-04: domain `vietmup.lol` → `vietmup.cc`, site đổi giao diện)
 
 ## Cấu trúc
 
 - `manifest.json` — module dynamic
 - `ModInit.cs` — IModuleLoaded + IModuleSisi, SisiSettings
-- `Service.cs` — `Uri()`, `Playlist()`, `Servers()`, `DramaManifest()`, `DramaEpisodes()`, `Categories()`, `Tags()`, `Chips()`, `PlaylistRelated()`, `SortSet()`, `Menu()`
-- `Controller.cs` — `Index`, `Episodes`, `Vidosik`, `Video`, `Abyss`, `Genres` + `?rel=`
+- `Service.cs` — `Uri()`, `Playlist()`, `Servers()`, `DramaManifest()`, `DramaEpisodes()`, `Categories()`, `Tags()`, `Chips()`, `PlaylistRelated()`, `PageKey()`, `StreamTicket()`, `SortSet()`, `Menu()`
+- `Controller.cs` — `Index`, `Episodes`, `Vidosik`, `Video`, `Abyss`, `Genres` + `?rel=` + `BindStreamAsync()`
 - `Abyss.cs` — resolve + giải mã 64 KB đầu của Abyss mp4
 
 ## Ngữ cảnh list (`?c=`)
@@ -54,7 +54,7 @@
 - `Thể loại` / `Thẻ`: chip `<a href="/category|/tag/...">` trong trang chi tiết (cắt trước "Có thể bạn cũng thích")
 - `Liên quan`: 1 item `plain: true` → `?rel=<uri>`; `?rel=` trả 12 item, `total_pages: 1`, `pg>1` rỗng
 - watch dùng khối "Có thể bạn cũng thích", films dùng khối "Phim liên quan"; drama ep không có khối related
-- Cache RAM `_infoCache` 6 h; SSRF: chỉ nhận URL chứa `vietmup.lol`
+- Cache RAM `_infoCache` 6 h; SSRF: chỉ nhận URL chứa `vietmup.cc`
 
 ## Player servers
 
@@ -62,11 +62,28 @@ Trang watch/films: `<button data-server-index data-server-type data-server-url>`
 
 | type | xử lý |
 |---|---|
-| `m3u8`, `hls` | HLS `/api/stream?t=…` → `video.m3u8` qua proxy (Referer site) |
+| `m3u8`, `hls` | HLS ticket `/api/stream?t=…` → **bind** (xem dưới) → `video.m3u8` qua proxy (Referer site) |
 | `direct` | mp4 → `video.mp4` |
 | `abyss` | `player.abyssplayer.com/<slug>` → `/vietmup/abyss.mp4` (Abyss.cs) |
 | `embed` (Blogger `video.g?token=`) | token → batchexecute rpc `WcwnYd` → formats googlevideo (`Google 360p/720p`) → passthrough `BloggerStreamAsync` |
 | `embed` khác (`emb.cd-vs.com`) | shell không player JS → bỏ |
+
+### Bind ticket (2026-12-04)
+
+Site mới **không** cho phát thẳng ticket trong HTML: trang chỉ cấp `/api/stream?t=<ticket>`,
+player `app.js` trade ticket tại `POST /api/p/<data-pk>` (body `t=<ticket>`,
+`Content-Type: application/x-www-form-urlencoded`) để nhận URL ký theo IP người xem.
+Ticket chưa trade trả **403 `Link expired`** (kể cả vừa lấy từ trang).
+
+```
+<html … data-pk="fe1e78f53f">
+  → POST https://vietmup.cc/api/p/fe1e78f53f   body t=<ticket>
+  → {"u":"/api/stream?t=<token đã bind>"}   → ghép SiteHost nếu là path tương đối
+```
+
+Module bind ngay trong `ResolveLinksAsync` (sau khi fetch trang detail/tập) cho mọi link
+`/api/stream?t=`, cache resolve 5 phút (`vietmup:view:v5`). Lỗi trade → giữ URL gốc
+(hành vi cũ), không làm fail resolve.
 
 **Blogger (2026-11-28, công thức F14 bên `Mbbg`)** — trang `video.g` chỉ mang MÃ; URL
 googlevideo nhúng sẵn trong trang **đã chết** (403 mọi client). Đường đúng:
@@ -94,20 +111,23 @@ Trang tập phim ngắn: `data-manifest-url` (HLS) / `data-direct-url` (mp4) tr�
 
 `vidosik` trả URL có đuôi đúng loại: `.m3u8` để sisi.js bật hls.js, `.mp4` cho Abyss/direct.
 
-### Nguồn chết phía site (đo 2026-11-25)
+### Nguồn chết phía site (đo 2026-11-25, cập nhật 2026-12-04)
 
-- Server `hls` của watch trỏ `server1.streamcap.store` (segment `.html`) → **Cloudflare 403 cho mọi client**, kể cả Chrome thật (`Attention Required!`); playlist vẫn 200.
-- Server `Google` của films trỏ `lh3.googleusercontent.com` → segment trả `image/png`, không phải video (nguồn rác của site).
+- **(2026-12-04)** Server 1 (`type=hls`) của watch: bind OK nhưng upstream trả **404 `Upstream error`**;
+  đã có ticket đúng nên lỗi phía nguồn, không phải module.
+- **(2026-12-04)** Films: 2 server `Google` + `VIP` đều là `type=m3u8`/ticket (không còn Blogger).
+  `VIP` phát được (h264 1920x1080). nhãn `Google` chỉ là tên cũ.
+- (2026-11-25) Server `hls` cũ trỏ `server1.streamcap.store` (segment `.html`) → CF 403 mọi client;
+  server `Google` cũ trỏ `lh3.googleusercontent.com` → segment trả `image/png` (nguồn rác).
 
 Vì vậy khi test nên chọn `Vip` (m3u8), `Abyss`, hoặc server phim `VIP`.
 
-## Smoke (2026-11-25)
+## Smoke (2026-12-04, domain + giao diện mới)
 
-- home 25 `tp=0` · pg2 25 khác trang 1 · cat/tag 25 · tag pg2 khác · films 30 `tp=0` · films pg2 30 khác · drama 33 / hot 42 / finished 17 `tp=1` · series 13 tập `tp=1`, pg2 rỗng · search 25 `tp=1`, pg2 lặp trang 1 (site không phân trang), kw rác → `count=0`
-- Thể loại 59; quét CJK/Cyrillic/Thai/Hàn → 0
-- menu 7 dòng: Mọi người đang tìm 15 (bấm 1 keyword → 25 item) · Thẻ 123 (gợi ý 15 + `/tag` 115)
-- popup: watch (1+1+Liên quan 12 `tp=1`) · films (10+15+Liên quan 12 `tp=1`)
-- `play.sh`: **PASS** Vip HLS (h264 720x1280, 614.8 s, decode 5 s đầu/cuối) · **PASS** Abyss mp4 (h264 720x1280, 614.8 s) · **PASS** drama ep-1 HLS (h264 720x1280, 280.4 s)
+- home 25 · pg2 25 khác trang 1 · cat/tag 25 · films 30 · drama 39 · search 25 `tp=1` · series 16 tập `tp=1` — poster 100%
+- popup: 3 nhóm / 3 chip · `?rel=` 12 item
+- `play.sh`: **PASS** Vip HLS (h264 480x854, 1689 s) · **PASS** drama ep-1 HLS (312 s) · **PASS** films VIP (h264 1920x1080, 5832 s) · Abyss mp4 206 OK
+- `check.sh` 0 error · menu 0 CJK/Cyrillic
 
 ## Bài học test
 
@@ -124,3 +144,7 @@ count, items = d.get("count", 0), d.get("list", [])
 
 Site không in thời lượng/chất lượng trên card list (0 badge duration/quality trên card) ⇒
 `time`/`quality` để `null` là đúng, không bịa hằng số.
+
+Poster (2026-12-04): site mới dùng CDN `a248.akamai-sg.me` (path `/thumbnails/`, `/films/thumbnails/`,
+`/drama/<studio>/<id>/cover.jpg`) thay `cdnN.vietmup.lol` → regex lấy `src` ảnh tổng quát
+(`https://…/<file>.(jpg|jpeg|png|webp)`), không hardcode host.
