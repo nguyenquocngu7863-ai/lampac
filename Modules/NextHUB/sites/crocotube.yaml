@@ -1,4 +1,4 @@
-enable: true
+enable: false
 displayindex: 34
 displayname: CrocoTube
 rch_access: apk,cors
