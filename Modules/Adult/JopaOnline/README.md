@@ -13,7 +13,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/jopaonline.ya
 | `/jopaonline?c=<slug>` | thể loại; thêm `&sort=toprated\|popular`, `&pg=N` |
 | `/jopaonline?search=<q>` | tìm kiếm, `&pg=N` |
 | `/jopaonline?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/jopaonline/menu` | Tìm kiếm · Sắp xếp (3) · Thể loại (động, chia lô 25) |
+| `/jopaonline/menu` | Tìm kiếm · Sắp xếp (3) · Thể loại (động, **một** mục 31) |
 | `/jopaonline/genres?uri=` | Diễn viên · Thể loại · Liên quan (cache 360 s) |
 | `/jopaonline/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 
@@ -47,7 +47,8 @@ tên diễn viên Nga trong popup được chuyển sang dạng slug Latinh (vd 
 ## Stream (đo 2026-12-04)
 
 - `playerjs`: `file:'[360p]url,[720p]url,[480p]url,[240p]url'`
-  → `qualitys = {360p, 720p, 480p, 240p, auto}` (`auto` = 720p).
+  → `qualitys` sắp **720p → 480p → 360p → 240p → auto** (`auto` = 720p), thứ tự cao → thấp
+  để Lampa lấy key đầu làm mặc định = **720p** (trước đây 360p đứng đầu → mặc định 360p).
 - Tải trực tiếp **200 video/mp4, không cần Referer** ⇒ `streamproxy=false`, không cần Chromium.
 - `play.sh` decode h264 1280x720 OK (5s đầu/cuối).
 
@@ -57,6 +58,6 @@ home 24/`tp=577` · pg2 24/`tp=577` (0 trùng) · sort toprated/popular 24/`tp=5
 (19 trùng giữa 2 thứ tự, đúng là cùng tập đổi thứ tự) · cat anal 24/`tp=163` + pg2 23
 (1 card lặp do site) · cat anal + toprated 23/`tp=163` + pg2 23 · search `трахает` 24/`tp=63`
 + pg2 24 (0 trùng) · uri rác → home (không 500) · genres 3 nhóm (Diễn viên 1 · Thể loại 5 ·
-Liên quan) · rel 16/`tp=1`, pg2 rỗng · menu 4 dòng / 31 thể loại / 0 CJK-Cyrillic ·
+Liên quan) · rel 16/`tp=1`, pg2 rỗng · menu 3 dòng / **1** mục Thể loại (31) / 0 CJK-Cyrillic ·
 `popup.sh jopaonline` **PASS** · `play.sh` **PHÁT ĐƯỢC** (h264 1280x720, decode 5s đầu/cuối OK) ·
 `check.sh` 0 error, đã deploy + `nrestart`. `jopaonline.yaml` → `enable:false`.

@@ -9,7 +9,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/bigboss.yaml`
 |---|---|
 | `/bigboss` | list `latest`, `?pg=N`, `?c=<slug>`, `?search=<q>`, `?list=latest\|popular` |
 | `/bigboss?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/bigboss/menu` | Tìm kiếm · Danh sách (2) · Thể loại (động, chia lô 25) |
+| `/bigboss/menu` | Tìm kiếm · Danh sách (2) · Thể loại (động, **một** mục) |
 | `/bigboss/genres?uri=` | Thể loại · Liên quan (cache 360 s) |
 | `/bigboss/vidosik?uri=` | `{qualitys, qualitys_proxy, headers_stream, recomends}`; `related=true` → list `tp=1` |
 

@@ -383,31 +383,20 @@ public static class FamilyPornTo
 
         if (tags != null && tags.Count > 0)
         {
-            foreach (var batch in ToChunks(tags, 50))
+            var sub = new List<MenuItem>(tags.Count);
+            foreach (var x in tags)
+                sub.Add(new MenuItem(x.name, host + "/familyporn?c=" + HttpUtility.UrlEncode("tags/" + x.slug)));
+            menu.Add(new MenuItem()
             {
-                var sub = new List<MenuItem>(batch.Count);
-                foreach (var x in batch)
-                    sub.Add(new MenuItem(x.name, host + "/familyporn?c=" + HttpUtility.UrlEncode("tags/" + x.slug)));
-                menu.Add(new MenuItem()
-                {
-                    title = "Thẻ",
-                    playlist_url = "submenu",
-                    submenu = sub
-                });
-            }
+                title = "Thẻ",
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         return menu;
     }
 
-    static IEnumerable<List<(string name, string slug)>> ToChunks(List<(string name, string slug)> src, int size)
-    {
-        for (int i = 0; i < src.Count; i += size)
-        {
-            int n = Math.Min(size, src.Count - i);
-            yield return src.GetRange(i, n);
-        }
-    }
 
     // ===== popup long-press =====
     public static PopupResult Popup(string host, string uri, string html)

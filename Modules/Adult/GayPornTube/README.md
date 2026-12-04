@@ -16,7 +16,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/gayporntube.y
 | `/gayporntube?c=channels/<id>/<slug>` | thể loại (`?pg=N`) |
 | `/gayporntube?search=<q>` | tìm kiếm (site chỉ 1 trang, không phân trang) |
 | `/gayporntube?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/gayporntube/menu` | Tìm kiếm · Danh sách (7) · Thể loại (37, chia lô 25) |
+| `/gayporntube/menu` | Tìm kiếm · Danh sách (7) · Thể loại (37, **một** mục) |
 | `/gayporntube/genres?uri=` | Thẻ · Liên quan (cache 360 s) |
 | `/gayporntube/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 

@@ -56,6 +56,9 @@ FPO **không có** `/tags/` (404) và detail không in tag → menu/‌popup kh�
   `videosNN.fpo.xxx/remote_control.php`, CDN cần Referer trang site; player Android không tự gắn
   header → proxy để Lampac fetch/serve. Verify proxy: 302 → 206 `video/mp4`, ffprobe 720p
   `h264 1280x720`, 480p `h264 854x480`.
+- **HTTP-only, KHÔNG còn fallback Chromium** (2026-12-04): site nhanh với DNS 1.1.1.1; nhánh
+  Playwright headful cũ dựng nguyên bộ Chrome ~600MB mỗi lần parse fail và giữ pool → Termux
+  hết RAM/swap, máy đơ. `Fetch<T>()` giờ chỉ `httpHydra.GetSpan`.
 - Bỏ `/` sau `.mp4` (`...mp4/?token` → `...mp4?token`) cho rõ đuôi; vẫn 206.
 
 ## Lưu ý

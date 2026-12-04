@@ -75,8 +75,8 @@ public class VtraheController : BaseSisiController
         {
             new MenuItem() { title = "Danh sách", playlist_url = "submenu", submenu = VtraheStream.ListMenu(host) }
         };
-        foreach (var batch in ToChunks(categories, 25))
-            menu.Add(new MenuItem { title = "Thể loại", playlist_url = "submenu", submenu = new List<MenuItem>(batch) });
+        if (categories != null && categories.Count > 0)
+            menu.Add(new MenuItem { title = "Thể loại", playlist_url = "submenu", submenu = new List<MenuItem>(categories) });
         return Json(menu);
     }
 
@@ -144,14 +144,6 @@ public class VtraheController : BaseSisiController
         }
     }
 
-    static IEnumerable<List<MenuItem>> ToChunks(List<MenuItem> src, int size)
-    {
-        for (int i = 0; i < src.Count; i += size)
-        {
-            int n = System.Math.Min(size, src.Count - i);
-            yield return src.GetRange(i, n);
-        }
-    }
 
     [HttpGet, Staticache(manually: true)]
     [Route("vtrahe/vidosik")]

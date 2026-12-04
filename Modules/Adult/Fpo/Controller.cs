@@ -29,7 +29,8 @@ public class FpoController : BaseSisiController
         };
     }
 
-    // HTTP thuong duoc (curl_cffi do 2026-12-04). Parse fail moi fallback Chromium headful.
+    // HTTP-only (2026-12-04): site duoc voi DNS 1.1.1.1, Chromium fallback chi lam day RAM
+    // (moi lan parse fail dung nguyen bo Chrome ~600MB + giu pool -> Termux do/swap).
     async Task<T> Fetch<T>(string url, Func<ReadOnlySpan<char>, T> parse) where T : class
     {
         T res = null;
@@ -48,67 +49,6 @@ public class FpoController : BaseSisiController
         }
         catch { }
 
-        if (res != null)
-            return res;
-
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
-            Environment.SetEnvironmentVariable("DISPLAY", "127.0.0.1:1");
-
-        Shared.PlaywrightCore.Chromium.HeadlessOverride = false;
-        try
-        {
-            await Shared.PlaywrightCore.Chromium.CreateAsync();
-
-            using var browser = new Shared.PlaywrightCore.PlaywrightBrowser(init.priorityBrowser);
-            Microsoft.Playwright.IPage page = null;
-            for (int i = 0; i < 2 && page == null; i++)
-            {
-                page = await browser.NewPageAsync(init.plugin, null, default, keepopen: false);
-                if (page == null) await Task.Delay(1000);
-            }
-            if (page == null)
-                return null;
-
-            for (int attempt = 0; attempt < 2 && res == null; attempt++)
-            {
-                try
-                {
-                    await page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
-                    {
-                        Timeout = 6000,
-                        WaitUntil = Microsoft.Playwright.WaitUntilState.Commit
-                    }).WaitAsync(TimeSpan.FromSeconds(7));
-                }
-                catch { }
-
-                try
-                {
-                    await page.WaitForSelectorAsync("div.item", new Microsoft.Playwright.PageWaitForSelectorOptions()
-                    {
-                        Timeout = 4000,
-                        State = Microsoft.Playwright.WaitForSelectorState.Attached
-                    }).WaitAsync(TimeSpan.FromSeconds(4));
-                }
-                catch { }
-
-                string html = null;
-                try { html = await page.ContentAsync().WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
-                if (!string.IsNullOrEmpty(html))
-                {
-                    string h = html;
-                    try { res = parse(h.AsSpan()); }
-                    catch { }
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Error(ex, "CatchId={CatchId}", "id_fp0");
-        }
-        finally
-        {
-            Shared.PlaywrightCore.Chromium.HeadlessOverride = null;
-        }
         return res;
     }
 

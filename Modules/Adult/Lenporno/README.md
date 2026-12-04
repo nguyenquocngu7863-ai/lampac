@@ -13,7 +13,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/lenporno.yaml
 | `/lenporno?c=<slug>` | thể loại; thêm `&pg=N` |
 | `/lenporno?search=<q>` | tìm kiếm, `&pg=N` |
 | `/lenporno?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/lenporno/menu` | Tìm kiếm · Sắp xếp (3) · Thể loại (động, chia lô 25) |
+| `/lenporno/menu` | Tìm kiếm · Sắp xếp (3) · Thể loại (động, **một** mục) |
 | `/lenporno/genres?uri=` | Diễn viên · Thể loại · Liên quan (cache 360 s) |
 | `/lenporno/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 

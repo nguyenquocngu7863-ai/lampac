@@ -17,7 +17,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/crocotube.yam
 | `/crocotube?c=pornstars/<slug>` | diễn viên (từ popup) |
 | `/crocotube?search=<q>` | tìm kiếm (`?pg=N` được) |
 | `/crocotube?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/crocotube/menu` | Tìm kiếm · Danh sách (4) · Thể loại (động, chia lô 25) · Thẻ |
+| `/crocotube/menu` | Tìm kiếm · Danh sách (4) · Thể loại (động, **một** mục) · Thẻ |
 | `/crocotube/genres?uri=` | Diễn viên · Thể loại · Liên quan (cache 360 s) |
 | `/crocotube/vidosik?uri=` | `{qualitys, qualitys_proxy, headers_stream, recomends}`; `related=true` → list `tp=1` |
 

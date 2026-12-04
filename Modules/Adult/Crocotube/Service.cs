@@ -400,18 +400,15 @@ public static class CrocotubeTo
         var menu = new List<MenuItem>(4);
         if (categories != null && categories.Count > 0)
         {
-            foreach (var batch in ToChunks(categories, 25))
+            var sub = new List<MenuItem>(categories.Count);
+            foreach (var x in categories)
+                sub.Add(new MenuItem(x.name, host + "/crocotube?c=" + HttpUtility.UrlEncode("categories/" + x.slug)));
+            menu.Add(new MenuItem()
             {
-                var sub = new List<MenuItem>(batch.Count);
-                foreach (var x in batch)
-                    sub.Add(new MenuItem(x.name, host + "/crocotube?c=" + HttpUtility.UrlEncode("categories/" + x.slug)));
-                menu.Add(new MenuItem()
-                {
-                    title = "Thể loại",
-                    playlist_url = "submenu",
-                    submenu = sub
-                });
-            }
+                title = "Thể loại",
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         if (tags != null && tags.Count > 0)
@@ -430,14 +427,6 @@ public static class CrocotubeTo
         return menu;
     }
 
-    static IEnumerable<List<(string name, string slug)>> ToChunks(List<(string name, string slug)> src, int size)
-    {
-        for (int i = 0; i < src.Count; i += size)
-        {
-            int n = Math.Min(size, src.Count - i);
-            yield return src.GetRange(i, n);
-        }
-    }
 
     // ===== popup long-press =====
     public static PopupResult Popup(string host, string uri, string html)

@@ -13,7 +13,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/familyporn.ya
 | `/familyporn?c=models/<slug>` | diễn viên/model (từ popup) |
 | `/familyporn?search=<q>` | tìm kiếm (`?pg=N` → `?from_videos=N`) |
 | `/familyporn?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/familyporn/menu` | Tìm kiếm · Danh sách (3) · Thể loại (12) · Thẻ (595, chia lô 50) |
+| `/familyporn/menu` | Tìm kiếm · Danh sách (3) · Thể loại (12) · Thẻ (595, **một** mục) |
 | `/familyporn/genres?uri=` | Diễn viên · Thể loại · Thẻ · Liên quan (cache 360 s) |
 | `/familyporn/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 

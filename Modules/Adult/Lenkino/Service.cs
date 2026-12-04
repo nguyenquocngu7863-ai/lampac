@@ -426,31 +426,20 @@ public static class LenkinoTo
         var menu = new List<MenuItem>(8);
         if (categories != null && categories.Count > 0)
         {
-            foreach (var batch in ToChunks(categories, 25))
+            var sub = new List<MenuItem>(categories.Count);
+            foreach (var x in categories)
+                sub.Add(new MenuItem(x.name, host + "/lenkino?c=" + HttpUtility.UrlEncode(x.slug)));
+            menu.Add(new MenuItem()
             {
-                var sub = new List<MenuItem>(batch.Count);
-                foreach (var x in batch)
-                    sub.Add(new MenuItem(x.name, host + "/lenkino?c=" + HttpUtility.UrlEncode(x.slug)));
-                menu.Add(new MenuItem()
-                {
-                    title = "Thể loại",
-                    playlist_url = "submenu",
-                    submenu = sub
-                });
-            }
+                title = "Thể loại",
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         return menu;
     }
 
-    static IEnumerable<List<(string name, string slug)>> ToChunks(List<(string name, string slug)> src, int size)
-    {
-        for (int i = 0; i < src.Count; i += size)
-        {
-            int n = Math.Min(size, src.Count - i);
-            yield return src.GetRange(i, n);
-        }
-    }
 
     // ===== popup long-press =====
     // Detail: div.vid-cat (the loai) + div.vid-mdl (dien vien).

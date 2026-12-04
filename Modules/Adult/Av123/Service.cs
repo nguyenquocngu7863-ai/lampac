@@ -446,26 +446,16 @@ public static class Av123To
         List<(string name, string slug, int count)> list)
     {
         if (list == null || list.Count == 0) return;
-        const int chunk = 300;
-        int total = (list.Count + chunk - 1) / chunk;
 
-        for (int i = 0; i < total; i++)
+        menu.Add(new MenuItem
         {
-            var part = list.Skip(i * chunk).Take(chunk).ToList();
-            string label = total == 1
-                ? title + " 1-" + list.Count
-                : title + " " + (i * chunk + 1) + "-" + (i * chunk + part.Count);
-
-            menu.Add(new MenuItem
+            title = title,
+            playlist_url = "submenu",
+            submenu = list.Select(x => new MenuItem
             {
-                title = label,
-                playlist_url = "submenu",
-                submenu = part.Select(x => new MenuItem
-                {
-                    title = x.name,
-                    playlist_url = MenuUrl(host, pathPrefix + x.slug, null)
-                }).ToList()
-            });
-        }
+                title = x.name,
+                playlist_url = MenuUrl(host, pathPrefix + x.slug, null)
+            }).ToList()
+        });
     }
 }

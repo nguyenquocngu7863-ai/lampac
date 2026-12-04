@@ -13,7 +13,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/lenkino.yaml`
 | `/lenkino?c=<slug>` | thể loại; thêm `&sort=top` (bản `-top`), `&pg=N` |
 | `/lenkino?search=<q>` | tìm kiếm, `&pg=N` |
 | `/lenkino?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/lenkino/menu` | Tìm kiếm · Sắp xếp (3) · Thể loại (động, chia lô 25) |
+| `/lenkino/menu` | Tìm kiếm · Sắp xếp (3) · Thể loại (động, **một** mục) |
 | `/lenkino/genres?uri=` | Diễn viên · Thể loại · Liên quan (cache 360 s) |
 | `/lenkino/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 

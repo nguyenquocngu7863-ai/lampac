@@ -213,6 +213,7 @@ public static class JopaOnlineTo
         if (!fm.Success)
             return qualitys;
 
+        var tmp = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match m in Regex.Matches(fm.Groups[1].Value,
             "\\[(\\d{3,4}p)\\](https?://[^\\s,'\\]]+\\.mp4)",
             RegexOptions.IgnoreCase))
@@ -223,7 +224,14 @@ public static class JopaOnlineTo
             if (!u.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                 continue;
             string q = m.Groups[1].Value.ToLowerInvariant();
-            if (!qualitys.ContainsKey(q))
+            if (!tmp.ContainsKey(q))
+                tmp[q] = u;
+        }
+
+        // Thu tu tu cao xuong thap: player lay key dau tien lam mac dinh -> chon cao nhat.
+        foreach (string q in new[] { "2160p", "1080p", "720p", "480p", "360p", "240p" })
+        {
+            if (tmp.TryGetValue(q, out string u))
                 qualitys[q] = u;
         }
 
@@ -380,31 +388,20 @@ public static class JopaOnlineTo
         var menu = new List<MenuItem>(8);
         if (categories != null && categories.Count > 0)
         {
-            foreach (var batch in ToChunks(categories, 25))
+            var sub = new List<MenuItem>(categories.Count);
+            foreach (var x in categories)
+                sub.Add(new MenuItem(x.name, host + "/jopaonline?c=" + HttpUtility.UrlEncode(x.slug)));
+            menu.Add(new MenuItem()
             {
-                var sub = new List<MenuItem>(batch.Count);
-                foreach (var x in batch)
-                    sub.Add(new MenuItem(x.name, host + "/jopaonline?c=" + HttpUtility.UrlEncode(x.slug)));
-                menu.Add(new MenuItem()
-                {
-                    title = "Thể loại",
-                    playlist_url = "submenu",
-                    submenu = sub
-                });
-            }
+                title = "Thể loại",
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         return menu;
     }
 
-    static IEnumerable<List<(string name, string slug)>> ToChunks(List<(string name, string slug)> src, int size)
-    {
-        for (int i = 0; i < src.Count; i += size)
-        {
-            int n = Math.Min(size, src.Count - i);
-            yield return src.GetRange(i, n);
-        }
-    }
 
     // ===== popup long-press =====
     // Detail: /categories/<slug> (the loai) + /models/<slug> (dien vien).

@@ -449,31 +449,20 @@ public static class PornkTo
         var menu = new List<MenuItem>(8);
         if (categories != null && categories.Count > 0)
         {
-            foreach (var batch in ToChunks(categories, 50))
+            var sub = new List<MenuItem>(categories.Count);
+            foreach (var x in categories)
+                sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
+            menu.Add(new MenuItem()
             {
-                var sub = new List<MenuItem>(batch.Count);
-                foreach (var x in batch)
-                    sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
-                menu.Add(new MenuItem()
-                {
-                    title = "Thể loại",
-                    playlist_url = "submenu",
-                    submenu = sub
-                });
-            }
+                title = "Thể loại",
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         return menu;
     }
 
-    static IEnumerable<List<(string name, string slug)>> ToChunks(List<(string name, string slug)> src, int size)
-    {
-        for (int i = 0; i < src.Count; i += size)
-        {
-            int n = Math.Min(size, src.Count - i);
-            yield return src.GetRange(i, n);
-        }
-    }
 
     // ===== popup long-press =====
     // Detail: <div class="video-categories"><span class="text-muted">Категории:</span>

@@ -9,7 +9,7 @@ Module tự làm (nhóm B), port từ `Modules/NextHUB/sites/analdin.yaml` (yaml
 |---|---|
 | `/analdin` | list `latest-updates`, `?pg=N`, `?c=<slug>`, `?search=<q>`, `?list=latest-updates\|top-rated\|most-popular` |
 | `/analdin?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/analdin/menu` | Tìm kiếm · Danh sách (3) · Thể loại (động, chia lô 25) |
+| `/analdin/menu` | Tìm kiếm · Danh sách (3) · Thể loại (động, **một** mục) |
 | `/analdin/genres?uri=` | Thể loại · Diễn viên · Thẻ · Liên quan (cache 360 s) |
 | `/analdin/vidosik?uri=` | `{qualitys, qualitys_proxy, headers_stream, recomends}`; `related=true` → list `tp=1` |
 
