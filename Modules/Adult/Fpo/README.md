@@ -3,8 +3,8 @@
 Nguồn: `https://www.fpo.xxx` — KVS/Porntex tube (EN), HTML server-side, ~20 card/trang.
 Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/fpo.yaml` (yaml giữ lại, `enable:false`).
 
-> ⚠️ **2026-12-04** — user test app: nguồn **không ổn định, tải chậm**. Vẫn để `enable: true`
-> (user chưa muốn tắt), giữ `streamproxy = false` chờ xử lý.
+> ⚠️ **2026-12-04** — nguồn **không ổn định, tải chậm** (lúc nhanh lúc timeout 30–40 s), nhưng vẫn `enable: true`.
+> `streamproxy = true` (bật 2026-12-04 để player mặc định 720p và CDN có Referer/Origin).
 
 ## Route
 
@@ -14,7 +14,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/fpo.yaml` (ya
 | `/fpo?c=categories/<slug>` | thể loại (`?pg=N` → path `/{N}/`) |
 | `/fpo?search=<q>` | tìm kiếm (`?pg=N` → `?from_videos=N`) |
 | `/fpo?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/fpo/menu` | Tìm kiếm · Danh sách (3) · Thể loại (280, chia lô 50) |
+| `/fpo/menu` | Tìm kiếm · Danh sách (3) · Thể loại (280, **một** mục) |
 | `/fpo/genres?uri=` | Liên quan (detail không in thể loại/tag/model) (cache 360 s) |
 | `/fpo/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 
@@ -50,10 +50,13 @@ FPO **không có** `/tags/` (404) và detail không in tag → menu/‌popup kh�
 
 - Detail `kt_player`: `video_url` → đo được **854x480 = 480p**, `video_alt_url` → **1280x720 = 720p**
   (có thể có `video_alt_url2`=1080p / `video_alt_url3`=2160p). `auto` = cao nhất có.
-- Tải trực tiếp **206 video/mp4**, **không cần Referer** → `streamproxy = false`, không cần Chromium.
+- **Thứ tự `qualitys` từ cao xuống thấp** (`2160p → 1080p → 720p → 480p`): Lampa lấy key đầu tiên
+  làm mặc định, nên player giờ mở **720p** (trước đây 480p đứng đầu → mặc định 480p).
+- `streamproxy = true` + `headers_stream` Referer/Origin: `get_file` 302 sang
+  `videosNN.fpo.xxx/remote_control.php`, CDN cần Referer trang site; player Android không tự gắn
+  header → proxy để Lampac fetch/serve. Verify proxy: 302 → 206 `video/mp4`, ffprobe 720p
+  `h264 1280x720`, 480p `h264 854x480`.
 - Bỏ `/` sau `.mp4` (`...mp4/?token` → `...mp4?token`) cho rõ đuôi; vẫn 206.
-  Server có thể 302 sang `videosNN.fpo.xxx/remote_control.php?file=...mp4&acctoken=...` — body mp4,
-  ffmpeg decode bình thường (play.sh báo "thiếu .mp4" do redirect, không phải lỗi stream).
 
 ## Lưu ý
 
@@ -66,6 +69,7 @@ search/pg2 đều **0 trùng**.
 home 20/`tp=20777` · pg2 20 (0 trùng) · `list=top-rated` 20 · `list=most-popular` 20 ·
 cat blowjobs 20/`tp=2295` · cat pg2 20/`tp=2296` · search milf 24/`tp=2440` · search pg2 24
 (khác trang 1) · genres 1 nhóm (Liên quan) · rel 12/`tp=1` · rel pg2 rỗng · uri rác → home
-(không 500) · menu 8 dòng / 280 thể loại / 0 CJK-Cyrillic · `popup.sh fpo` **PASS** ·
+(không 500) · menu 3 dòng / **1** mục Thể loại (280) / 0 CJK-Cyrillic · qualitys `720p,480p,auto`
+(720p mặc định; proxy 206, ffprobe 1280x720 + 854x480) · `popup.sh fpo` **PASS** ·
 `play.sh` 720p **PHÁT ĐƯỢC** (h264 1280x720 + aac, decode 5s đầu/cuối OK) ·
 `check.sh` 0 error.

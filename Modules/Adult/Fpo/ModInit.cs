@@ -37,8 +37,13 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf = ModuleInvoke.Init("Fpo", new SisiSettings("Fpo", "https://www.fpo.xxx")
         {
             displayindex = 36,
-            // Stream la mp4 truc tiep tren cung host, khong can Referer -> khong proxy.
-            streamproxy = false
+            // get_file 302 -> videosNN.fpo.xxx/remote_control.php; player Android khong theo redirect
+            // va CDN doi Referer/Origin trang site -> bat streamproxy de Lampac fetch/serve.
+            streamproxy = true,
+            headers_stream = HeadersModel.Init(Http.defaultFullHeaders,
+                ("Referer", "https://www.fpo.xxx/"),
+                ("Origin", "https://www.fpo.xxx")
+            ).ToDictionary()
         });
     }
 }

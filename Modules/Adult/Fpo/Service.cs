@@ -228,10 +228,11 @@ public static class FpoTo
                 qualitys[label] = url;
         }
 
-        add("video_url", "480p");
-        add("video_alt_url", "720p");
-        add("video_alt_url2", "1080p");
+        // Thu tu tu cao xuong thap: player lay key dau tien lam mac dinh -> chon cao nhat.
         add("video_alt_url3", "2160p");
+        add("video_alt_url2", "1080p");
+        add("video_alt_url", "720p");
+        add("video_url", "480p");
 
         if (qualitys.Count == 0)
             return qualitys;
@@ -343,30 +344,18 @@ public static class FpoTo
         var menu = new List<MenuItem>(8);
         if (categories != null && categories.Count > 0)
         {
-            foreach (var batch in ToChunks(categories, 50))
+            var sub = new List<MenuItem>(categories.Count);
+            foreach (var x in categories)
+                sub.Add(new MenuItem(x.name, host + "/fpo?c=" + HttpUtility.UrlEncode("categories/" + x.slug)));
+            menu.Add(new MenuItem()
             {
-                var sub = new List<MenuItem>(batch.Count);
-                foreach (var x in batch)
-                    sub.Add(new MenuItem(x.name, host + "/fpo?c=" + HttpUtility.UrlEncode("categories/" + x.slug)));
-                menu.Add(new MenuItem()
-                {
-                    title = "Thể loại",
-                    playlist_url = "submenu",
-                    submenu = sub
-                });
-            }
+                title = "Thể loại",
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         return menu;
-    }
-
-    static IEnumerable<List<(string name, string slug)>> ToChunks(List<(string name, string slug)> src, int size)
-    {
-        for (int i = 0; i < src.Count; i += size)
-        {
-            int n = Math.Min(size, src.Count - i);
-            yield return src.GetRange(i, n);
-        }
     }
 
     // ===== popup long-press =====
