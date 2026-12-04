@@ -379,18 +379,13 @@ public class SxyprnController : BaseSisiController
         if (string.IsNullOrEmpty(url))
             return OnError("stream_links", refresh_proxy: true);
 
-        // Tra THANG URL /proxy/<hash>.mp4 (khong qua redirect 302): mot so player native
-        // (ExoPlayer trong app) bo qua redirect cua media request -> "no supported source".
-        // Client chi thay 1 request 206 video/mp4 cung origin.
-        string proxied = HostStreamProxy(init, url);
-        if (string.IsNullOrEmpty(proxied))
-            return OnError("stream_links", refresh_proxy: true);
-
+        // Tra route noi bo duoi ".mp4" (giong cac module dang chay: mp4 that, KHONG proxy
+        // byte qua Lampac). Route chi 302 sang URL relay; client nhan Content-Type video/mp4.
         return Json(new
         {
             qualitys = new Dictionary<string, string>()
             {
-                ["MP4"] = proxied
+                ["MP4"] = $"{host}/sxyprn/video.mp4?uri={HttpUtility.UrlEncode(uri)}&q=MP4"
             },
             recomends
         });
@@ -412,12 +407,13 @@ public class SxyprnController : BaseSisiController
         if (string.IsNullOrEmpty(link))
             return OnError("stream_links", refresh_proxy: true);
 
-        return Redirect(HostStreamProxy(init, link));
+        // Tra thang URL relay (da ky theo IP worker). KHONG boc /proxy/ de app nhan mp4 that.
+        return Redirect(link);
     }
 
     async Task<string> StreamAsync(string id)
     {
-        string memKey = ipkey($"sxyprn:play3:{id}");
+        string memKey = ipkey($"sxyprn:play4:{id}");
         if (hybridCache.TryGetValue(memKey, out string hit) && !string.IsNullOrEmpty(hit))
             return hit;
 

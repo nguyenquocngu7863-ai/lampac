@@ -162,6 +162,9 @@ public static class SxyprnTo
 
             list.Add(new PlaylistItem
             {
+                // BAT BUOC: plugin sisi chi goi /vidosik?...&json=true khi item co json=true.
+                // Thieu co nay app play thang URL /vidosik nhu file media -> "no supported source".
+                json = true,
                 video = route + "?uri=" + HttpUtility.UrlEncode(DetailUrl(id)),
                 name = name,
                 picture = pic,
