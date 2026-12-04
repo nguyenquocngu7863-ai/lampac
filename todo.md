@@ -20,7 +20,7 @@ mp4 trực tiếp **không cần Referer**:
 | site | host | đặc điểm | trạng thái |
 |---|---|---|---|
 | `CheckPorno` | `checkporno.com` | 5 quality 240p–1080p, sort rating/video_viewed, cat `/categories/<slug>/`, search `/search/<q>/`, `?page=N`, `Pages()`=data-max-queries | ✅ XONG |
-| `P123Porno` (123porno) | `123porno.org` | 1 quality mp4 (64MB), `/latest-updates/`, `/top-rated/`, `/most-popular/`, cat `/categories/<slug>/{N}/`, search `/search/<q>/?page=N` | ⬜ chờ |
+| `P123Porno` (123porno) | `123porno.org` | 1 quality mp4 (64MB), `/latest-updates/`, `/top-rated/`, `/most-popular/`, cat `/categories/<slug>/{N}/`, search `/search/<q>/?page=N` | ✅ XONG |
 | `RusPornoNet` | `russkoe-porno.net` (→ `wvw.`) | 1 quality mp4 (103MB), `/latest-updates/{N}/`, cat `/category/<slug>/{N}/`, search `/search/<q>/`, detail `/<slug>/` | ⬜ chờ |
 
 Loại đã đo: `pornushka.me`/`pornorus.name`/`pornoslon.me` (directory/forum), `pornodoma.tv`
@@ -32,8 +32,36 @@ category chạy · detail time + quality · vidosik stream · `popup.sh <mod>` P
 `play.sh <mod>` PHÁT ĐƯỢC · menu 0 CJK/Cyrillic · deploy + `nrestart` · README + commit.
 
 - [x] CheckPorno (`checkporno.com`) — displayindex 57
-- [ ] P123Porno (`123porno.org`)
+- [x] P123Porno (`123porno.org`) — displayindex 58
 - [ ] RusPornoNet (`russkoe-porno.net`)
+
+### AUDIT PROXY — 14 module `streamproxy = false` (2026-12-04)
+
+Luật (user chốt 2026-12-04): **mặc định `streamproxy = true`**. Chỉ tắt khi **user test app
+thấy phát được** VÀ URL resolve **không redirect 30x** sang host khác. `curl 200/206` +
+`ffprobe` phía server **không** chứng minh client phát được (CheckPorno dính đúng bẫy này:
+`get_file` 302 → `chck0.vids69.com`, player Android báo "no supported source").
+Hiện 14 module do mình tạo vẫn đang `false` (chưa sửa, chờ user test từng cái):
+
+| # | module | host | kiểu | trạng thái |
+|---|---|---|---|---|
+| 1 | `Cam4` | cam4.com (live) | HLS | ⬜ chờ test |
+| 2 | `Crocotube` | crocotube.com | mp4 | ⬜ chờ test |
+| 3 | `FamilyPorn` | familyporn.tv | mp4 | ⬜ chờ test |
+| 4 | `Fpo` | www.fpo.xxx | mp4 480/720 | ⬜ chờ test |
+| 5 | `GayPornTube` | www.gayporntube.com | mp4 | ⬜ chờ test |
+| 6 | `HellPorno` | hellporno.com | mp4 | ⬜ chờ test |
+| 7 | `JopaOnline` | jopaonline.mobi | mp4 | ⬜ chờ test |
+| 8 | `Lenkino` | wes.lenkino.adult | mp4 | ⬜ chờ test |
+| 9 | `Lenporno` | my.lenporno.xyz | mp4 | ⬜ chờ test |
+| 10 | `NoodleMagazine` | hot.noodlemagazine.com | mp4 | ⬜ chờ test |
+| 11 | `Porn4Days` | porn4days.pw | m3u8 | ⬜ chờ test |
+| 12 | `Pornk` | ps.pornk.top | mp4 480/720 | ⬜ chờ test |
+| 13 | `Porno365` | porno365x.blue | mp4 240–1080 | ⬜ chờ test |
+| 14 | `Sxyprn` | www.sxyprn.com | mp4 | ⬜ chờ test |
+
+- [ ] User test từng module → ghi phát được/không → chốt giữ proxy hay tắt.
+- `Stripchat` cũng `false` nhưng có sẵn từ 2026-09-01 (không phải mình sửa) — ngoài phạm vi.
 
 ## KẾ HOẠCH — NextHUB → module lẻ (2026-12-03)
 
@@ -910,3 +938,4 @@ Mạng di động yếu (~0.2–3 MB/s) nên lần đầu dừng; user tải ở
 | 2026-12-04 | **Vietmup đổi domain `vietmup.lol` → `vietmup.cc`** | Site mới đổi hẳn giao diện (Tailwind, CDN `a248.akamai-sg.me`) và thêm **bind ticket** cho stream | Sửa `SiteHost`/ModInit/manifest/README (5 file). Parser cũ vẫn ăn cấu trúc card `<div class="group">` + `alt`/`h3`; chỉ hỏng poster vì regex hardcode `cdnN.vietmup.lol` → đổi regex ảnh tổng quát (Playlist, PlaylistRelated, cover drama). **Player mới**: HTML chỉ cấp ticket `/api/stream?t=`, phải `POST /api/p/<data-pk>` (body `t=<ticket>`, form-urlencoded) để lấy URL ký theo IP; ticket chưa trade trả **403 `Link expired`** kể cả khi vừa fetch (phát hiện bằng Chrome `x.sh`: network dùng token khác token trong HTML). Thêm `PageKey()`/`StreamTicket()` (Service) + `BindStreamAsync()` (Controller, `System.Text.Json`), áp cho hls/m3u8 + `data-manifest-url` của tập; cache resolve bump `vietmup:view:v5`. Verify qua app: home 25 · pg2 25 khác · films 30 · drama 39 · search 25 · cat/tag 25 · series 16 tập · poster 100% · popup 3 nhóm/3 chip · rel 12 · vidosik `Server 1/Abyss/Vip`; `play.sh` **PASS** Vip HLS (480x854, 1689s), drama ep-1 (312s), films VIP (1920x1080, 5832s), Abyss 206. `check.sh` 0 error; đã copy runtime + `nrestart`. Server 1 (`hls`) upstream 404 — lỗi nguồn site, không phải module |
 | 2026-12-04 | **Module mới `CheckPorno` — checkporno.com (tube RU)** | Nhánh "Site Nga mới" (độc lập NextHUB). Port tay, không relay. URL thật: home `/videos` + `?page=N`; sort `?sort=rating` / `?sort=video_viewed`; category `/categories/<slug>` + `?page=N` (+ sort); search `/search/<q>?page=N` (q URL-encode, Cyrillic OK); detail `/videos/<slug>` (không slash); site 301 bỏ slash cuối nên `Uri()` dùng thẳng URL không slash (nếu để slash, httpHydra mất body → 0 card, dính cache rỗng 10 phút phải `rm -rf cache/fdb/*/*` + nrestart). Card `<div class="video col-12 col-sm-6 col-md-4 col-lg-3">` → `a.preview-wrap[href][title]`, `img[data-src]` 640×360, `div.duration`, **không in quality** → `quality=null`. Phân trang KVS `data-max-queries="374"` (home 374 / cat 160 / search 98) → `Pages()` đọc số này; trang vượt cuối 200 0 card. Detail `h1[itemprop=name]` + `meta[video:duration]` + 2 block `Категории:` (`/categories/<slug>`) / `Теги:` (tag Nga → **bỏ popup**); related `id="list_videos_related_videos_items"` 8 card. Stream playerjs 5 mức `_1080/_720/_480/_360/_240.mp4`, redirect `chck0.vids69.com/remote_control.php`, **206 video/mp4 không cần Referer** → `streamproxy=false`, `auto`=cao nhất. Menu tĩnh tiếng Việt 78 category + 3 sort, chip dịch slug Nga → nhãn Việt (`CatVi`/`CatsFallback`), 0 CJK-Cyrillic. Verify: home 44/`tp=374` · pg2 44 (0 trùng) · sort rating/video_viewed OK · cat bolshie-siski 44/`tp=160` + pg2 · search milf 32/`tp=98` · search русские 32/`tp=435` · vidosik `1080p,720p,480p,360p,240p,auto` · ffprobe 720p = h264 1280×720 (1174s) · ffmpeg decode 5s bản 360p **rc=0** · genres 2 nhóm (Thể loại 6 / Liên quan 1) · rel 8/`tp=1`, pg2 rỗng · uri rác → 503 · menu 4 dòng / 0 CJK-Cyrillic · `popup.sh checkporno` **PASS** · `check.sh` 0 error, đã deploy + `nrestart`. **Lưu ý** `play.sh` SMOKE báo FAIL `rc=124` chỉ vì file 96–245 MB + redirect chậm vượt budget 30s; ffmpeg decode trực tiếp rc=0 → stream phát được (user test app là chân lý). Không trùng NextHUB (không có yaml/yaml `checkporno`). `displayindex=57`. |
 | 2026-12-04 | **FIX CheckPorno: `streamproxy=false` → `true`** | User test app: player lấy URL gốc `checkporno.com/get_file/...mp4` rồi chết "no supported source" — vì `get_file` **302** sang `chck0.vids69.com/remote_control.php?...` mà player Android không theo được redirect. Bật `streamproxy=true` để Lampac đứng ra fetch/serve qua `/proxy/`. Verify: `/checkporno/vidosik?uri=...` trả `qualitys` dạng `http://127.0.0.1:9118/proxy/...`; `curl -L` qua proxy = **206 `video/mp4`**, `Content-Range: bytes 0-1023/245246898`; `ffprobe` 720p = **h264 1280×720**, duration 1174s. `check.sh` 0 error, deploy + `nrestart`. |
+| 2026-12-04 | **Module mới `P123Porno` — 123porno.org (tube RU)** | Nhánh "Site Nga mới" (độc lập NextHUB). Port tay từ khung CheckPorno, 5 file (`Service.cs`, `Controller.cs`, `ModInit.cs`, `manifest.json`, `README.md`), `displayindex=58`. URL thật: home `/latest-updates/` page `/{N}/`; sort path `/top-rated/`, `/most-popular/` (map `rating`→top-rated, `video_viewed`→most-popular; `?sort_by=` bị bỏ qua); category `/categories/<slug>/{N}/` + `?sort_by=rating\|video_viewed`; search `/search/<q>/{N}/` (q URL-encode, Cyrillic OK); detail `/video/<id>` không slash. Phân trang KVS `class="last"` → `Pages()` đọc số lớn nhất; trang vượt cuối trả 200 0 card. Card `<div class="item  ">` → `a[href][title]`, `img[data-original]` 280×210, `strong.title`, `div.duration`; **không in quality → `quality=null`**. Detail `h1` (time=null) + 2 nhóm `Категории:` (`/categories/<slug>`) / `Теги:` (tag Nga → **bỏ popup**); related `id="list_videos_related_videos_items"` 10 card. Stream JS `video_url: '…/get_file/1/<hash>/8000/<id>/<id>.mp4/?v-acctoken=…'` → chuẩn hoá `.mp4/?`→`.mp4?`; `get_file` **302** sang `*.pornozw.com/remote_control.php`, **206 video/mp4 không cần Referer**, 1 quality `qualitys={"auto": …}` → **`streamproxy=true`** (LUẬT MỚI mặc định proxy; player Android không theo được redirect 302). Menu tĩnh tiếng Việt 34 thể loại + 3 sort (Mới nhất/Đánh giá cao/Xem nhiều nhất), chip dịch slug Nga → nhãn Việt (`CatVi`/`CatsFallback`), 0 CJK-Cyrillic. Verify API: home 30/`tp=38` · pg2 30 · sort rating/video_viewed 30 · cat analnoe 30/`tp=6` · search русские 20/`tp=18` + pg2 20 · vidosik 1 quality `auto` + recomends 10 · genres 2 nhóm (Thể loại 3 chip / Liên quan 1 chip) · rel 10/`tp=1`, rel&pg2 0 · menu 4 dòng / 0 CJK-Cyrillic · `popup.sh p123porno` **PASS**. **Verify UI bằng click thật** (link trực tiếp `?url=…/p123porno&title=P123porno&component=sisi_view_lampac&page=1` qua Chrome headful + Playwright): home render 30 card → click card đầu → detail mở → `<video>` **`readyState=4`, `currentTime` 4.84→12.87 (đang chạy), 640×480, err=null**, src `http://127.0.0.1:9118/proxy/s65P1nQK…` ⇒ **PHÁT ĐƯỢC trong app UI**. `check.sh` 0 error, đã deploy + `nrestart`. Không trùng NextHUB (không có yaml `p123porno`/`123porno`). |
