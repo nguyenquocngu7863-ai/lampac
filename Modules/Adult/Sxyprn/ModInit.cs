@@ -40,7 +40,9 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf = ModuleInvoke.Init("Sxyprn", new SisiSettings("Sxyprn", "https://www.sxyprn.com")
         {
             displayindex = 83,
-            streamproxy = false,
+            // Bat proxy: client chi tai /proxy/<hash>.mp4 tu Lampac. Path /cdn8 cua site
+            // gan voi IP worker relay va URL ngoai lam player bao "no supported source".
+            streamproxy = true,
             httpversion = 2,
             rch_access = "apk",
             stream_access = "apk",

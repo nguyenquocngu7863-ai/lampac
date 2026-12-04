@@ -379,14 +379,37 @@ public class SxyprnController : BaseSisiController
         if (string.IsNullOrEmpty(url))
             return OnError("stream_links", refresh_proxy: true);
 
+        // Tra route noi bo cua module, khong tra URL ngoai: app chi noi chuyen voi Lampac
+        // (127.0.0.1:9118). Route /sxyprn/video.mp4 -> Redirect(HostStreamProxy(...)) nen
+        // client nhan URL /proxy/<hash>.mp4 cung origin, khong phu thuoc workers.dev,
+        // khong phu thuoc fragment "#.mp4" va khong bi chan CORS/mang tren may.
         return Json(new
         {
             qualitys = new Dictionary<string, string>()
             {
-                ["MP4"] = url
+                ["MP4"] = $"{host}/sxyprn/video.mp4?uri={HttpUtility.UrlEncode(uri)}&q=MP4"
             },
             recomends
         });
+    }
+
+    [HttpGet]
+    [Route("sxyprn/video")]
+    [Route("sxyprn/video.mp4")]
+    async public Task<ActionResult> Video(string uri, string q)
+    {
+        if (await IsRequestBlocked(rch: true))
+            return badInitMsg;
+
+        string id = SxyprnTo.VideoId(uri);
+        if (string.IsNullOrEmpty(id))
+            return OnError("stream_links", refresh_proxy: true);
+
+        string link = await StreamAsync(id);
+        if (string.IsNullOrEmpty(link))
+            return OnError("stream_links", refresh_proxy: true);
+
+        return Redirect(HostStreamProxy(init, link));
     }
 
     async Task<string> StreamAsync(string id)
@@ -404,11 +427,11 @@ public class SxyprnController : BaseSisiController
         if (!string.IsNullOrEmpty(url))
             url = SxyprnTo.Relay(url);
 
-        // Path ket thuc ".vid" -> player (Video.js/Lampa) khong map duoc MIME nen bao
-        // "no supported source". Them fragment "#.mp4" de client phan loai la MP4;
-        // fragment khong duoc gui len server nen request/relay khong doi.
-        if (!string.IsNullOrEmpty(url) && url.IndexOf("#.mp4", StringComparison.OrdinalIgnoreCase) < 0)
-            url += "#.mp4";
+        // Path ket thuc ".vid" -> player khong map duoc MIME. Client khong con nhan URL nay
+        // truc tiep (da boc qua /sxyprn/video.mp4 -> /proxy/...mp4) nen KHONG them fragment
+        // "#.mp4" nua: ProxyLink.Encrypt se tu lay ext, fragment chi lam roi uri.
+        if (!string.IsNullOrEmpty(url) && url.IndexOf("#.mp4", StringComparison.OrdinalIgnoreCase) >= 0)
+            url = url.Replace("#.mp4", "");
 
         if (!string.IsNullOrEmpty(url))
             hybridCache.Set(memKey, url, cacheTime(20));
