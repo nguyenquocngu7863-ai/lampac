@@ -12,12 +12,14 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/noodlemagazin
 | `/noodlemagazine?sort=popular` | `Phổ biến` (`popular/week`), `&pg=N` |
 | `/noodlemagazine?search=<q>` | tìm kiếm, `&pg=N` |
 | `/noodlemagazine?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/noodlemagazine/menu` | Tìm kiếm · Sắp xếp (2) |
-| `/noodlemagazine/genres?uri=` | Liên quan (cache 360 s) |
+| `/noodlemagazine/menu` | Tìm kiếm · Sắp xếp (2) · Thể loại (20 tag) |
+| `/noodlemagazine/genres?uri=` | Thể loại (tag video) + Liên quan (cache 360 s) |
 | `/noodlemagazine/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 
-Menu **tiếng Việt**, 0 CJK/Cyrillic. Site không có danh mục thể loại → menu chỉ có
-Tìm kiếm + Sắp xếp.
+Menu **tiếng Việt**, 0 CJK/Cyrillic. Site không có trang danh mục (`/categories` 404) →
+dòng **Thể loại** lấy 20 tag Latin in ở header/footer (`div.tags-wrapper a[href^=/video/]`),
+bấm vào đi `?search=<tag>`. Trang tag/search có sort riêng qua `?sort=0|1|2`
+(0 Mới nhất · 1 Thời lượng · 2 Liên quan) nên dòng Sắp xếp đổi theo ngữ cảnh search.
 
 ## URL thật (đo 2026-12-04)
 
@@ -39,7 +41,9 @@ Tìm kiếm + Sắp xếp.
   `img[data-src]`, `div.i_img[data-trailer_url]`, `div.m_time` (vd `1:52:08`),
   `i.hd_mark` (badge `HD`).
 - Detail: `window.playlist = {"sources":[{"file":"…","label":"720"}, …]}`; không in
-  thể loại/diễn viên → popup chỉ nhóm **Liên quan**.
+  thể loại/diễn viên trong info → popup **Thể loại** lấy tag `/video/<slug>` trong khối
+  `class="tags-wrapper"` (tag Latin, **lọc bỏ chip Cyrillic/CJK** theo luật menu Việt/Anh)
+  + nhóm **Liên quan**.
 - Related nằm sau marker `data-i18n="related_videos"`.
 
 ## Stream (đo 2026-12-04)
@@ -53,7 +57,12 @@ Tìm kiếm + Sắp xếp.
 
 home 24/`tp=2` · pg2 24/`tp=3` (0 trùng) · sort popular 24 + pg2 24 · search milf 24 +
 pg2 24 (0 trùng) · search `anal compilation` 24 · search `asian` 24 · sort rác → home ·
-trang vượt cuối `pg=99999` → 200 rỗng (không 500/503) · genres 1 nhóm (Liên quan) ·
-rel 23/`tp=1`, pg2 rỗng · uri rác → 503 (không 500) · menu 2 dòng / 0 CJK-Cyrillic ·
+trang vượt cuối `pg=99999` → 200 rỗng (không 500/503) · genres 2 nhóm (Thể loại 8 + Liên quan) ·
+rel 23/`tp=1`, pg2 rỗng · uri rác → 503 (không 500) · menu 3 dòng / 0 CJK-Cyrillic ·
 `popup.sh noodlemagazine` **PASS** · `play.sh` **PHÁT ĐƯỢC** (h264 1280x720, decode 5s đầu/cuối OK) ·
 `check.sh` 0 error, đã deploy + `nrestart`. `noodlemagazine.yaml` → `enable:false`.
+
+> **2026-12-04 (popup fix):** genres cache cũ (`noodlemagazine:info:*`) lưu từ code chỉ có
+> nhóm "Liên quan" → video đã xem trước đó vẫn trả 1 nhóm dù code mới có Thể loại. Bump key
+> `noodlemagazine:info3:*` để bỏ entry cũ. Chip "Thể loại" đổi từ `meta keywords` (tiếng Nga)
+> sang tag `/video/<slug>` trong `tags-wrapper` và lọc Cyrillic/CJK → `popup.sh` PASS.

@@ -240,7 +240,7 @@ public class NoodleMagazineController : BaseSisiController
             return badInitMsg;
 
     rhubFallback:
-        var cache = await InvokeCacheResult<NoodleMagazineTo.PopupResult>($"noodlemagazine:info:{page}", 360, async e =>
+        var cache = await InvokeCacheResult<NoodleMagazineTo.PopupResult>($"noodlemagazine:info3:{page}", 360, async e =>
         {
             string detailHtml = await Fetch(NoodleMagazineTo.SiteHost + page, span =>
             {

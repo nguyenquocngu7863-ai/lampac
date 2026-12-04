@@ -22,21 +22,62 @@ public static class NoodleMagazineTo
         ("popular", "Phổ biến")
     };
 
+    // Trang tag/search co select rieng: 0 = Date added, 1 = Duration, 2 = Relevance.
+    public static readonly (string slug, string label)[] SearchSorts =
+    {
+        ("", "Mới nhất"),
+        ("duration", "Thời lượng"),
+        ("relevance", "Liên quan")
+    };
+
+    // Tag lay tu header/footer (tags-wrapper) cua site; bam vao di theo search cua tag.
+    public static readonly (string slug, string label)[] Tags =
+    {
+        ("sweet+martin", "sweet martin"),
+        ("14+an", "14 an"),
+        ("mama+chupamela", "mama chupamela"),
+        ("teen+kasia", "teen kasia"),
+        ("classics+90s", "classics 90s"),
+        ("ancora+volta", "ancora volta"),
+        ("lesbian+from+asia", "lesbian from asia"),
+        ("divine+teenager", "divine teenager"),
+        ("femdom+scat", "femdom scat"),
+        ("pfes+109", "pfes 109"),
+        ("black+wife+watch", "black wife watch"),
+        ("childhood+days+1990", "childhood days 1990"),
+        ("insertion+porn", "insertion porn"),
+        ("missbella", "missbella"),
+        ("horny+want", "horny want"),
+        ("sex+party", "sex party"),
+        ("tifa", "tifa"),
+        ("bu+bidan+rita", "bu bidan rita"),
+        ("juan+el+caballo", "juan el caballo"),
+        ("you+bet+your+wife", "you bet your wife")
+    };
+
     public static string ClampSort(string sort)
     {
         if (string.IsNullOrWhiteSpace(sort))
             return "";
         sort = sort.Trim().ToLowerInvariant();
-        return sort == "popular" ? "popular" : "";
+        return sort == "popular" || sort == "duration" || sort == "relevance" ? sort : "";
     }
 
-    public static string SortLabel(string sort)
+    public static string SortLabel(string sort, bool search = false)
     {
         sort = ClampSort(sort);
-        foreach (var x in Sorts)
+        foreach (var x in SearchSorts)
         {
             if (x.slug == sort)
                 return x.label;
+        }
+        if (!search)
+        {
+            foreach (var x in Sorts)
+            {
+                if (x.slug == sort)
+                    return x.label;
+            }
         }
         return "Mới nhất";
     }
@@ -54,7 +95,14 @@ public static class NoodleMagazineTo
         if (!string.IsNullOrWhiteSpace(search))
         {
             string q = HttpUtility.UrlEncode(search.Trim()).Replace("%20", "+");
-            return $"{host}/video/{q}?p={pg}";
+            // Trang tag/search sort bang query rieng: 0 Mới nhất / 1 Thời lượng / 2 Liên quan.
+            string s = ClampSort(sort) switch
+            {
+                "duration" => "1",
+                "relevance" => "2",
+                _ => "0"
+            };
+            return $"{host}/video/{q}?sort={s}&p={pg}";
         }
 
         sort = ClampSort(sort);
@@ -241,33 +289,54 @@ public static class NoodleMagazineTo
     {
         host = host.TrimEnd('/');
         string root = host + "/noodlemagazine";
+        bool isSearch = !string.IsNullOrWhiteSpace(search);
 
-        var res = new List<MenuItem>(2)
+        var res = new List<MenuItem>(4)
         {
             new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root }
         };
 
-        if (!string.IsNullOrWhiteSpace(search))
-            return res;
-
-        var sub = new List<MenuItem>(Sorts.Length);
-        foreach (var x in Sorts)
+        var sorts = isSearch ? SearchSorts : Sorts;
+        var sub = new List<MenuItem>(sorts.Length);
+        foreach (var x in sorts)
         {
-            string q = string.IsNullOrEmpty(x.slug) ? "" : "?sort=" + HttpUtility.UrlEncode(x.slug);
-            sub.Add(new MenuItem(x.label, root + q));
+            string url;
+            if (isSearch)
+            {
+                url = root + "?search=" + HttpUtility.UrlEncode(search.Trim());
+                if (!string.IsNullOrEmpty(x.slug))
+                    url += "&sort=" + HttpUtility.UrlEncode(x.slug);
+            }
+            else
+            {
+                url = root + (string.IsNullOrEmpty(x.slug) ? "" : "?sort=" + HttpUtility.UrlEncode(x.slug));
+            }
+            sub.Add(new MenuItem(x.label, url));
         }
         res.Add(new MenuItem()
         {
-            title = "Sắp xếp: " + SortLabel(sort),
+            title = "Sắp xếp: " + SortLabel(sort, isSearch),
             playlist_url = "submenu",
             submenu = sub
+        });
+
+        // The loai lay tu tag header/footer -> di theo search cua tag (site khong co /categories/).
+        var tags = new List<MenuItem>(Tags.Length);
+        foreach (var x in Tags)
+            tags.Add(new MenuItem(x.label, root + "?search=" + HttpUtility.UrlEncode(x.label)));
+        res.Add(new MenuItem()
+        {
+            title = "Thể loại",
+            playlist_url = "submenu",
+            submenu = tags
         });
 
         return res;
     }
 
     // ===== popup long-press =====
-    // Detail khong in the loai/dien vien -> popup chi nhom "Lien quan".
+    // Detail khong in the loai/dien vien -> "The loai" lay meta keywords (tag cua video),
+    // nhom con lai "Lien quan".
     public static PopupResult Popup(string host, string uri, string html)
     {
         if (string.IsNullOrEmpty(html))
@@ -275,6 +344,21 @@ public static class NoodleMagazineTo
 
         host = host.TrimEnd('/');
         var groups = new List<PopupGroup>();
+
+        var tags = Keywords(html);
+        if (tags.Count > 0)
+        {
+            var items = new List<PopupItem>(tags.Count);
+            foreach (string t in tags)
+            {
+                items.Add(new PopupItem
+                {
+                    title = t,
+                    url = host + "/noodlemagazine?search=" + HttpUtility.UrlEncode(t)
+                });
+            }
+            groups.Add(new PopupGroup { title = "Thể loại", items = items });
+        }
 
         if (!string.IsNullOrEmpty(uri) && HasRelated(html))
         {
@@ -294,6 +378,38 @@ public static class NoodleMagazineTo
         }
 
         return groups.Count > 0 ? new PopupResult { groups = groups } : null;
+    }
+
+    // Trang detail: khoi tag `tags-wrapper` chua link `/video/<slug>` (Latin, tag cua video).
+    // Luat menu: title phai Viet/Anh -> loc bo chip Cyrillic/CJK (meta keywords site thuong la tieng Nga).
+    static List<string> Keywords(string html)
+    {
+        var res = new List<string>();
+        int i = html.IndexOf("class=\"tags-wrapper\"", StringComparison.OrdinalIgnoreCase);
+        if (i < 0)
+            return res;
+
+        int end = html.IndexOf("class=\"box", i + 20, StringComparison.OrdinalIgnoreCase);
+        string seg = end > i ? html.Substring(i, end - i) : html.Substring(i);
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match m in Regex.Matches(seg,
+            "<a[^>]+href=\"/video/([^\"]+)\"[^>]*>(.*?)</a>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline))
+        {
+            string t = Regex.Replace(
+                HttpUtility.HtmlDecode(Regex.Replace(m.Groups[2].Value, "<[^>]+>", " ")),
+                "\\s+", " ").Trim();
+            if (t.Length == 0 || t.Length > 40 || !seen.Add(t))
+                continue;
+            // Bo chip khong phai Viet/Anh (Cyrillic, CJK, Thai, Hangul...).
+            if (Regex.IsMatch(t, "[\\p{IsCyrillic}\\p{IsCJKUnifiedIdeographs}\\p{IsHiragana}\\p{IsKatakana}\\p{IsHangulSyllables}\\p{IsThai}]"))
+                continue;
+            res.Add(t);
+            if (res.Count >= 12)
+                break;
+        }
+        return res;
     }
 
     public class PopupResult
