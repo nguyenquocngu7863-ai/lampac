@@ -1,4 +1,4 @@
-enable: true
+enable: false
 displayindex: 404
 rch_access: apk,cors
 stream_access: apk,cors
