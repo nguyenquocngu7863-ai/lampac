@@ -120,6 +120,20 @@ def origin(url):
     return f"{p.scheme}://{p.netloc}/" if p.netloc else ""
 
 
+def first_hop(url, referer=None, timeout=20):
+    """GET KHÔNG theo redirect -> (status, location). Dùng để biết player có gặp 30x không."""
+    try:
+        from curl_cffi import requests as cr
+    except Exception:
+        return 0, ""
+    h = {"referer": referer} if referer else {}
+    try:
+        r = cr.get(url, impersonate="chrome124", headers=h, timeout=timeout, allow_redirects=False)
+        return r.status_code, (r.headers.get("location") or "")
+    except Exception:
+        return 0, ""
+
+
 def is_blocked(r):
     if r is None:
         return True
@@ -1119,6 +1133,28 @@ tool tự chèn (extension_picky/allowed_segment_extensions), đừng bỏ.
         # Lampac route: smoke CHÍNH route (đo cả bước resolve + 302), không phải URL proxy sau redirect
         target = src if lampac_route(src) else str(stream_resp.url)
         sm = smoke(target, chain[-1]["referer"] if chain else args.referer)
+
+    # ---- CẢNH BÁO redirect-không-proxy (lớp lỗi CheckPorno 2026-12-04) ----
+    # Route Lampac trả URL stream KHÔNG nằm sau /proxy/ mà hop đầu là 30x:
+    # server tự theo redirect nên ffmpeg vẫn decode được, nhưng player Android có thể
+    # KHÔNG theo -> "no supported source". Đây là nghi vấn streamproxy sai -> WARN,
+    # không FAIL (bước click-check `splay` mới là bằng chứng cuối).
+    if sm is not None and lampac_route(src) and chain:
+        last = chain[-1]
+        if last.get("kind") in ("mp4", "hls"):
+            lu = last.get("url") or ""
+            lu_path = up.urlparse(lu).path
+            lu_host = up.urlparse(lu).netloc
+            src_host = up.urlparse(src).netloc
+            proxied = ("/proxy" in lu_path) and lu_host == src_host
+            if not proxied:
+                code0, loc0 = first_hop(lu, last.get("referer"))
+                if 300 <= code0 < 400:
+                    loc_host = up.urlparse(loc0).netloc or loc0[:60]
+                    sm["warns"].append(
+                        f"stream URL KHÔNG qua /proxy/ và hop đầu {code0} -> {loc_host} "
+                        "=> player Android có thể không theo redirect (no supported source); "
+                        "thử bật streamproxy = true rồi click-check")
 
     if args.save:
         d = pathlib.Path(args.save).expanduser()
