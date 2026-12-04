@@ -37,8 +37,9 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf = ModuleInvoke.Init("CheckPorno", new SisiSettings("CheckPorno", "https://checkporno.com")
         {
             displayindex = 57,
-            // mp4 tren CDN tra 200 truc tiep, khong can Referer -> khong proxy.
-            streamproxy = false
+            // get_file 302 -> chck0.vids69.com/remote_control.php; player Android khong theo
+            // duoc redirect nay ("no supported source") => bat streamproxy de Lampac fetch/serve.
+            streamproxy = true
         });
     }
 }

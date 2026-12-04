@@ -18,7 +18,7 @@ site **chưa có trong repo** (nhánh "Site Nga mới", không thuộc NextHUB).
 | `/checkporno/genres?uri=` | Thể loại · Liên quan (cache 360 s) |
 | `/checkporno/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 
-Menu **tiếng Việt**, 0 CJK/Cyrillic. `displayindex = 57`, `streamproxy = false`.
+Menu **tiếng Việt**, 0 CJK/Cyrillic. `displayindex = 57`, `streamproxy = true`.
 Chip thể loại trong popup dịch slug Nga → nhãn Việt (map `CatsFallback`); tag/diễn viên
 tên Nga **bỏ khỏi popup** để tránh Cyrillic.
 
@@ -44,9 +44,10 @@ tên Nga **bỏ khỏi popup** để tránh Cyrillic.
   `<span class="desc-label"> Теги: </span>` → link `/tags/<slug>` (tag Nga, bỏ khỏi popup).
 - Related: `id="list_videos_related_videos_items"` → cùng khung card (8–10 card).
 - Stream: `<source src=".../16776_1080.mp4">` … `_720/_480/_360/_240.mp4`,
-  bỏ `_preview.mp4`. URL mp4 trực tiếp `/get_file/2/<hash>/<a>/<b>/<id>_NNN.mp4`,
-  redirect sang `chck0.vids69.com/remote_control.php?...` — **206 `video/mp4`
-  không cần Referer** → `streamproxy = false`. `auto` = bản cao nhất có mặt.
+  bỏ `_preview.mp4`. URL mp4 `/get_file/2/<hash>/<a>/<b>/<id>_NNN.mp4`, redirect
+  sang `chck0.vids69.com/remote_control.php?...` — **206 `video/mp4`, không cần Referer**.
+  Nhưng player Android **không theo được redirect** này (log "no supported source")
+  → **`streamproxy = true`** để Lampac fetch/serve qua `/proxy/`. `auto` = bản cao nhất.
 
 ## Verify (2026-12-04)
 
