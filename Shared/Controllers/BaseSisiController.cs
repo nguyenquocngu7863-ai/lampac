@@ -27,6 +27,34 @@ public class BaseSisiController<T> : BaseController where T : BaseSettings, IClo
     static readonly IReadOnlyList<MenuItem> emptyMenu = Array.Empty<MenuItem>();
     public static readonly SisiJsonContext jsonContext = SisiJsonContext.Default;
 
+    // Lampa/SISI lay key dau tien lam URL mac dinh (modification.js). Sap cao -> thap
+    // de player mo chat luong cao nhat co; "auto" giu cuoi.
+    static readonly string[] qualityOrder = { "2160p", "1080p", "720p", "540p", "480p", "360p", "240p", "HD", "SD", "MP4", "auto" };
+
+    static IEnumerable<KeyValuePair<string, string>> OrderedQualitys(Dictionary<string, string> qualitys)
+    {
+        var used = new List<string>();
+        foreach (string want in qualityOrder)
+        {
+            foreach (var kv in qualitys)
+            {
+                if (used.Contains(kv.Key, StringComparer.OrdinalIgnoreCase))
+                    continue;
+                if (string.Equals(kv.Key, want, StringComparison.OrdinalIgnoreCase))
+                {
+                    used.Add(kv.Key);
+                    yield return kv;
+                    break;
+                }
+            }
+        }
+        foreach (var kv in qualitys)
+        {
+            if (!used.Contains(kv.Key, StringComparer.OrdinalIgnoreCase))
+                yield return kv;
+        }
+    }
+
     static readonly JsonWriterOptions jsonWriterOptions = new JsonWriterOptions
     {
         Indented = false,
@@ -459,7 +487,7 @@ public class BaseSisiController<T> : BaseController where T : BaseSettings, IClo
                     writer.WritePropertyName("qualitys"u8);
                     writer.WriteStartObject();
 
-                    foreach (var quality in pl.qualitys)
+                    foreach (var quality in OrderedQualitys(pl.qualitys))
                         writer.WriteString(quality.Key, quality.Value);
 
                     writer.WriteEndObject();
@@ -558,7 +586,7 @@ public class BaseSisiController<T> : BaseController where T : BaseSettings, IClo
             writer.WritePropertyName("qualitys"u8);
             writer.WriteStartObject();
 
-            foreach (var quality in stream_links.qualitys)
+            foreach (var quality in OrderedQualitys(stream_links.qualitys))
                 writer.WriteString(quality.Key, HostStreamProxy(quality.Value, headers_stream));
 
             writer.WriteEndObject();
@@ -570,7 +598,7 @@ public class BaseSisiController<T> : BaseController where T : BaseSettings, IClo
                 writer.WritePropertyName("qualitys_proxy"u8);
                 writer.WriteStartObject();
 
-                foreach (var quality in stream_links.qualitys)
+                foreach (var quality in OrderedQualitys(stream_links.qualitys))
                     writer.WriteString(quality.Key, HostStreamProxy(quality.Value, headers_stream, force_streamproxy: true));
 
                 writer.WriteEndObject();
