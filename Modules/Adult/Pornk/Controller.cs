@@ -136,7 +136,7 @@ public class PornkController : BaseSisiController
 
     rhubFallback:
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            ipkey($"pornk:{search}:{c}:{sort}:{pg}"), 10, async e =>
+            ipkey($"pornk2:{search}:{c}:{sort}:{pg}"), 10, async e =>
         {
             string html = await Fetch(PornkTo.Uri(init.host, search, c, sort, pg), span =>
             {
@@ -207,7 +207,7 @@ public class PornkController : BaseSisiController
             return badInitMsg;
 
     rhubFallback:
-        var cache = await InvokeCacheResult($"pornk:view:{page}", 30, jsonContext.StreamItem, async e =>
+        var cache = await InvokeCacheResult($"pornk2:view:{page}", 30, jsonContext.StreamItem, async e =>
         {
             string detail = await Fetch(PornkTo.SiteHost + page, span =>
             {
@@ -247,7 +247,7 @@ public class PornkController : BaseSisiController
             return badInitMsg;
 
     rhubFallback:
-        var cache = await InvokeCacheResult<PornkTo.PopupResult>($"pornk:info:{page}", 360, async e =>
+        var cache = await InvokeCacheResult<PornkTo.PopupResult>($"pornk2:info:{page}", 360, async e =>
         {
             string detailHtml = await Fetch(PornkTo.SiteHost + page, span =>
             {
@@ -277,7 +277,7 @@ public class PornkController : BaseSisiController
             return EmptyRel();
 
     rhubFallback:
-        var cache = await InvokeCacheResult($"pornk:rel:{page}", 180, jsonContext.ListPlaylistItem, async e =>
+        var cache = await InvokeCacheResult($"pornk2:rel:{page}", 180, jsonContext.ListPlaylistItem, async e =>
         {
             string html = await Fetch(PornkTo.SiteHost + page, span =>
             {

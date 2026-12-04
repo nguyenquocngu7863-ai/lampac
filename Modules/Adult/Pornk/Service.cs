@@ -153,7 +153,7 @@ public static class PornkTo
                 continue;
 
             string img = card.Match("<img[^>]+src=\"([^\"]+)\"");
-            string dur = card.Match("class=\"preview-duration\">\\s*([^<]{1,20}?)\\s*</span>", trim: true);
+            img = Img(img);            string dur = card.Match("class=\"preview-duration\">\\s*([^<]{1,20}?)\\s*</span>", trim: true);
             if (dur != null && dur.Length == 0)
                 dur = null;
 
@@ -162,7 +162,7 @@ public static class PornkTo
             {
                 name = HttpUtility.HtmlDecode(title.Trim()),
                 video = route + "?uri=" + HttpUtility.UrlEncode(href),
-                picture = string.IsNullOrEmpty(img) ? null : HttpUtility.HtmlDecode(img),
+                picture = string.IsNullOrEmpty(img) ? null : img,
                 time = string.IsNullOrEmpty(dur) ? null : HttpUtility.HtmlDecode(dur),
                 json = true,
                 quality = null,
@@ -170,7 +170,7 @@ public static class PornkTo
                 {
                     site = "pornk",
                     href = href,
-                    image = string.IsNullOrEmpty(img) ? null : HttpUtility.HtmlDecode(img)
+                    image = string.IsNullOrEmpty(img) ? null : img
                 }
             };
 
@@ -181,6 +181,20 @@ public static class PornkTo
         }
 
         return playlists.Count > 0 ? playlists : null;
+    }
+
+    // Site in anh dang path tuong doi (/contents/...). Phai ghep SiteHost truoc khi
+    // dua vao proxyimg, neu khong Core fetch URL tuong doi -> 404 (anh hong).
+    static string Img(string img)
+    {
+        if (string.IsNullOrEmpty(img))
+            return null;
+        img = HttpUtility.HtmlDecode(img).Trim();
+        if (img.StartsWith("//", StringComparison.Ordinal))
+            return "https:" + img;
+        if (img.StartsWith("/", StringComparison.Ordinal))
+            return SiteHost + img;
+        return img;
     }
 
     // Site khong in "pagination-last"; chi co nut "next" (a.paginator-next) khi con trang.

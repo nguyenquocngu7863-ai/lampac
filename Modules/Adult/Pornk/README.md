@@ -44,7 +44,9 @@ tiếng Việt (map slug → nhãn), slug lạ thì bỏ gạch (Latin), không 
 ## Parse
 
 - Card: `<a href="/video/<id>" class="preview">`
-  → `<img src="/contents/videos_screenshots/...jpg" alt="TEN" class="preview-image">`,
+  → `<img src="/contents/videos_screenshots/...jpg" alt="TEN" class="preview-image">`
+  (path **tương đối** → `Img()` ghép `SiteHost` trước khi đưa vào `/proxyimg/`; nếu để
+  tương đối thì Core fetch URL tương đối → 404, ảnh hỏng),
   tiêu đề `span.preview-title > em`, thời lượng `span.preview-duration` (vd `17:43`),
   rating `span.preview-rating` (`80%`).
 - Site **không in** nhãn chất lượng dạng chữ trên card → `quality = null`.
@@ -73,3 +75,10 @@ quality `null`) · vidosik `480p,720p,auto` (mp4) · genres 2 nhóm
 menu 3 dòng / 0 CJK-Cyrillic · `popup.sh pornk` **PASS** · `play.sh`
 **PHÁT ĐƯỢC** (h264 1280x720) · `check.sh` 0 error, đã deploy + `nrestart`.
 `pornk.yaml` → `enable:false`.
+
+> **2026-12-04 (ảnh hỏng):** user báo "Pornk pass video nhưng lỗi ảnh". `picture` là path
+> tương đối nên `/proxyimg/<hash>` trả **404** (Core fetch URL tương đối). Thêm `Img()` ghép
+> `SiteHost` (`//` → `https:`, `/` → host + path) và dùng chung cho `picture` + `bookmark.image`;
+> bump cache `pornk:*` → `pornk2:*` (list 10', view 30', info 360', rel 180') để bỏ entry cũ.
+> Verify: ảnh gốc site 200 `image/jpeg` 28050 B · qua `/proxyimg/` **200 image/jpeg 320x180** ·
+> vidosik 3/3 `720p,480p,auto` · `popup.sh pornk` **PASS** (2 nhóm/6 chip · rel 12/`tp=1`).
