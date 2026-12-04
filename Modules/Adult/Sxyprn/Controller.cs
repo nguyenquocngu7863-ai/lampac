@@ -379,15 +379,18 @@ public class SxyprnController : BaseSisiController
         if (string.IsNullOrEmpty(url))
             return OnError("stream_links", refresh_proxy: true);
 
-        // Tra route noi bo cua module, khong tra URL ngoai: app chi noi chuyen voi Lampac
-        // (127.0.0.1:9118). Route /sxyprn/video.mp4 -> Redirect(HostStreamProxy(...)) nen
-        // client nhan URL /proxy/<hash>.mp4 cung origin, khong phu thuoc workers.dev,
-        // khong phu thuoc fragment "#.mp4" va khong bi chan CORS/mang tren may.
+        // Tra THANG URL /proxy/<hash>.mp4 (khong qua redirect 302): mot so player native
+        // (ExoPlayer trong app) bo qua redirect cua media request -> "no supported source".
+        // Client chi thay 1 request 206 video/mp4 cung origin.
+        string proxied = HostStreamProxy(init, url);
+        if (string.IsNullOrEmpty(proxied))
+            return OnError("stream_links", refresh_proxy: true);
+
         return Json(new
         {
             qualitys = new Dictionary<string, string>()
             {
-                ["MP4"] = $"{host}/sxyprn/video.mp4?uri={HttpUtility.UrlEncode(uri)}&q=MP4"
+                ["MP4"] = proxied
             },
             recomends
         });
