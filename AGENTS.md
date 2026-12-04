@@ -35,7 +35,7 @@ Nhóm lampac (làm module / build / debug / deploy):
 - `lampac-sort` — chuẩn SORT (đổi thứ tự) vs FILTER (đổi tập), dòng 2 menu "Sắp xếp: …"
 - `lampac-build` — build, deploy, smoke test (csc shim nhanh / proot khi đổi Core/Shared)
 - `lampac-debug` — cô lập lỗi theo tầng mạng → TLS → status → parse → route → client
-- `lampac-smoke` — verify route video PHÁT ĐƯỢC thật bằng `~/lampac-native/play.sh` (không chỉ HTTP 200)
+- `lampac-smoke` — verify PHÁT ĐƯỢC thật: `splay <alias>` đi đúng đường player của app (Chrome thật → `Lampa.Player.play` → đọc `readyState/currentTime/error`), `play.sh` là tầng server
 - `lampac-deobfuscate` — giải mã player/embed: P.A.C.K.E.R, AES-128-CBC, DoodStream pass_md5, Turbo data-hash
 - `lampac-decode-offline` — **BẮT BUỘC** trước khi bắn request ra site thật: OFFLINE-FIRST, lấy 1 lượt hết dữ liệu rồi phân tích offline
 - `lampac-curl-cffi` — mẫu `curl_cffi` impersonate trên Termux (bypass Cloudflare/TLS fingerprint)
@@ -152,6 +152,14 @@ vsee <đường-dẫn-ảnh> [prompt] [--model M] [--backend coarena|nvidia|kilo
   thư viện ngoài không báo oan CS0234/CS0012. Exit 0 = sạch, 1 = có `error CS` (in ra
   dòng lỗi), 2 = thiếu môi trường. Thêm ref riêng: `REFS_EXTRA=dir1:dir2`.
   Source of truth: repo `termux-check.sh` → deploy `cp ~/lampac-clean/termux-check.sh ~/lampac-native/csc/check.sh`
+- `splay <alias> [out.png]` — verify **phát được** bằng chính player của app: mở link SISI trong
+  Chrome thật (Xvnc), lấy `qualitys` từ `/<alias>/vidosik?json=true`, gọi `Lampa.Player.play`,
+  đọc `<video>` (`readyState`/`currentTime`/`duration`/`error`), chụp ảnh player. In
+  `PLAYER DECODE DUOC` / `FAIL`, exit 0/1. Đây là mức cao nhất agent tự đo; **"phát được" trên
+  máy user vẫn cần user xác nhận**. Không thay được `play.sh` khi cần khoanh tầng server.
+  Source of truth: repo `termux-sisi-play.js` + `termux-sisi-play.sh` → deploy
+  `cp ~/lampac-clean/termux-sisi-play.{js,sh} ~/lampac-native/` (đổi tên `sisi-play.{js,sh}`)
+  + shim `ln -sf ~/lampac-native/sisi-play.sh ~/bin/splay`.
 - `~/lampac-native/popup.sh <module|alias>` — verify popup của **đúng một site** qua app
   127.0.0.1 (user chốt 2026-11-26: **không quét hàng loạt**, không có `--all`): `/<alias>/genres?uri=`
   (groups/chip hợp lệ), ngôn ngữ menu, `?rel=` (list + `plain:true` ở chip related), `?rel=&pg=2`
