@@ -391,12 +391,18 @@ public class SxyprnController : BaseSisiController
 
     async Task<string> StreamAsync(string id)
     {
-        string memKey = ipkey($"sxyprn:play:{id}");
+        string memKey = ipkey($"sxyprn:play2:{id}");
         if (hybridCache.TryGetValue(memKey, out string hit) && !string.IsNullOrEmpty(hit))
             return hit;
 
         string html = await GetTextAsync(SxyprnTo.DetailUrl(id));
         string url = SxyprnTo.StreamUrl(html ?? "", id);
+
+        // Trang post duoc tai qua worker relay -> chu ky /cdn8/<...> gan voi IP worker.
+        // Client o nha goi thang www.sxyprn.com/cdn8/... bi tu choi (200 text/html = exp,
+        // khong phai video). Boc qua relay thi Range 206 video/mp4 van chay (seek OK).
+        if (!string.IsNullOrEmpty(url))
+            url = SxyprnTo.Relay(url);
 
         if (!string.IsNullOrEmpty(url))
             hybridCache.Set(memKey, url, cacheTime(20));

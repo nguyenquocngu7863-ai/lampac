@@ -60,3 +60,15 @@ Menu: `Sắp xếp: …` (chỉ listing tag/All — site không sort ở top/vie
   worker relay (`XNHAU_RELAY`, env riêng `SXYPRN_RELAY`).
 - Verify: `/sxyprn` 30 item (tp 301), `/vidosik` trả `qualitys.MP4`.
 
+## Stream qua relay (2026-12-04) — vì sao app báo hỏng
+
+- Chữ ký `/cdn8/<b64>/...` **gắn với IP đã tải trang post**. Module tải detail qua worker
+  relay ⇒ path thuộc IP worker; client ở nhà gọi thẳng `www.sxyprn.com/cdn8/...` bị từ chối
+  bằng **200 `text/html` 10 byte** (đúng bằng `exp` trong path), không phải video.
+- Vì vậy `StreamAsync` bọc URL stream qua `SxyprnTo.Relay()`: client → worker → `www.sxyprn.com`
+  → 302 `c8.trafficdeposit.com`. Worker trả **206 `video/mp4` + `content-range`** (seek OK,
+  chỉ tải phần cần), nên vẫn giữ `streamproxy = false`.
+- Cache `sxyprn:play:{id}` → `sxyprn:play2:{id}` (20') để bỏ URL trực tiếp cũ.
+- Verify: 2 video → 206 `video/mp4` (`0-2047/1071554626`, `…/422837687`) · `ffprobe` h264
+  1280x720 / 3815 s · `ffmpeg -ss 0 -t 3` exit 0 · `popup.sh sxyprn` **PASS**.
+
