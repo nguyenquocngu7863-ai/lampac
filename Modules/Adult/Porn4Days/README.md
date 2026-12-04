@@ -44,8 +44,9 @@ Menu **tiếng Việt**, 0 CJK/Cyrillic. Đang tìm kiếm → menu chỉ còn "
   (vd `32:37`), studio `span.video-badge.left`.
 - Site **không in** nhãn chất lượng dạng chữ trên card → `quality = null`.
 - Detail: JSON-LD `"contentUrl": "https://video.amateur4days.com/hls/local/<hash>/playlist.m3u8"`.
-- Detail info: `Pornstars` (`search/?s=<Name>`), `Tags` (`search/?s=<Name>`).
-  Related sau marker `Related Movies`.
+- Detail info: `Pornstars` (`search/?s=<Name>`), `Tags` (`search/?s=<Name>`). Parser cắt
+  đúng ranh giới row (tới label `fw-bold">` kế tiếp) — nếu lấy cửa sổ cố định sẽ tràn
+  sang khối `Tags` và chip category bị gắn nhầm nhóm **Diễn viên**. Related sau marker `Related Movies`.
 
 ## Stream (đo 2026-12-04)
 
@@ -61,7 +62,7 @@ home 24/`tp=3312` · pg2 24/`tp=3312` (0 trùng) · popular 24/`tp=1561` + pg2 �
 category `Anal` 24/`tp=469` + pg2 · `Big Ass` 24/`tp=1995` · search milf 24/`tp=417`
 + pg2 (0 trùng) · sort rác → home · trang vượt cuối `pg=99999` → 200 rỗng ·
 detail 1 video (time `32:37`, quality `null`) · vidosik `auto` (m3u8) · genres
-3 nhóm (Diễn viên 7 · Thẻ 4 · Liên quan 1) · rel 8/`tp=1`, pg2 rỗng ·
+3 nhóm (Diễn viên 3 · Thẻ 4 · Liên quan 1) · rel 8/`tp=1`, pg2 rỗng ·
 uri rác → 503 (không 500) · menu 4 dòng / 0 CJK-Cyrillic · `popup.sh porn4days`
 **PASS** · `play.sh` **PHÁT ĐƯỢC** (h264 854x480) · `check.sh` 0 error, đã deploy
 + `nrestart`. `porn4days.yaml` → `enable:false`.

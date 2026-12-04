@@ -417,9 +417,11 @@ public static class Porn4DaysTo
         if (i < 0)
             return items;
 
-        int end = html.IndexOf("</div>", i + 20, StringComparison.OrdinalIgnoreCase);
-        // Lay toi cuoi khoi container (chua nhieu </div>); gioi han 2500 ky tu la du.
-        string seg = html.Substring(i, Math.Min(2500, html.Length - i));
+        // Cat dung row info: label ke tiep (fw-bold">) hoac toi da 2500 ky tu. Khong lay
+        // window co dinh vi se tran sang khoi Tags -> chip category bi gan nham "Dien vien".
+        int nextLabel = html.IndexOf("fw-bold\">", i + 10, StringComparison.OrdinalIgnoreCase);
+        int segLen = nextLabel > i ? nextLabel - i : Math.Min(2500, html.Length - i);
+        string seg = html.Substring(i, segLen);
 
         foreach (Match m in Regex.Matches(seg,
             "<a href=\"search/\\?s=([^\"]+)\"[^>]*>\\s*([^<]{1,60}?)\\s*</a>",
