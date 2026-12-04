@@ -3,6 +3,10 @@
 Nguồn: `https://crocotube.com` — KVS/Porntex tube (Nga/EN), HTML server-side, ~60 card/trang.
 Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/crocotube.yaml` (yaml giữ lại, `enable:false`).
 
+> ⛔ **ĐÃ TẮT (2026-12-04)** — user test app: site **phát hiện và chặn stream**, clip hiện
+> cảnh báo "lên web chính thức xem"; site chỉ có clip ngắn, user không dùng. Giữ code làm
+> tham chiếu, `manifest.json` để `enable: false` nên không còn xuất hiện trong `/sisi`.
+
 ## Route
 
 | route | ghi chú |
