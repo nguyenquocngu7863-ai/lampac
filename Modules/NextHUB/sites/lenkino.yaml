@@ -1,4 +1,4 @@
-enable: true
+enable: false
 displayindex: 224
 displayname: Lenkino
 rch_access: apk,cors
