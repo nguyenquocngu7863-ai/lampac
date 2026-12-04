@@ -37,8 +37,14 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf = ModuleInvoke.Init("HellPorno", new SisiSettings("HellPorno", "https://hellporno.com")
         {
             displayindex = 46,
-            // Stream la mp4 truc tiep tren cung host, khong can Referer -> khong proxy.
-            streamproxy = false
+            // get_file 302: khong Referer -> oops.hellporno.com/hp-plug.mp4 (clip quang cao);
+            // co Referer/Origin -> vids.hellporno.com -> ahcdn 206 video/mp4. Player Android
+            // khong tu gan header, nen bat streamproxy de Lampac fetch/serve.
+            streamproxy = true,
+            headers_stream = HeadersModel.Init(Http.defaultFullHeaders,
+                ("Referer", "https://hellporno.com/"),
+                ("Origin", "https://hellporno.com")
+            ).ToDictionary()
         });
     }
 }

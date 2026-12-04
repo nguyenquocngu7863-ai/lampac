@@ -12,7 +12,7 @@ Module tự làm (nhóm A tĩnh), port từ `Modules/NextHUB/sites/hellporno.yam
 | `/hellporno?c=<slug>` | thể loại; thêm `&pg=N` |
 | `/hellporno?search=<q>` | tìm kiếm, `&pg=N` |
 | `/hellporno?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/hellporno/menu` | Tìm kiếm · Thể loại (động, chia lô 50) |
+| `/hellporno/menu` | Tìm kiếm · Thể loại (động, **một** mục 104) |
 | `/hellporno/genres?uri=` | Diễn viên · Thể loại · Liên quan (cache 360 s) |
 | `/hellporno/vidosik?uri=` | `{qualitys, qualitys_proxy, recomends}`; `related=true` → list `tp=1` |
 
@@ -42,9 +42,13 @@ Menu **tiếng Việt**, 0 CJK/Cyrillic.
 
 ## Stream (đo 2026-12-04)
 
-- Detail `kt_player` có 3 `<source … title="360p|720p|1080p" type="video/mp4">`
-  → `qualitys = {360p, 720p, 1080p, auto}` (`auto` = cao nhất).
-- Tải trực tiếp **206 video/mp4, không cần Referer** ⇒ `streamproxy=false`, không cần Chromium.
+- Detail `kt_player` có `<source … title="360p|720p|1080p" type="video/mp4">`
+  → `qualitys = {1080p, 720p, 360p, auto}` **thứ tự cao → thấp** (`auto` = cao nhất);
+  Lampa lấy key đầu làm mặc định nên player mở **720p/1080p** thay vì 360p.
+- **`streamproxy = true` + `headers_stream` Referer/Origin**: tải trực tiếp **không Referer**
+  → 302 sang `oops.hellporno.com/hp-plug.mp4` (clip quảng cáo, không phải phim); có
+  Referer/Origin → 302 `vids.hellporno.com` → ahcdn **206 video/mp4**. Player Android không
+  tự gắn header ⇒ proxy để Lampac fetch/serve.
 - `play.sh` chọn `auto` → redirect sang `*.ahcdn.com/.../hp-plug.mp4`, decode h264 1280x720 OK.
 
 ## Verify (2026-12-04)
@@ -52,5 +56,5 @@ Menu **tiếng Việt**, 0 CJK/Cyrillic.
 home 60/`tp=4857` · pg2 60 (`tp=4857`, 3 card lặp do site tự lặp href) · cat anal 60/`tp=579`
 + pg2 60 (0 trùng) · search milf 60/`tp=994` + pg2 60 (1 card lặp do site) · uri rác → home
 (không 500) · genres 3 nhóm (Diễn viên 1 · Thể loại 12 · Liên quan) · rel 24/`tp=1`, pg2 rỗng ·
-menu 4 dòng / 104 thể loại / 0 CJK-Cyrillic · `popup.sh hellporno` **PASS** ·
+menu 3 dòng / **1** mục Thể loại (104) / 0 CJK-Cyrillic · qualitys `720p,360p,auto` (720p mặc định) · proxy ffprobe **720p 1278x720** + **360p 640x360** (h264) · `popup.sh hellporno` **PASS** ·
 `play.sh` **PHÁT ĐƯỢC** (h264 1280x720, decode 5s đầu/cuối OK) · `check.sh` 0 error.
