@@ -100,6 +100,22 @@ else
   rc=1
 fi
 
+# 6. shared-service.js hardcode '/usr/bin/env' khi spawn service OpenCode; Termux
+#    không có /usr → spawn ENOENT → "Failed to start OpenCode: Failed to start
+#    server" (UI báo "OpenCode isn't answering"). Vá sang $PREFIX/bin/env; npm
+#    update ghi đè file nên phải vá lại mỗi lần.
+SHARED="$PKG/build/server/lib/opencode/shared-service.js"
+if [ -f "$SHARED" ]; then
+  if grep -q "command: \['/usr/bin/env'" "$SHARED"; then
+    sed -i "s|command: \['/usr/bin/env'|command: [process.env.PREFIX ? path.join(process.env.PREFIX, 'bin', 'env') : '/usr/bin/env'|" "$SHARED"
+    echo "fixed: shared-service.js → $ENV_BIN (Termux không có /usr/bin/env)"
+  else
+    echo "ok: shared-service.js đã trỏ env đúng"
+  fi
+else
+  echo "WARN: không thấy $SHARED (bản OpenChamber này có thể đổi cấu trúc)" >&2
+fi
+
 echo
 echo "xong (rc=$rc). Nhớ restart để chạy bản mới: openchamber restart"
 exit "$rc"
