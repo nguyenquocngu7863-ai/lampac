@@ -114,7 +114,7 @@ public class NoodleMagazineController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("noodlemagazine")]
-    async public Task<ActionResult> Index(string search, int pg = 1, string sort = null, string rel = null)
+    async public Task<ActionResult> Index(string search, int pg = 1, string sort = null, string view = null, string rel = null)
     {
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
@@ -129,15 +129,16 @@ public class NoodleMagazineController : BaseSisiController
         if (pg < 1) pg = 1;
 
         sort = NoodleMagazineTo.ClampSort(sort);
+        view = NoodleMagazineTo.ClampView(view);
         bool isSearch = !string.IsNullOrWhiteSpace(search);
 
-        var menuTask = MenuAsync(search, sort);
+        var menuTask = MenuAsync(search, sort, view);
 
     rhubFallback:
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            ipkey($"noodlemagazine:{search}:{sort}:{pg}"), 10, async e =>
+            ipkey($"noodlemagazine:{search}:{sort}:{view}:{pg}"), 10, async e =>
         {
-            string html = await Fetch(NoodleMagazineTo.Uri(init.host, search, pg, sort), span =>
+            string html = await Fetch(NoodleMagazineTo.Uri(init.host, search, pg, sort, view), span =>
             {
                 string t = span.ToString();
                 return t.Contains("item_link") ? t : null;
@@ -171,12 +172,12 @@ public class NoodleMagazineController : BaseSisiController
     [Route("noodlemagazine/menu")]
     async public Task<ActionResult> Menu()
     {
-        return Json(await MenuAsync(null, null));
+        return Json(await MenuAsync(null, null, null));
     }
 
-    async Task<List<MenuItem>> MenuAsync(string search, string sort)
+    async Task<List<MenuItem>> MenuAsync(string search, string sort, string view)
     {
-        var res = NoodleMagazineTo.MenuHead(host, search, sort);
+        var res = NoodleMagazineTo.MenuHead(host, search, sort, view);
         res.AddRange(await MenuBaseAsync());
         return res;
     }
@@ -288,7 +289,7 @@ public class NoodleMagazineController : BaseSisiController
             goto rhubFallback;
         if (!cache.IsSuccess)
             return EmptyRel();
-        return PlaylistResult(cache, await MenuAsync(null, null), total_pages: 1);
+        return PlaylistResult(cache, await MenuAsync(null, null, null), total_pages: 1);
     }
 
     ActionResult EmptyRel()

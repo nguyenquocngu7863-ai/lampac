@@ -55,6 +55,43 @@ public static class NoodleMagazineTo
         ("you+bet+your+wife", "you bet your wife")
     };
 
+    // Cac row "trending/explore" that tren trang chu (khong phai sort): slug -> path + nhan Viet.
+    public static readonly (string slug, string label, string path)[] Views =
+    {
+        ("", "Mới nhất", ""),
+        ("trending", "Thịnh hành", "/popular/trending"),
+        ("explore", "Khám phá", "/home?range=explore"),
+        ("now", "Đang xem", "/now"),
+        ("recent", "Gần đây", "/home?range=recent"),
+        ("day", "Hôm nay", "/home?range=day"),
+        ("week", "Tuần này", "/home?range=week"),
+        ("month", "Tháng này", "/home?range=month")
+    };
+
+    public static string ClampView(string view)
+    {
+        if (string.IsNullOrWhiteSpace(view))
+            return "";
+        view = view.Trim().ToLowerInvariant();
+        foreach (var x in Views)
+        {
+            if (x.slug == view)
+                return x.slug;
+        }
+        return "";
+    }
+
+    public static string ViewLabel(string view)
+    {
+        view = ClampView(view);
+        foreach (var x in Views)
+        {
+            if (x.slug == view)
+                return x.label;
+        }
+        return "Mới nhất";
+    }
+
     public static string ClampSort(string sort)
     {
         if (string.IsNullOrWhiteSpace(sort))
@@ -86,7 +123,7 @@ public static class NoodleMagazineTo
     //   home:    "/" ; "/home?p={N}"
     //   sort:    "/popular/week?p={N}"
     //   search:  "/video/{q}?p={N}"
-    public static string Uri(string host, string search, int pg, string sort)
+    public static string Uri(string host, string search, int pg, string sort, string view = null)
     {
         if (string.IsNullOrEmpty(host))
             host = SiteHost;
@@ -103,6 +140,19 @@ public static class NoodleMagazineTo
                 _ => "0"
             };
             return $"{host}/video/{q}?sort={s}&p={pg}";
+        }
+
+        // Row "trending/explore" tren trang chu: path rieng, khong phai sort. View thang sort.
+        view = ClampView(view);
+        if (view.Length > 0)
+        {
+            foreach (var x in Views)
+            {
+                if (x.slug != view)
+                    continue;
+                string sep = x.path.Contains('?') ? "&" : "?";
+                return host + x.path + (pg > 1 ? sep + "p=" + pg : "");
+            }
         }
 
         sort = ClampSort(sort);
@@ -285,16 +335,34 @@ public static class NoodleMagazineTo
     }
 
     // ===== menu =====
-    public static List<MenuItem> MenuHead(string host, string search, string sort)
+    public static List<MenuItem> MenuHead(string host, string search, string sort, string view = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/noodlemagazine";
         bool isSearch = !string.IsNullOrWhiteSpace(search);
 
-        var res = new List<MenuItem>(4)
+        var res = new List<MenuItem>(5)
         {
             new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root }
         };
+
+        if (isSearch)
+            return res;
+
+        // Row "trending/explore" cua trang chu (khong phai sort).
+        view = ClampView(view);
+        var views = new List<MenuItem>(Views.Length);
+        foreach (var x in Views)
+        {
+            string url = root + (x.slug.Length == 0 ? "" : "?view=" + HttpUtility.UrlEncode(x.slug));
+            views.Add(new MenuItem(x.label, url));
+        }
+        res.Add(new MenuItem()
+        {
+            title = "Danh sách: " + ViewLabel(view),
+            playlist_url = "submenu",
+            submenu = views
+        });
 
         var sorts = isSearch ? SearchSorts : Sorts;
         var sub = new List<MenuItem>(sorts.Length);
