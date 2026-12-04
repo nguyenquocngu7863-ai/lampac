@@ -391,7 +391,7 @@ public class SxyprnController : BaseSisiController
 
     async Task<string> StreamAsync(string id)
     {
-        string memKey = ipkey($"sxyprn:play2:{id}");
+        string memKey = ipkey($"sxyprn:play3:{id}");
         if (hybridCache.TryGetValue(memKey, out string hit) && !string.IsNullOrEmpty(hit))
             return hit;
 
@@ -403,6 +403,12 @@ public class SxyprnController : BaseSisiController
         // khong phai video). Boc qua relay thi Range 206 video/mp4 van chay (seek OK).
         if (!string.IsNullOrEmpty(url))
             url = SxyprnTo.Relay(url);
+
+        // Path ket thuc ".vid" -> player (Video.js/Lampa) khong map duoc MIME nen bao
+        // "no supported source". Them fragment "#.mp4" de client phan loai la MP4;
+        // fragment khong duoc gui len server nen request/relay khong doi.
+        if (!string.IsNullOrEmpty(url) && url.IndexOf("#.mp4", StringComparison.OrdinalIgnoreCase) < 0)
+            url += "#.mp4";
 
         if (!string.IsNullOrEmpty(url))
             hybridCache.Set(memKey, url, cacheTime(20));

@@ -69,6 +69,11 @@ Menu: `Sắp xếp: …` (chỉ listing tag/All — site không sort ở top/vie
   → 302 `c8.trafficdeposit.com`. Worker trả **206 `video/mp4` + `content-range`** (seek OK,
   chỉ tải phần cần), nên vẫn giữ `streamproxy = false`.
 - Cache `sxyprn:play:{id}` → `sxyprn:play2:{id}` (20') để bỏ URL trực tiếp cũ.
+- Path kết thúc `.vid` ⇒ player trong app (Video.js/Lampa) không map được MIME và báo
+  *"Failed to load because no supported source was found"* dù server trả `206 video/mp4`.
+  Vì vậy URL trả về có thêm fragment **`#.mp4`** (fragment không gửi lên server, chỉ để
+  client phân loại) — cùng mẹo `#.m3u8` ở `PerfektDamen`/`Av01`. Cache → `sxyprn:play3:{id}`.
 - Verify: 2 video → 206 `video/mp4` (`0-2047/1071554626`, `…/422837687`) · `ffprobe` h264
-  1280x720 / 3815 s · `ffmpeg -ss 0 -t 3` exit 0 · `popup.sh sxyprn` **PASS**.
+  1280x720 / 3815 s · `ffmpeg -ss 0 -t 3` exit 0 · `popup.sh sxyprn` **PASS** ·
+  post từ log app (`678854e2dcdb7`) → URL `…vid#.mp4`, ffprobe `mov,mp4` 1280x720 / 1745 s.
 
