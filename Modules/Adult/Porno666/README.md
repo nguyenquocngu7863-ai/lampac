@@ -74,4 +74,6 @@ nên `qualitys` trả URL `/proxy/...`. Thứ tự key: `720p`, `360p`, `auto` (
 | `splay porno666` | **PLAYER DECODE DUOC** — `readyState=4`, `currentTime` chạy, `duration=2354`, `err=null` |
 | `check.sh` | 0 error |
 
+**User test app 2026-12-04: PHÁT ĐƯỢC ✅.**
+
 `PLAYER DECODE DUOC` là mức agent tự đo (player web); "phát được" trên máy user vẫn cần user xác nhận.
