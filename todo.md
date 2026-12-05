@@ -165,7 +165,13 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
 - [x] Batch 2: `gayporntube`, `hellporno`, `jopaonline`, `lenkino`, `lenporno` — **gayporntube ✅ · hellporno ✅ · jopaonline ✅ · lenkino ✅ · lenporno ✅**
 - [x] Batch 3: `noodlemagazine`, `perfektdamen`, `porn4days`, `pornk`, `porno365` — **noodlemagazine ✅ · perfektdamen ✅ · porn4days ✅ · pornk ✅ · porno365 ✅**
 - [x] Batch 4: `porno666` ✅, `pornoakt` ✅, `pornobolt` ✅, `pornobriz` ✅, `pornokaef` ✅
-- [ ] Batch 5: `sexxxxhub`, `uporno`, `veporn`
+- [ ] Batch 5: `uporno`, `veporn`
+  - [x] **Sexxxxhub** (`sexxxxhub.com`, KVS) — xong 2026-12-05: home 30/`tp=331` · pg2 30 ·
+        `top-rated`/`most-popular` 25/`tp=397` · `c=pregnant` 25/`tp=3` · `search=milf` 25/`tp=120`
+        (cả hai phân trang bằng AJAX block) · vidosik `auto` + 10 recomends · genres 2 nhóm/35 chip ·
+        rel 10, rel pg2 rỗng · menu 0 CJK/Cyrillic · `popup.sh` PASS · `splay` giải mã được
+        (`rs=4`, `t=6.0s`, `d=1252`). Bug đã sửa: `qualitys[null]` khi detail thiếu `video_url_text`
+        → HTTP 500, fallback key `auto`; video_url 302 → `streamproxy=true`.
   - [x] **Rusvideos** (`rusvideos.org`, theme rusvideos) — xong 2026-12-05: home 44/`tp=704` ·
         pg2 42 · `sort=popularnoe` 52 · `c=zrelye` 42/`tp=66` · `search=milf` 42/`tp=64` ·
         vidosik `auto` URL `/proxy/...` + 22 recomends · genres 2 nhóm/13 chip · rel 22,
