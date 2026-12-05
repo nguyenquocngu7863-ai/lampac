@@ -165,7 +165,13 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
 - [x] Batch 2: `gayporntube`, `hellporno`, `jopaonline`, `lenkino`, `lenporno` — **gayporntube ✅ · hellporno ✅ · jopaonline ✅ · lenkino ✅ · lenporno ✅**
 - [x] Batch 3: `noodlemagazine`, `perfektdamen`, `porn4days`, `pornk`, `porno365` — **noodlemagazine ✅ · perfektdamen ✅ · porn4days ✅ · pornk ✅ · porno365 ✅**
 - [x] Batch 4: `porno666` ✅, `pornoakt` ✅, `pornobolt` ✅, `pornobriz` ✅, `pornokaef` ✅
-- [ ] Batch 5: `uporno`, `veporn`
+- [ ] Batch 5: `veporn`
+  - [x] **Uporno** (`www.uporno.xxx`, KVS) — xong 2026-12-05: home 20 · pg2 20 · `top-rated` 20 ·
+        `c=milf` 16/16 · `search=milf` 20/20 (trang 2 dùng AJAX block; friendly `/search/q/2/` = 404) ·
+        vidosik `auto` + 16 recomends · genres 2 nhóm/15 chip · rel 16, rel pg2 rỗng · menu 0 CJK/Cyrillic ·
+        `popup.sh` PASS · `splay` giải mã được (`rs=4`, `t=8.1s`, `d=660`). Bug đã sửa: card href là
+        `/te3/o.php?...&u=<url>` phải bóc `u`; CDN đòi Referer ở cả 2 hop và `/proxy` mất header khi
+        follow 302 → module tự resolve 302 (Range 0-0) rồi trả URL CDN cuối; `streamproxy=true`.
   - [x] **Sexxxxhub** (`sexxxxhub.com`, KVS) — xong 2026-12-05: home 30/`tp=331` · pg2 30 ·
         `top-rated`/`most-popular` 25/`tp=397` · `c=pregnant` 25/`tp=3` · `search=milf` 25/`tp=120`
         (cả hai phân trang bằng AJAX block) · vidosik `auto` + 10 recomends · genres 2 nhóm/35 chip ·
