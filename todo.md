@@ -165,7 +165,13 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
 - [x] Batch 2: `gayporntube`, `hellporno`, `jopaonline`, `lenkino`, `lenporno` — **gayporntube ✅ · hellporno ✅ · jopaonline ✅ · lenkino ✅ · lenporno ✅**
 - [x] Batch 3: `noodlemagazine`, `perfektdamen`, `porn4days`, `pornk`, `porno365` — **noodlemagazine ✅ · perfektdamen ✅ · porn4days ✅ · pornk ✅ · porno365 ✅**
 - [x] Batch 4: `porno666` ✅, `pornoakt` ✅, `pornobolt` ✅, `pornobriz` ✅, `pornokaef` ✅
-- [ ] Batch 5: `rusvideos`, `sexxxxhub`, `uporno`, `veporn`
+- [ ] Batch 5: `sexxxxhub`, `uporno`, `veporn`
+  - [x] **Rusvideos** (`rusvideos.org`, theme rusvideos) — xong 2026-12-05: home 44/`tp=704` ·
+        pg2 42 · `sort=popularnoe` 52 · `c=zrelye` 42/`tp=66` · `search=milf` 42/`tp=64` ·
+        vidosik `auto` URL `/proxy/...` + 22 recomends · genres 2 nhóm/13 chip · rel 22,
+        rel pg2 rỗng · menu 0 CJK/Cyrillic · `popup.sh` PASS · `splay` giải mã được
+        (`rs=4`, `t=7.7s`, `d=1039`). Bug đã sửa: regex href phải cho path tương đối
+        (`/rolik/...`), không đòi tiền tố; Playerjs `file:` 302 → `streamproxy=true`.
   - [x] **Pornve** (`pornve.com`, KVS theme pornve) — xong 2026-12-05: home 20/`tp=16353` ·
         pg2 20 (0 trùng) · `top-rated`/`most-popular` pg1..3 20/`tp=16354` (0 trùng) ·
         `c=milf` pg1/2 20/`tp=1645` · search milf 20/`tp=300` · `m=63372` 2 item ·
