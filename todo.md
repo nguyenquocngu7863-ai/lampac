@@ -165,7 +165,13 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
 - [x] Batch 2: `gayporntube`, `hellporno`, `jopaonline`, `lenkino`, `lenporno` — **gayporntube ✅ · hellporno ✅ · jopaonline ✅ · lenkino ✅ · lenporno ✅**
 - [x] Batch 3: `noodlemagazine`, `perfektdamen`, `porn4days`, `pornk`, `porno365` — **noodlemagazine ✅ · perfektdamen ✅ · porn4days ✅ · pornk ✅ · porno365 ✅**
 - [x] Batch 4: `porno666` ✅, `pornoakt` ✅, `pornobolt` ✅, `pornobriz` ✅, `pornokaef` ✅
-- [ ] Batch 5: `veporn`
+- [x] Batch 5: `pornve`, `rusvideos`, `sexxxxhub`, `uporno`, `veporn` (5/5)
+  - [x] **Veporn** (`veporn.com`, Next.js) — xong 2026-12-05: home 24 · `c=milf` 24 · `search=milf` 24 ·
+        `total_pages=1` (site không phân trang, không sort) · vidosik `auto` + 10 recomends (sidebar Related) ·
+        genres 2 nhóm/6 chip · rel 10, rel pg2 rỗng · SSRF uri rác → 0 nhóm · menu 0 CJK/Cyrillic ·
+        `popup.sh` PASS · `splay` giải mã được (`rs=4`, `t=9.5s`, `d=533`). Bug đã sửa: marker
+        `class="group block"` nằm trên thẻ `<a>` nên regex `href` phải bỏ tiền tố `<a`; stream
+        `cdn.veporn.com` trả 206 trực tiếp (không 302), vẫn để `streamproxy=true`.
   - [x] **Uporno** (`www.uporno.xxx`, KVS) — xong 2026-12-05: home 20 · pg2 20 · `top-rated` 20 ·
         `c=milf` 16/16 · `search=milf` 20/20 (trang 2 dùng AJAX block; friendly `/search/q/2/` = 404) ·
         vidosik `auto` + 16 recomends · genres 2 nhóm/15 chip · rel 16, rel pg2 rỗng · menu 0 CJK/Cyrillic ·

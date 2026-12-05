@@ -1,4 +1,4 @@
-enable: true
+enable: false
 displayindex: 220
 displayname: Veporn
 rch_access: apk,cors
