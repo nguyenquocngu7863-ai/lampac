@@ -165,7 +165,14 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
 - [x] Batch 2: `gayporntube`, `hellporno`, `jopaonline`, `lenkino`, `lenporno` — **gayporntube ✅ · hellporno ✅ · jopaonline ✅ · lenkino ✅ · lenporno ✅**
 - [x] Batch 3: `noodlemagazine`, `perfektdamen`, `porn4days`, `pornk`, `porno365` — **noodlemagazine ✅ · perfektdamen ✅ · porn4days ✅ · pornk ✅ · porno365 ✅**
 - [x] Batch 4: `porno666` ✅, `pornoakt` ✅, `pornobolt` ✅, `pornobriz` ✅, `pornokaef` ✅
-- [ ] Batch 5: `pornve`, `rusvideos`, `sexxxxhub`, `uporno`, `veporn`
+- [ ] Batch 5: `rusvideos`, `sexxxxhub`, `uporno`, `veporn`
+  - [x] **Pornve** (`pornve.com`, KVS theme pornve) — xong 2026-12-05: home 20/`tp=16353` ·
+        pg2 20 (0 trùng) · `top-rated`/`most-popular` pg1..3 20/`tp=16354` (0 trùng) ·
+        `c=milf` pg1/2 20/`tp=1645` · search milf 20/`tp=300` · `m=63372` 2 item ·
+        genres 2 nhóm/2 chip · rel 12, rel pg2 rỗng · uri rác → rỗng · menu 0 CJK/Cyrillic ·
+        `popup.sh` PASS · `splay` giải mã được (`rs=4`, `t=7.1s`, `d=932`). Bug đã sửa:
+        sort phải dùng `/{sort}/all_time/{pg}/` (dạng `/{sort}/{pg}/` ra bộ lọc khác, `tp` sai);
+        `video_url` + `video_alt_url` 302 → `streamproxy=true`.
 - [ ] Batch 6: `watchporn`, `xozilla`, `xxxperevod`, `youjizz`, `24video`
 
 ### Phase 2 — Nhóm B iframe/API/bindingToIP
