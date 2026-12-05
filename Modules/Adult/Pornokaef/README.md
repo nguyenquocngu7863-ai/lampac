@@ -74,4 +74,10 @@ Ghi chú vận hành: lần đầu `?pg=2` trả rỗng do cache 10 phút giữ 
 điều kiện parse `media-obj` (copy từ Pornobolt). Sau khi sửa điều kiện sang `video-container`
 và đổi khoá cache, trang 2 trả đúng 48 item.
 
+Hệ quả phía app: khi trang 2 trả `list: []`, SISI không tiến được trang nên vẫn hiển thị/retry
+trang cũ → nhìn như "lặp trang 1". Cache rỗng hết hạn (10 phút) là hết lặp. Đo lại 2026-12-05:
+`pg=1..6` = 288 video, **0 trùng** giữa mọi cặp trang; mở đúng đường app (Chrome + `SISI/plugins/sisi.js`):
+trang 1 = 48, cuộn xuống nối thêm 48 item khác (0 trùng). Lưu ý: module chỉ đọc tham số `pg`
+(không phải `page`) — client gọi `?page=2` sẽ nhận lại trang 1.
+
 `PLAYER DECODE DUOC` là mức agent tự đo. "Phát được" trên máy user vẫn cần user xác nhận.
