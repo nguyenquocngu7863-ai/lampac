@@ -80,4 +80,6 @@ trang cũ → nhìn như "lặp trang 1". Cache rỗng hết hạn (10 phút) l�
 trang 1 = 48, cuộn xuống nối thêm 48 item khác (0 trùng). Lưu ý: module chỉ đọc tham số `pg`
 (không phải `page`) — client gọi `?page=2` sẽ nhận lại trang 1.
 
+**User test app 2026-12-05: PHÁT ĐƯỢC ✅** (phân trang cũng hết lặp sau khi cache rỗng hết hạn).
+
 `PLAYER DECODE DUOC` là mức agent tự đo. "Phát được" trên máy user vẫn cần user xác nhận.

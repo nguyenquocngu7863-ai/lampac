@@ -77,4 +77,6 @@ nên `streamproxy = true` (`qualitys` trả `/proxy/...`).
 | `splay pornobriz` | **PLAYER DECODE DUOC** — `rs=4`, `err=null` (ảnh intro "Family Strokes") |
 | `check.sh` | 0 error |
 
+**User test app 2026-12-05: PHÁT ĐƯỢC ✅.**
+
 `PLAYER DECODE DUOC` là mức agent tự đo. "Phát được" trên máy user vẫn cần user xác nhận.
