@@ -61,3 +61,9 @@ Còn lại (tuỳ nhu cầu): search (site không có API), segment gay/trans/co
 - `per_page` tối đa ~100 (site dùng 100). Thumbnail host `imagetransform.icfcdn.com`
   có thể chặn Referer → cần `headers_image`.
 - Không dùng link affiliate trong URL user đưa (`?linkId=...`), chỉ dùng domain gốc.
+
+## Tắt 2026-12-06
+
+- `manifest.json`: `"enable": false` (bật lại = true + `lampac nreload SinParty`).
+- Lý do: site ít phòng/ít view (đa số 1-8 người xem), trùng chủ đề Stripchat/Chaturbamate nhưng kém hơn.
+- Bài học chi tiết: xem README §"Bài học".
