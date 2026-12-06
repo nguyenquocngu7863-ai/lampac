@@ -7,6 +7,8 @@ using Shared.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -53,7 +55,7 @@ public class SinPartyController : BaseSisiController
     {
         string last = null;
 
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 7; i++)
         {
             string json = await GetText(url + (i > 0 ? "&_r=" + Random.Shared.Next(1000, 9999) : ""));
             if (SpTo.IsOffline(json))
@@ -67,6 +69,68 @@ public class SinPartyController : BaseSisiController
         }
 
         return last;
+    }
+
+    // Schema ctr_fixed_v1 khong co "viewers" -> doc "viewCount" tu manifest ICF cua tung model.
+    // Chi goi cho card thieu viewers, toi da 6 request song song, cache 1 phut.
+    static readonly SemaphoreSlim ViewerGate = new SemaphoreSlim(6);
+
+    async Task<Dictionary<string, int>> ViewersAsync(string json)
+    {
+        var res = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var nicks = new List<string>();
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("data", out var data) &&
+                data.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var it in items.EnumerateArray())
+                {
+                    if (it.TryGetProperty("viewers", out var v) && v.ValueKind == JsonValueKind.Number)
+                        continue;
+
+                    if (it.TryGetProperty("Nickname", out var n) && n.ValueKind == JsonValueKind.String)
+                    {
+                        string nick = n.GetString();
+                        if (!string.IsNullOrEmpty(nick) && !nicks.Contains(nick))
+                            nicks.Add(nick);
+                    }
+                }
+            }
+        }
+        catch { }
+
+        if (nicks.Count == 0)
+            return res;
+
+        var tasks = nicks.Select(async nick =>
+        {
+            await ViewerGate.WaitAsync();
+            try
+            {
+                string key = ipkey($"sinparty:vc:{nick}");
+                if (hybridCache.TryGetValue(key, out int hit) && hit > 0)
+                {
+                    lock (res) res[nick] = hit;
+                    return;
+                }
+
+                string m = await GetText(SpTo.IcfManifest + HttpUtility.UrlEncode(nick) + ".json");
+                int vc = SpTo.ManifestViewers(m);
+                if (vc > 0)
+                {
+                    lock (res) res[nick] = vc;
+                    hybridCache.Set(key, vc, cacheTime(1));
+                }
+            }
+            catch { }
+            finally { ViewerGate.Release(); }
+        });
+
+        await Task.WhenAll(tasks);
+        return res;
     }
 
     // ================= Index =================
@@ -89,7 +153,8 @@ public class SinPartyController : BaseSisiController
             ipkey($"sinparty:v1:{search}:{c}:{pg}"), 5, async e =>
         {
             string json = await GetList(SpTo.ListUrl(c, pg, 24, search));
-            var playlists = SpTo.Playlist("sinparty/vidosik", json);
+            var viewers = await ViewersAsync(json);
+            var playlists = SpTo.Playlist("sinparty/vidosik", json, viewers);
 
             if (playlists.Count == 0)
                 return pg > 1 ? e.Success((playlists, 0)) : e.Fail("playlists", refresh_proxy: true);
@@ -140,7 +205,8 @@ public class SinPartyController : BaseSisiController
             ipkey($"sinparty:rel:{self}"), 10, async e =>
         {
             string json = await GetList(SpTo.ListUrl(null, 1));
-            var list = SpTo.Playlist("sinparty/vidosik", json);
+            var viewers = await ViewersAsync(json);
+            var list = SpTo.Playlist("sinparty/vidosik", json, viewers);
             list.RemoveAll(x => string.Equals(x.bookmark?.href, self, StringComparison.OrdinalIgnoreCase));
             return e.Success((list.Take(12).ToList(), 1));
         });

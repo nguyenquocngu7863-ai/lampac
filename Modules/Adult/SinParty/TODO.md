@@ -26,6 +26,13 @@ Còn lại (tuỳ nhu cầu): search (site không có API), segment gay/trans/co
   `~/lampac-native/tmp/capture/content.spmediacdn.com/{app-shell,common}.js`
   (netspy: `sinparty.com/netspy.json` — 105 request, có manifest + segment).
 
+## Fix 2026-12-06 — người xem chỉ hiện vài card
+
+- Nguyên nhân: schema `ctr_fixed_v1` (phần lớn item) không có `viewers`; module cũ chỉ đọc `viewers`.
+- Fix: `Service.Playlist(..., extraViewers)` + `Controller.ViewersAsync` lấy `viewCount` từ manifest ICF
+  (`s:<Nickname>.json`), 6 request song song, cache `cacheTime(1)`; icon đổi 👁 → 👤 như web.
+- Đo: `/sinparty` 24/24 card có số (cold 2.5 s, warm 8 ms), `pg=2` 24/24.
+
 ## Việc còn lại (thứ tự làm)
 
 1. Tìm endpoint sinh `guestStreamUrl`/`btk`:

@@ -44,3 +44,7 @@ Module Lampac cho `https://sinparty.com` — cam site (live models).
 - `csc/check.sh`: 0 error
 - `termux-module-test.sh sinparty`: PASS list/pagination/category/popup/vidosik/manifest
 - `sisi-play.sh sinparty`: readyState 4, err null (cả schema mới và ICF)
+5. **Người xem (viewers)**: schema `default` có field `viewers`; schema `ctr_fixed_v1` **không có**
+   ⇒ trước đây chỉ ~1/5 card hiện số. Fix 2026-12-06: với card thiếu, đọc `viewCount` từ manifest ICF
+   `https://manifest-server.naiadsystems.com/live/s:<Nickname>.json` (song song tối đa 6 request,
+   cache 1 phút) rồi ghép vào tên: `Tên · tuổi · quốc gia · <viewCount> 👤` (icon người như web, không phải mắt).

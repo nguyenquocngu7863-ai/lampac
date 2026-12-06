@@ -86,7 +86,7 @@ public static class SpTo
         return string.Join("|", filters.Select(x => "f/" + x.key + "=" + x.value));
     }
     // ================= Playlist =================
-    public static List<PlaylistItem> Playlist(string route, string json)
+    public static List<PlaylistItem> Playlist(string route, string json, Dictionary<string, int> extraViewers = null)
     {
         var list = new List<PlaylistItem>();
         if (string.IsNullOrEmpty(json))
@@ -121,9 +121,14 @@ public static class SpTo
                 if (string.IsNullOrEmpty(poster))
                     poster = Str(it, "Snapshot") ?? Str(it, "Thumbnail");
 
-                int viewers = it.TryGetProperty("viewers", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
-                string country = Str(it, "country");
-                int age = it.TryGetProperty("age", out var a) && a.ValueKind == JsonValueKind.Number ? a.GetInt32() : 0;
+                // Schema ctr_fixed_v1 khong co "viewers" -> lay viewCount tu manifest ICF
+                // (Controller nap san vao extraViewers, key = Nickname).
+                int viewers = Int(it, "viewers", "Viewers");
+                if (viewers <= 0 && extraViewers != null && !string.IsNullOrEmpty(nick) &&
+                    extraViewers.TryGetValue(nick, out int vc))
+                    viewers = vc;
+                string country = Str(it, "country") ?? Str(it, "Country");
+                int age = Int(it, "age", "Age");
 
                 string pageUrl = string.IsNullOrEmpty(slug) ? SiteHost : $"{SiteHost}/{slug}";
 
@@ -133,7 +138,7 @@ public static class SpTo
                 if (!string.IsNullOrEmpty(country))
                     name += $" · {country}";
                 if (viewers > 0)
-                    name += $" · {viewers} 👁";
+                    name += $" · {viewers} 👤";
 
                 list.Add(new PlaylistItem()
                 {
@@ -411,6 +416,24 @@ public static class SpTo
     //   -> formats["mp4-hls"].encodings[] : { videoHeight, location }
     public const string IcfManifest = "https://manifest-server.naiadsystems.com/live/s:";
 
+    // manifest ICF co "viewCount" = so nguoi dang xem (ca 2 schema deu co the lay).
+    public static int ManifestViewers(string json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return 0;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("viewCount", out var v) && v.ValueKind == JsonValueKind.Number &&
+                v.TryGetInt32(out int n))
+                return n;
+        }
+        catch { }
+
+        return 0;
+    }
+
     public static Dictionary<string, string> IcfVariants(string json, string nick)
     {
         var res = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -457,6 +480,21 @@ public static class SpTo
             if (char.IsLetterOrDigit(ch))
                 sb.Append(ch);
         return sb.ToString();
+    }
+
+    static int Int(JsonElement e, params string[] names)
+    {
+        foreach (string n in names)
+        {
+            if (e.TryGetProperty(n, out var v))
+            {
+                if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i))
+                    return i;
+                if (v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString(), out int j))
+                    return j;
+            }
+        }
+        return 0;
     }
 
     static string Str(JsonElement e, string name)
