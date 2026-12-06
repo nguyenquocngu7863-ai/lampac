@@ -267,10 +267,16 @@ public static class SpbTo
 
         var genres = new List<MenuItem>();
         var countries = new List<MenuItem>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var t in tax)
         {
             if (EmptySlugs.Contains(t.kind + "/" + t.slug))
+                continue;
+
+            // Cung 1 nhan xuat hien o ca the-loai va quoc-gia (vd "Phim Sex Trung Quoc") ->
+            // giu muc dau tien, bo ban trung ten de menu khong lap.
+            if (!names.Add(t.name))
                 continue;
 
             string url = root + "?c=" + HttpUtility.UrlEncode(t.kind + "/" + t.slug);
