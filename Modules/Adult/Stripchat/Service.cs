@@ -21,17 +21,104 @@ public static class StripchatTo
     // Quốc gia / ngôn ngữ (ưu tiên Việt Nam)
     public static readonly (string label, string tag)[] Countries = new[]
     {
-        ("Việt Nam",    "tagLanguageVietnamese"),
-        ("Nhật Bản",    "tagLanguageJapanese"),
-        ("Hàn Quốc",    "tagLanguageKorean"),
-        ("Trung Quốc",  "tagLanguageChinese"),
-        ("Thái Lan",    "tagLanguageThai"),
+        ("Mỹ", "tagLanguageUSModels"),
+        ("Canada", "tagLanguageCanadian"),
+        ("Mexico", "tagLanguageMexican"),
+        ("Trung Mỹ", "tagLanguageCentralAmerican"),
+        ("Guatemala", "tagLanguageGuatemalan"),
+        ("Honduras", "tagLanguageHonduran"),
+        ("Nicaragua", "tagLanguageNicaraguan"),
+        ("Panama", "tagLanguagePanamanian"),
+        ("El Salvador", "tagLanguageSalvadoran"),
+        ("Vùng Caribe", "tagLanguageCaribbean"),
+        ("Cộng hòa Dominica", "tagLanguageDominican"),
+        ("Jamaica", "tagLanguageJamaican"),
+        ("Puerto Rico", "tagLanguagePuertoRican"),
+        ("Argentina", "tagLanguageArgentinian"),
+        ("Brazil", "tagLanguageBrazilian"),
+        ("Chile", "tagLanguageChilean"),
+        ("Colombia", "tagLanguageColombian"),
+        ("Ecuador", "tagLanguageEcuadorian"),
+        ("Peru", "tagLanguagePeruvian"),
+        ("Uruguay", "tagLanguageUruguayan"),
+        ("Venezuela", "tagLanguageVenezuelan"),
+        ("Bolivia", "tagLanguageBolivian"),
+        ("Paraguay", "tagLanguageParaguayan"),
+        ("Bỉ", "tagLanguageBelgian"),
+        ("Bulgaria", "tagLanguageBulgarian"),
+        ("Croatia", "tagLanguageCroatian"),
+        ("Séc", "tagLanguageCzech"),
+        ("Hà Lan", "tagLanguageDutch"),
+        ("Đan Mạch", "tagLanguageDanish"),
+        ("Estonia", "tagLanguageEstonian"),
+        ("Phần Lan", "tagLanguageFinnish"),
+        ("Pháp", "tagLanguageFrench"),
+        ("Đức", "tagLanguageGermanSpeaking"),
+        ("Hy Lạp", "tagLanguageGreek"),
+        ("Hungary", "tagLanguageHungarian"),
+        ("Ireland", "tagLanguageIrish"),
+        ("Ý", "tagLanguageItalian"),
+        ("Latvia", "tagLanguageLatvian"),
+        ("Litva", "tagLanguageLithuanian"),
+        ("Bắc Âu", "tagLanguageNordic"),
+        ("Na Uy", "tagLanguageNorwegian"),
+        ("Ba Lan", "tagLanguagePolish"),
+        ("Bồ Đào Nha", "tagLanguagePortuguese"),
+        ("Romania", "tagLanguageRomanian"),
+        ("Serbia", "tagLanguageSerbian"),
+        ("Slovakia", "tagLanguageSlovakian"),
+        ("Slovenia", "tagLanguageSlovenian"),
+        ("Tây Ban Nha", "tagLanguageSpanish"),
+        ("Thụy Điển", "tagLanguageSwedish"),
+        ("Thụy Sĩ", "tagLanguageSwiss"),
+        ("Anh", "tagLanguageUKModels"),
+        ("Ukraine", "tagLanguageUkrainian"),
+        ("Áo", "tagLanguageAustrian"),
+        ("Gruzia", "tagLanguageGeorgian"),
+        ("Châu Âu", "european"),
+        ("Trung Quốc", "tagLanguageChinese"),
+        ("Nhật Bản", "tagLanguageJapanese"),
+        ("Hàn Quốc", "tagLanguageKorean"),
         ("Philippines", "tagLanguageFilipino"),
-        ("Indonesia",   "tagLanguageIndonesian"),
-        ("Malaysia",    "tagLanguageMalaysian"),
-        ("Nga",         "tagLanguageRussianSpeaking"),
-        ("Colombia",    "tagLanguageColombian"),
-        ("Brazil",      "tagLanguageBrazilian"),
+        ("Indonesia", "tagLanguageIndonesian"),
+        ("Malaysia", "tagLanguageMalaysian"),
+        ("Thái Lan", "tagLanguageThai"),
+        ("Việt Nam", "tagLanguageVietnamese"),
+        ("Ấn Độ", "ethnicityIndian"),
+        ("Bangladesh", "tagLanguageBangladeshi"),
+        ("Sri Lanka", "tagLanguageSriLankan"),
+        ("Nepal", "tagLanguageNepali"),
+        ("Úc", "tagLanguageAustralian"),
+        ("New Zealand", "tagLanguageKiwi"),
+        ("Châu Phi", "tagLanguageAfrican"),
+        ("Kenya", "tagLanguageKenyan"),
+        ("Madagascar", "tagLanguageMalagasy"),
+        ("Nigeria", "tagLanguageNigerian"),
+        ("Nam Phi", "tagLanguageSouthAfrican"),
+        ("Uganda", "tagLanguageUgandan"),
+        ("Zimbabwe", "tagLanguageZimbabwean"),
+        ("Maroc", "tagLanguageMoroccan"),
+        ("Ai Cập", "tagLanguageEgyptian"),
+        ("Algérie", "tagLanguageAlgerian"),
+        ("Ghana", "tagLanguageGhanaian"),
+        ("Trung Đông", "ethnicityMiddleEastern"),
+        ("Israel", "tagLanguageIsraeli"),
+        ("Thổ Nhĩ Kỳ", "tagLanguageTurkish"),
+        ("Azerbaijan", "tagLanguageAzerbaijani"),
+        ("Nga (nói tiếng Nga)", "tagLanguageRussianSpeaking"),
+        ("Tây Ban Nha (nói)", "tagLanguageSpanishSpeaking"),
+        ("Bồ Đào Nha (nói)", "tagLanguagePortugueseSpeaking"),
+        ("Assam", "tagLanguageAssamese"),
+        ("Bengal", "tagLanguageBengali"),
+        ("Gujarat", "tagLanguageGujarati"),
+        ("Hindi", "tagLanguageHindi"),
+        ("Kannada", "tagLanguageKannada"),
+        ("Malayalam", "tagLanguageMalayalam"),
+        ("Marathi", "tagLanguageMarathi"),
+        ("Odia", "tagLanguageOdia"),
+        ("Punjab", "tagLanguagePunjabi"),
+        ("Tamil", "tagLanguageTamil"),
+        ("Telugu", "tagLanguageTelugu"),
     };
 
     // Bảng xếp hạng: trang /top/<giới tính>/<period>[-<châu lục>] (SSR,
@@ -61,50 +148,211 @@ public static class StripchatTo
     static readonly Regex rxPKeyQ = new(@"[?&]pkey=([^&]+)", RegexOptions.Compiled);
     static readonly Regex SafeTag = new("^[a-zA-Z0-9_-]+$", RegexOptions.Compiled);
 
-    // Nhãn tiếng Việt -> tag alias của Stripchat (lấy từ /api/front/models/liveTags)
-    public static readonly (string label, string tag)[] Categories = new[]
+    // Ngoại hình + filter: nhãn Việt lấy từ vi.stripchats.io/tags/girls,
+    // alias đối chiếu bằng count modelsLive của /api/front/models/liveTags.
+    public static readonly (string label, string tag)[] Ages = new[]
     {
-        ("18+", "ageTeen"),
-        ("Trẻ", "ageYoung"),
-        ("MILF", "ageMilf"),
-        ("Chín", "ageMature"),
-        ("Lớn tuổi", "ageOld"),
-        ("Châu Á", "ethnicityAsian"),
-        ("Da đen", "ethnicityEbony"),
-        ("Ấn Độ", "ethnicityIndian"),
-        ("Latin", "ethnicityLatino"),
+        ("Gái Trẻ 18+", "ageTeen"),
+        ("Trẻ 22+", "ageYoung"),
+        ("Mẹ MILF", "ageMilf"),
+        ("Trưởng thành", "ageMature"),
+        ("Bà lão", "ageOld")
+    };
+
+    public static readonly (string label, string tag)[] Ethnicities = new[]
+    {
         ("Ả Rập", "ethnicityMiddleEastern"),
-        ("Đa chủng", "ethnicityMultiracial"),
-        ("Da trắng", "ethnicityWhite"),
-        ("Mảnh mai", "bodyTypePetite"),
+        ("Châu Á", "ethnicityAsian"),
+        ("Da màu", "ethnicityEbony"),
+        ("Người Ấn", "ethnicityIndian"),
+        ("Latina", "ethnicityLatino"),
+        ("Con Lai", "ethnicityMultiracial"),
+        ("Da trắng", "ethnicityWhite")
+    };
+
+    public static readonly (string label, string tag)[] BodyTypes = new[]
+    {
+        ("Nhỏ nhắn", "bodyTypePetite"),
+        ("Gầy", "bodyTypeSkinny"),
         ("Thể thao", "bodyTypeAthletic"),
-        ("Đầy đặn", "bodyTypeCurvy"),
+        ("Cơ bắp", "bodyTypeMuscular"),
+        ("Vừa", "bodyTypeMedium"),
+        ("Tròn trịa", "bodyTypeCurvy"),
+        ("Đầy đặn", "bodyTypeChunky"),
         ("BBW", "bodyTypeBBW"),
+        ("To lớn", "bodyTypeBig")
+    };
+
+    public static readonly (string label, string tag)[] HairColors = new[]
+    {
         ("Tóc vàng", "hairColorBlonde"),
+        ("Tóc nâu", "hairColorBrown"),
         ("Tóc đen", "hairColorBlack"),
         ("Tóc đỏ", "hairColorRed"),
-        ("Nhuộm tóc", "hairColorColorful"),
-        ("Big tits", "specificsBigTits"),
-        ("Big ass", "specificsBigAss"),
-        ("Có lông", "specificsHairy"),
-        ("Xăm", "specificsTattoos"),
-        ("Xỏ khuyên", "specificsPiercing"),
-        ("Anal", "doAnal"),
-        ("Squirt", "doSquirt"),
-        ("Blowjob", "doBlowjob"),
-        ("Fisting", "doFisting"),
-        ("Tự sướng", "doMasturbation"),
-        ("Bàn chân", "doFootFetish"),
-        ("Cosplay", "doCosplay"),
-        ("Yoga", "doYoga"),
-        ("ASMR", "asmr"),
-        ("Đồ chơi", "doSexToys"),
-        ("Lovense", "autoTagLovense"),
-        ("Nhóm", "tagGroupSex"),
-        ("Interracial", "specificInterracial"),
-        ("Latex", "latex"),
-        ("Da", "leather")
+        ("Sặc sỡ", "hairColorColorful")
     };
+
+    public static readonly (string label, string tag)[] Specifics = new[]
+    {
+        ("Hói", "hairColorHairless"),
+        ("BBC", "specificBBC"),
+        ("Mông to", "specificsBigAss"),
+        ("Âm vật lớn", "specificBigClit"),
+        ("Núm vú lớn", "specificBigNipples"),
+        ("Dương vật lớn", "specificsBigCock"),
+        ("Ngực khủng", "specificsBigTits"),
+        ("Nách rậm lông", "specificHairyArmpits"),
+        ("Bướm rậm lông", "specificsHairy"),
+        ("Người rậm lông", "specificHairyMan"),
+        ("Cạo lông", "specificShaven"),
+        ("Dương vật nhỏ", "specificSmallCock"),
+        ("Ngực nhỏ", "specificSmallTits"),
+        ("Tỉa gọn", "specificTrimmed")
+    };
+
+    // Cột "Giá & Loại Buổi Diễn" của filter
+    public static readonly (string label, string tag)[] Pricing = new[]
+    {
+        ("8-12 tk", "privatePriceEight"),
+        ("16-24 tk", "privatePriceSixteenToTwentyFour"),
+        ("32-60 tk", "privatePriceThirtyTwoSixty"),
+        ("90+ tk", "privatePriceNinetyPlus"),
+        ("Riêng tư tốt nhất", "autoTagBestPrivates"),
+        ("Cam2Cam (P2P)", "autoTagP2P"),
+        ("Riêng tư ghi lại được", "autoTagRecordablePrivate"),
+        ("Xem lén", "autoTagSpy"),
+        ("Công khai ghi lại được", "autoTagRecordablePublic"),
+        ("HD", "autoTagHd"),
+        ("VR", "autoTagVr"),
+        ("Di động", "mobile"),
+        ("POV", "specificPOV"),
+        ("Múa thoát y", "doStriptease")
+    };
+
+    public static readonly (string label, string tag)[] Activities = new[]
+    {
+        ("Ahegao", "doAhegao"),
+        ("Banh rộng lỗ", "doGape"),
+        ("Bắn đầy mặt", "doBukkake"),
+        ("Bắn tinh", "doCumshot"),
+        ("Bú tràn họng", "doDeepThroat"),
+        ("Nói gợi dục", "doTalk"),
+        ("Chơi nắm tay", "doFisting"),
+        ("Chơi tay ba", "doThreesome"),
+        ("Chơi tay tư", "doFoursome"),
+        ("Máy làm tình", "fuckMachine"),
+        ("Dildo/máy rung", "doDildoOrVibrator"),
+        ("Cực khoái", "doOrgasm"),
+        ("Cực mạnh", "doHardcore"),
+        ("Dây strapon", "doStrapon"),
+        ("Diễn với dầu", "doOilShow"),
+        ("Đánh đòn", "doSpanking"),
+        ("Đánh giá dương vật", "cockRating"),
+        ("Đóng vai", "doRolePlay"),
+        ("Đồ chơi hậu môn", "doAnalToys"),
+        ("Đồ chơi núm vú", "doNippleToys"),
+        ("Đồ chơi tình dục", "doSexToys"),
+        ("Đổi đào", "subcultureSwingers"),
+        ("Hằn khe camel toe", "doCamelToe"),
+        ("Hậu môn", "doAnal"),
+        ("Hóa trang", "doCosplay"),
+        ("Hướng dẫn tự sướng", "jerkOffInstruction"),
+        ("Kẹp ngực", "doTittyFuck"),
+        ("Kiểu cưỡi ngựa", "doCowgirl"),
+        ("Làm nhục", "doHumiliation"),
+        ("Liếm bướm", "doPussyLicking"),
+        ("Lộ hàng", "doFlashing"),
+        ("Lỗ xuyên tường", "doGloryHole"),
+        ("Mát-xa", "doMassage"),
+        ("Móc cua", "doFingering"),
+        ("Mông đến miệng", "doAssToMouth"),
+        ("Múa thoát y", "doStriptease"),
+        ("Nghẹn", "doGagging"),
+        ("Ngồi lên mặt", "doFacesitting"),
+        ("Nhảy khiêu dâm", "doEroticDance"),
+        ("Nhắn tin sex", "sexting"),
+        ("Ở trần", "doTopless"),
+        ("Pegging", "doPegging"),
+        ("Phụt nước", "doSquirt"),
+        ("Kiểu doggy", "doDoggyStyle"),
+        ("Quan hệ tập thể", "doGangbang"),
+        ("Sóc lọ", "doHandjob"),
+        ("Tắm vòi sen", "doShower"),
+        ("Thâm nhập kép", "doDoublePenetration"),
+        ("Thế 69", "do69Position"),
+        ("Thổi kèn", "doBlowjob"),
+        ("Thủ dâm", "doMasturbation"),
+        ("Twerk", "doTwerk"),
+        ("Vén váy", "doUpskirt"),
+        ("Xóc bằng chân", "doFootjob"),
+        ("Xuất lên mặt", "doFacial"),
+        ("Xuất trong", "doCreamPie"),
+        ("Yoga", "doYoga")
+    };
+
+    public static readonly (string label, string tag)[] Toys = new[]
+    {
+        ("Máy làm tình", "fuckMachine"),
+        ("Dildo/máy rung", "doDildoOrVibrator"),
+        ("Dây strapon", "doStrapon"),
+        ("Đồ chơi hậu môn", "doAnalToys"),
+        ("Đồ chơi núm vú", "doNippleToys"),
+        ("Đồ chơi tình dục", "doSexToys"),
+        ("Kiiroo", "autoTagKiiroo"),
+        ("Lovense", "autoTagLovense")
+    };
+
+    public static readonly (string label, string tag)[] Subcultures = new[]
+    {
+        ("Bà nội trợ", "subcultureHousewives"),
+        ("E-girl", "subcultureEgirl"),
+        ("Emo", "subcultureEmo"),
+        ("Gái anime", "subcultureAnime"),
+        ("Gái club", "subcultureClubber"),
+        ("Game thủ", "subcultureGamers"),
+        ("Goth", "subcultureGoth"),
+        ("Kiêu sa", "subcultureGlamour"),
+        ("Lãng mạn", "subcultureRomantic"),
+        ("Mọt sách", "subcultureNerds"),
+        ("Nàng mê gym", "subcultureGymBabe"),
+        ("Punk", "subculturePunks"),
+        ("Queer", "specificQueer"),
+        ("Sinh viên", "subcultureStudent"),
+        ("Thần tượng Hàn", "subcultureKpop"),
+        ("Tomboy", "specificTomboy")
+    };
+
+    public static readonly (string label, string tag)[] ShowTypes = new[]
+    {
+        ("ASMR", "asmr"),
+        ("Đa chủng tộc", "specificInterracial"),
+        ("Nấu ăn", "doCooking"),
+        ("Ngoài trời", "doPublicPlace"),
+        ("Ngôi sao khiêu dâm", "pornStar"),
+        ("Già & trẻ 22+", "autoTagOldYoung"),
+        ("POV", "specificPOV"),
+        ("Sex theo nhóm", "tagGroupSex"),
+        ("Trò chơi điện tử", "videoGames"),
+        ("Văn phòng", "doOffice")
+    };
+
+    // Cột "Ngoại hình" của filter (tuổi, dân tộc, dáng, tóc, đặc điểm) — cộng dồn.
+    public static readonly (string label, string tag)[] Appearance =
+        Ages.Concat(Ethnicities).Concat(BodyTypes).Concat(HairColors).Concat(Specifics).ToArray();
+
+    // Cột "Hoạt động" — gộp hoạt động + thiết bị + phong cách + loại show, bỏ trùng tag.
+    public static readonly (string label, string tag)[] AllActivities =
+        Activities.Concat(Toys).Concat(Subcultures).Concat(ShowTypes)
+            .GroupBy(x => x.tag, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToArray();
+
+    // Danh muc = toan bo tag cua web (ngoai hinh + hoat dong + quoc gia), bo trung.
+    public static readonly (string label, string tag)[] Categories =
+        Appearance.Concat(AllActivities).Concat(Countries)
+            .GroupBy(x => x.tag, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToArray();
 
     // pkey (từ #EXT-X-MOUFLON:PSCH:v2:<pkey>) -> pdkey giải mã token segment.
     // Bảng công khai của player hiện hành (mmp v2.8.x); pkey lạ -> segment giữ nguyên.
@@ -143,15 +391,18 @@ public static class StripchatTo
         url.Append("/api/front/models?limit=60&filterGroup=presets&primaryTag=");
         url.Append(primaryTag);
 
-        // filterGroupTags=[["<alias>"]] (alias từ liveTags); danh mục + quốc gia = AND
-        var tags = new List<string>(2);
-        if (!string.IsNullOrWhiteSpace(c) && SafeTag.IsMatch(c)) tags.Add(c);
-        if (!string.IsNullOrWhiteSpace(co) && SafeTag.IsMatch(co)) tags.Add(co);
+        // c = cac tag cong don: "tagA|tagB|..." (bo loc ngoai hinh + hoat dong).
+        // Moi tag nam 1 nhom rieng [["a"],["b"]] = AND (do 2026-12-06:
+        // [["ageOld","specificBigClit"]] tra 1000 = OR, con [["ageOld"],["specificBigClit"]] tra 8 = AND).
+        var tags = new List<string>(8);
+        tags.AddRange(Tags(c));
+        if (!string.IsNullOrWhiteSpace(co) && SafeTag.IsMatch(co) && !tags.Contains(co))
+            tags.Add(co);
 
         if (tags.Count > 0)
         {
             url.Append("&filterGroupTags=");
-            url.Append(HttpUtility.UrlEncode("[[\"" + string.Join("\",\"", tags) + "\"]]"));
+            url.Append(HttpUtility.UrlEncode("[" + string.Join(",", tags.Select(x => "[\"" + x + "\"]")) + "]"));
         }
 
         if (pg > 1)
@@ -194,7 +445,7 @@ public static class StripchatTo
     #endregion
 
     #region Playlist
-    public static List<PlaylistItem> Playlist(string route, ReadOnlySpan<char> json, Func<PlaylistItem, PlaylistItem> onplaylist = null)
+    public static List<PlaylistItem> Playlist(string route, ReadOnlySpan<char> json, string imgBase = null, Func<PlaylistItem, PlaylistItem> onplaylist = null)
     {
         if (json.IsEmpty)
             return null;
@@ -229,11 +480,7 @@ public static class StripchatTo
                     id = idEl.ToString();
             }
 
-            string img = t.Value<string>("previewUrlThumbBig")
-                      ?? t.Value<string>("previewUrlThumbSmall")
-                      ?? t.Value<string>("avatarUrl") ?? "";
-            if (!string.IsNullOrEmpty(img))
-                img = img.Replace("\\", "");
+            string img = Thumb(t, imgBase);
 
             int viewers = t.Value<int?>("viewersCount") ?? 0;
 
@@ -259,7 +506,7 @@ public static class StripchatTo
     // Bảng xếp hạng: trang /top/* là SSR, danh sách nằm trong
     // window.__PRELOADED_STATE__ -> api.queries["getTopModels({...})"].data.pages[].items[]
     // (mỗi item { position, model{...} }). WebSocket chỉ dùng cho hydrate, không cần.
-    public static List<PlaylistItem> TopPlaylist(string route, ReadOnlySpan<char> html)
+    public static List<PlaylistItem> TopPlaylist(string route, ReadOnlySpan<char> html, string imgBase = null)
     {
         if (html.IsEmpty)
             return null;
@@ -315,7 +562,7 @@ public static class StripchatTo
                     if (w["model"] is not JObject m)
                         continue;
 
-                    var pl = TopItem(route, m, w.Value<int?>("position") ?? 0);
+                    var pl = TopItem(route, m, w.Value<int?>("position") ?? 0, imgBase);
                     if (pl != null)
                         playlists.Add(pl);
                 }
@@ -337,7 +584,7 @@ public static class StripchatTo
                 if (it["model"] is not JObject m)
                     continue;
 
-                var pl = TopItem(route, m, it.Value<int?>("position") ?? 0);
+                var pl = TopItem(route, m, it.Value<int?>("position") ?? 0, imgBase);
                 if (pl != null)
                     playlists.Add(pl);
             }
@@ -346,7 +593,34 @@ public static class StripchatTo
         return playlists.Count == 0 ? null : playlists;
     }
 
-    static PlaylistItem TopItem(string route, JObject m, int position)
+    // Anh live: site dung https://img.doppiocdn.org/snapshot/<streamName>/<ts> (khung tu webcam),
+    // con previewUrlThumbSmall chi la anh tinh (de bi giong avatar). Host snapshot doi Referer nen
+    // di qua route /strip/img cua module; khong co streamName thi fallback thumb-big/avatar.
+    static string Thumb(JToken t, string imgBase = null)
+    {
+        string thumb = t.Value<string>("previewUrlThumbBig")
+                    ?? t.Value<string>("previewUrlThumbSmall") ?? "";
+
+        if (!string.IsNullOrEmpty(thumb))
+        {
+            thumb = thumb.Replace("\\", "");
+            if (thumb.Contains("-thumb-small", StringComparison.Ordinal))
+                thumb = thumb.Replace("-thumb-small", "-thumb-big");
+        }
+
+        string avatar = (t.Value<string>("avatarUrl") ?? "").Replace("\\", "");
+        string stream = t.Value<string>("streamName");
+
+        if (!string.IsNullOrWhiteSpace(imgBase) && !string.IsNullOrWhiteSpace(stream))
+        {
+            string fb = string.IsNullOrEmpty(thumb) ? avatar : thumb;
+            return $"{imgBase}/strip/img?id={HttpUtility.UrlEncode(stream)}&fb={HttpUtility.UrlEncode(fb)}";
+        }
+
+        return string.IsNullOrEmpty(thumb) ? avatar : thumb;
+    }
+
+    static PlaylistItem TopItem(string route, JObject m, int position, string imgBase = null)
     {
         string username = m.Value<string>("username");
         if (string.IsNullOrWhiteSpace(username))
@@ -354,11 +628,7 @@ public static class StripchatTo
 
         bool live = m.Value<bool?>("isLive") == true;
 
-        string img = m.Value<string>("previewUrlThumbBig")
-                  ?? m.Value<string>("previewUrlThumbSmall")
-                  ?? m.Value<string>("avatarUrl") ?? "";
-        if (!string.IsNullOrEmpty(img))
-            img = img.Replace("\\", "");
+        string img = Thumb(m, imgBase);
 
         int viewers = m.Value<int?>("viewersCount") ?? 0;
         var parts = new List<string>(3);
@@ -421,6 +691,25 @@ public static class StripchatTo
 
     static bool IsContinent(string ct) => !string.IsNullOrWhiteSpace(ct) && Continents.Any(x => x.tag == ct);
 
+    // c = "tagA|tagB|..." (cong don, AND). Tuong thich cu: 1 tag.
+    public static List<string> Tags(string c)
+    {
+        var res = new List<string>(8);
+        if (string.IsNullOrWhiteSpace(c))
+            return res;
+
+        foreach (string part in c.Split('|'))
+        {
+            string t = part.Trim();
+            if (t.Length > 0 && SafeTag.IsMatch(t) && !res.Contains(t))
+                res.Add(t);
+        }
+
+        return res;
+    }
+
+    static string JoinTags(List<string> tags) => tags == null || tags.Count == 0 ? null : string.Join("|", tags);
+
     public static List<MenuItem> Menu(string host, string sort, string c, string top = null, string ct = null, string co = null)
     {
         var memoryCache = HybridCache.GetMemory();
@@ -429,13 +718,22 @@ public static class StripchatTo
         if (memoryCache.TryGetValue(menuKey, out List<MenuItem> menu))
             return menu;
 
-        // đổi giới tính: giữ nguyên danh mục + quốc gia + bảng xếp hạng
+        var selected = Tags(c);
+
+        // co (tương thích URL cũ) gộp vào danh sách tag cộng dồn
+        if (!string.IsNullOrWhiteSpace(co) && SafeTag.IsMatch(co) && !selected.Contains(co))
+            selected.Add(co);
+
+        var selSet = new HashSet<string>(selected, StringComparer.OrdinalIgnoreCase);
+        string cJoin = JoinTags(selected);
+
+        // đổi giới tính: giữ nguyên toàn bộ filter + bảng xếp hạng
         var sortmenu = new List<MenuItem>(4)
         {
-            new("Nữ", ListUrl(host, "girls", c, top, ct, co)),
-            new("Nam", ListUrl(host, "men", c, top, ct, co)),
-            new("Cặp đôi", ListUrl(host, "couples", c, top, ct, co)),
-            new("Chuyển giới", ListUrl(host, "trans", c, top, ct, co))
+            new("Nữ", ListUrl(host, "girls", cJoin, top, ct, null)),
+            new("Nam", ListUrl(host, "men", cJoin, top, ct, null)),
+            new("Cặp đôi", ListUrl(host, "couples", cJoin, top, ct, null)),
+            new("Chuyển giới", ListUrl(host, "trans", cJoin, top, ct, null))
         };
 
         string genderTitle = sort switch
@@ -446,31 +744,7 @@ public static class StripchatTo
             _ => "Nữ"
         };
 
-        // danh mục / quốc gia là filter của list API -> chọn là thoát bảng xếp hạng
-        var catmenu = new List<MenuItem>(Categories.Length + 1)
-        {
-            new("Tất cả", ListUrl(host, sort, null, null, null, co))
-        };
-        foreach (var (label, tag) in Categories)
-            catmenu.Add(new MenuItem(label, ListUrl(host, sort, tag, null, null, co)));
-
-        string catTitle = "tất cả";
-        if (!string.IsNullOrWhiteSpace(c) && SafeTag.IsMatch(c))
-            catTitle = Categories.FirstOrDefault(x => x.tag == c).label ?? "tất cả";
-
-        // Quốc gia (tag ngôn ngữ của site) — AND với danh mục
-        var comenu = new List<MenuItem>(Countries.Length + 1)
-        {
-            new("Tất cả", ListUrl(host, sort, c, null, null, null))
-        };
-        foreach (var (label, tag) in Countries)
-            comenu.Add(new MenuItem(label, ListUrl(host, sort, c, null, null, tag)));
-
-        string coTitle = "tất cả";
-        if (!string.IsNullOrWhiteSpace(co) && SafeTag.IsMatch(co))
-            coTitle = Countries.FirstOrDefault(x => x.tag == co).label ?? "tất cả";
-
-        // Bảng xếp hạng: trang /top (period, châu lục) -> chọn là bỏ danh mục/quốc gia
+        // Bảng xếp hạng: trang /top (period, châu lục) -> chọn là bỏ filter
         //   Bây giờ  = top giờ, toàn cầu (không có bản theo châu lục)
         //   Tháng này = top tháng, site chỉ có theo châu lục (mặc định Châu Á - TBD)
         string effCt = IsContinent(ct) ? ct : "asia-and-pacific";
@@ -478,7 +752,7 @@ public static class StripchatTo
 
         var topmenu = new List<MenuItem>(Periods.Length + 1)
         {
-            new("Tất cả", ListUrl(host, sort, null, null, null, null))
+            new("Tất cả", ListUrl(host, sort, cJoin, null, null, null))
         };
         foreach (var (label, tag) in Periods)
         {
@@ -502,39 +776,106 @@ public static class StripchatTo
         else if (period == "current-month")
             ctTitle = Continents.FirstOrDefault(x => x.tag == "asia-and-pacific").label;
 
-        menu = new List<MenuItem>(5)
+        menu = new List<MenuItem>(16)
         {
             new MenuItem()
             {
                 title = $"Giới tính: {genderTitle}",
                 playlist_url = "submenu",
                 submenu = sortmenu
-            },
-            new MenuItem()
-            {
-                title = $"Danh mục: {catTitle}",
-                playlist_url = "submenu",
-                submenu = catmenu
-            },
-            new MenuItem()
-            {
-                title = $"Quốc gia: {coTitle}",
-                playlist_url = "submenu",
-                submenu = comenu
-            },
-            new MenuItem()
-            {
-                title = $"Bảng xếp hạng: {topTitle}",
-                playlist_url = "submenu",
-                submenu = topmenu
-            },
-            new MenuItem()
-            {
-                title = $"Khu vực: {ctTitle}",
-                playlist_url = "submenu",
-                submenu = ctmenu
             }
         };
+
+        if (selected.Count > 0)
+        {
+            menu.Add(new MenuItem()
+            {
+                title = $"Bỏ lọc ({selected.Count})",
+                playlist_url = "submenu",
+                submenu = new List<MenuItem>() { new MenuItem("Xoá tất cả lọc", ListUrl(host, sort, null, null, null, null)) }
+            });
+        }
+
+        // Danh mục = tag (như mở trang tag của site): chọn 1 tag, bỏ filter đang có.
+        void AddTagGroup(string title, (string label, string tag)[] items)
+        {
+            var sub = new List<MenuItem>(items.Length + 1)
+            {
+                new("Tất cả", ListUrl(host, sort, null, null, null, null))
+            };
+
+            string cur = "tất cả";
+            foreach (var (label, tag) in items)
+            {
+                bool on = selected.Count == 1 && selSet.Contains(tag);
+                if (on)
+                    cur = label;
+
+                sub.Add(new MenuItem((on ? "✓ " : "") + label, ListUrl(host, sort, tag, null, null, null)));
+            }
+
+            menu.Add(new MenuItem()
+            {
+                title = $"{title}: {cur}",
+                playlist_url = "submenu",
+                submenu = sub
+            });
+        }
+
+        // Nhóm filter cong don: bấm 1 mục = bật/tắt tag đó, các tag khác giữ nguyên.
+        void AddGroup(string title, (string label, string tag)[] items)
+        {
+            var groupTags = new HashSet<string>(items.Select(x => x.tag), StringComparer.OrdinalIgnoreCase);
+            var rest = selected.Where(t => !groupTags.Contains(t)).ToList();
+
+            var sub = new List<MenuItem>(items.Length + 1)
+            {
+                new("Tất cả", ListUrl(host, sort, JoinTags(rest), null, null, null))
+            };
+
+            var active = new List<string>(2);
+
+            foreach (var (label, tag) in items)
+            {
+                bool on = selSet.Contains(tag);
+                if (on)
+                    active.Add(label);
+
+                var next = new List<string>(selected);
+                if (on)
+                    next.RemoveAll(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase));
+                else
+                    next.Add(tag);
+
+                sub.Add(new MenuItem((on ? "✓ " : "") + label, ListUrl(host, sort, JoinTags(next), null, null, null)));
+            }
+
+            string cur = active.Count == 0 ? "tất cả" : string.Join(", ", active);
+            menu.Add(new MenuItem()
+            {
+                title = $"{title}: {cur}",
+                playlist_url = "submenu",
+                submenu = sub
+            });
+        }
+
+        AddTagGroup("Danh mục", Categories);
+        AddGroup("Ngoại hình", Appearance);
+        AddGroup("Quốc gia", Countries);
+        AddGroup("Giá & Loại buổi diễn", Pricing);
+        AddGroup("Hoạt động theo yêu cầu", AllActivities);
+        menu.Add(new MenuItem()
+        {
+            title = $"Bảng xếp hạng: {topTitle}",
+            playlist_url = "submenu",
+            submenu = topmenu
+        });
+        menu.Add(new MenuItem()
+        {
+            title = $"Khu vực: {ctTitle}",
+            playlist_url = "submenu",
+            submenu = ctmenu
+        });
 
         if (CoreInit.conf.lowMemoryMode == false)
             memoryCache.Set(menuKey, menu, TimeSpan.FromDays(1));

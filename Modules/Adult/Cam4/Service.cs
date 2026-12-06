@@ -103,12 +103,12 @@ public static class Cam4To
     public static string GraphUrl(string host, string operation)
         => host.TrimEnd('/') + "/graph?operation=" + operation + "&ssr=false";
 
-    public static string ListBody(string gender, string filter, string orderBy, int pg)
+    public static string ListBody(string gender, List<string> filters, string orderBy, int pg)
     {
         var input = new Dictionary<string, object>(4)
         {
             ["cursor"] = new { first = 60, offset = (pg - 1) * 60 },
-            ["filters"] = string.IsNullOrEmpty(filter) ? Array.Empty<string>() : new[] { filter },
+            ["filters"] = filters == null || filters.Count == 0 ? Array.Empty<string>() : filters.ToArray(),
             ["gender"] = gender,
             ["orderBy"] = orderBy
         };
@@ -348,6 +348,26 @@ public static class Cam4To
         return "Xu hướng";
     }
 
+    // c = "slug1|slug2|..." (cong don). Tuong thich cu: 1 slug.
+    public static List<string> FilterList(string c)
+    {
+        var res = new List<string>(4);
+        if (string.IsNullOrWhiteSpace(c))
+            return res;
+
+        foreach (string part in c.Split('|'))
+        {
+            string slug = part.Trim();
+            if (IsCategory(slug) && !res.Contains(slug))
+                res.Add(slug);
+        }
+
+        return res;
+    }
+
+    public static string JoinFilters(List<string> filters)
+        => filters == null || filters.Count == 0 ? null : string.Join("|", filters);
+
     public static bool IsCategory(string slug)
         => !string.IsNullOrEmpty(slug) && CategoryLabel(slug) != null;
 
@@ -359,7 +379,7 @@ public static class Cam4To
         return null;
     }
 
-    public static string ListUrl(string host, string sort, string g, string c)
+    public static string ListUrl(string host, string sort, string g, List<string> c)
     {
         var query = new List<string>(3)
         {
@@ -367,8 +387,9 @@ public static class Cam4To
             "g=" + Uri.EscapeDataString(ClampGender(g))
         };
 
-        if (IsCategory(c))
-            query.Add("c=" + Uri.EscapeDataString(c));
+        string cJoin = JoinFilters(c);
+        if (cJoin != null)
+            query.Add("c=" + Uri.EscapeDataString(cJoin));
 
         return host.TrimEnd('/') + "/cam4?" + string.Join("&", query);
     }
@@ -377,9 +398,11 @@ public static class Cam4To
     {
         sort = ClampOrder(sort);
         g = ClampGender(g);
-        c = IsCategory(c) ? c : null;
 
-        var menu = new List<MenuItem>(3)
+        var selected = FilterList(c);
+        var selSet = new HashSet<string>(selected, StringComparer.OrdinalIgnoreCase);
+
+        var menu = new List<MenuItem>(12)
         {
             new MenuItem()
             {
@@ -391,30 +414,67 @@ public static class Cam4To
             {
                 title = "Sắp xếp: " + OrderLabel(sort),
                 playlist_url = "submenu",
-                submenu = Submenu(Orders, sort, x => ListUrl(host, x, g, c))
+                submenu = Submenu(Orders, sort, x => ListUrl(host, x, g, selected))
             },
             new MenuItem()
             {
                 title = "Giới tính: " + GenderLabel(g),
                 playlist_url = "submenu",
-                submenu = Submenu(Genders, g, x => ListUrl(host, sort, x, c))
+                submenu = Submenu(Genders, g, x => ListUrl(host, sort, x, selected))
             }
         };
 
+        if (selected.Count > 0)
+        {
+            menu.Add(new MenuItem()
+            {
+                title = $"Bỏ lọc ({selected.Count})",
+                playlist_url = "submenu",
+                submenu = new List<MenuItem>()
+                {
+                    new MenuItem("Xoá tất cả lọc", ListUrl(host, sort, g, new List<string>()))
+                }
+            });
+        }
+
+        // Bo loc cong don: bam 1 muc = bat/tat slug do, cac slug khac giu nguyen;
+        // "Tat ca" chi bo cac slug cua nhom nay. Sort ap dung tren tap filter dang chon.
         foreach (var group in CatGroups)
         {
+            var groupSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var x in group.items)
+                groupSlugs.Add(x.slug);
+
+            var rest = new List<string>(selected.Count);
+            foreach (string slug in selected)
+                if (!groupSlugs.Contains(slug))
+                    rest.Add(slug);
+
             var submenu = new List<MenuItem>(group.items.Length + 1)
             {
-                new MenuItem("Tất cả", ListUrl(host, sort, g, null))
+                new MenuItem("Tất cả", ListUrl(host, sort, g, rest))
             };
-            foreach (var x in group.items)
-                submenu.Add(new MenuItem(x.label, ListUrl(host, sort, g, x.slug)));
 
-            string selected = c != null && Array.Exists(group.items, x => x.slug == c) ? CategoryLabel(c) : "tất cả";
+            var active = new List<string>(2);
+
+            foreach (var x in group.items)
+            {
+                bool on = selSet.Contains(x.slug);
+                if (on)
+                    active.Add(x.label);
+
+                var next = new List<string>(selected);
+                if (on)
+                    next.RemoveAll(t => string.Equals(t, x.slug, StringComparison.OrdinalIgnoreCase));
+                else
+                    next.Add(x.slug);
+
+                submenu.Add(new MenuItem((on ? "✓ " : "") + x.label, ListUrl(host, sort, g, next)));
+            }
 
             menu.Add(new MenuItem()
             {
-                title = group.title + ": " + selected,
+                title = group.title + ": " + (active.Count == 0 ? "tất cả" : string.Join(", ", active)),
                 playlist_url = "submenu",
                 submenu = submenu
             });
@@ -464,7 +524,7 @@ public static class Cam4To
         // Giới tính: chip chuyển list
         var genders = new List<PopupItem>(Genders.Length);
         foreach (var x in Genders)
-            genders.Add(new PopupItem() { title = x.label, url = ListUrl(host, "trending", x.slug, null) });
+            genders.Add(new PopupItem() { title = x.label, url = ListUrl(host, "trending", x.slug, new List<string>()) });
         groups.Add(new PopupGroup() { title = "Giới tính", items = genders });
 
         // Thể loại: chỉ tag khớp bộ lọc thật của site
@@ -476,7 +536,7 @@ public static class Cam4To
             {
                 if (!seen.Add(slug) || !IsCategory(slug))
                     continue;
-                items.Add(new PopupItem() { title = CategoryLabel(slug), url = ListUrl(host, "trending", null, slug) });
+                items.Add(new PopupItem() { title = CategoryLabel(slug), url = ListUrl(host, "trending", null, new List<string> { slug }) });
             }
             if (items.Count > 0)
                 groups.Add(new PopupGroup() { title = "Thể loại", items = items });

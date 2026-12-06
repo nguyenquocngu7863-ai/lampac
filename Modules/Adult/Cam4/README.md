@@ -38,3 +38,13 @@ Menu **tiếng Việt**. Site **không có duration** → `time="LIVE"`; `qualit
 - home 60/`tp` theo total · `?g=all` · `?c=teen` · `?sort=mostViewers` · search `milf`
 - `?rel=` list 60/`tp=1` · `?rel=&pg=2` rỗng · uri rác → rỗng (không 500)
 - `popup.sh cam4` PASS · `check.sh` 0 error
+
+## Filter cộng dồn + sort cho tag (2026-12-06)
+
+- `c=<slug1>|<slug2>|...` — nhiều filter cùng lúc, API nhận `filters:[...]` = **AND**
+  (đo: teen 376, asian 61, teen+asian 31; mostViewers vẫn giữ 32).
+- Menu: mỗi nhóm (Loại/Dân tộc/Dáng/Ngực/Tóc) bấm để bật/tắt `✓`, các slug khác giữ nguyên;
+  "Tất cả" trong nhóm chỉ bỏ slug của nhóm đó; có "Bỏ lọc (N)".
+- `sort` giữ nguyên khi chọn/bỏ filter (URL filter luôn kèm `sort=`), nên sort áp dụng
+  trên đúng tập tag đang lọc.
+- Popup `/cam4/genres`: chip Thể loại mở list với 1 filter; Giới tính giữ nguyên filter.

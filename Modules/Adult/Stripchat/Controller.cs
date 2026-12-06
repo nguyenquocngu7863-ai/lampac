@@ -47,7 +47,7 @@ public class StripchatController : BaseSisiController
                 string pageUrl = StripchatTo.TopPageUri(init.host, sort, topType);
                 await httpHydra.GetSpan(pageUrl, span =>
                 {
-                    playlists = StripchatTo.TopPlaylist("strip/potok", span);
+                    playlists = StripchatTo.TopPlaylist("strip/potok", span, host);
                 });
 
                 // fallback: API list sắp theo ranking của site
@@ -56,7 +56,7 @@ public class StripchatController : BaseSisiController
                     string apiUrl = StripchatTo.TopApiUri(init.host, sort, pg);
                     await httpHydra.GetSpan(apiUrl, span =>
                     {
-                        playlists = StripchatTo.Playlist("strip/potok", span);
+                        playlists = StripchatTo.Playlist("strip/potok", span, host);
                     });
                 }
 
@@ -74,7 +74,7 @@ public class StripchatController : BaseSisiController
 
             await httpHydra.GetSpan(listUrl, span =>
             {
-                playlists = StripchatTo.Playlist("strip/potok", span);
+                playlists = StripchatTo.Playlist("strip/potok", span, host);
             });
 
             // stripchat.com chặn TLS client không phải Chrome -> thử reader jina
@@ -82,7 +82,7 @@ public class StripchatController : BaseSisiController
             {
                 await httpHydra.GetSpan(StripchatTo.JinaUri(listUrl), span =>
                 {
-                    playlists = StripchatTo.Playlist("strip/potok", span);
+                    playlists = StripchatTo.Playlist("strip/potok", span, host);
                 });
             }
 
@@ -152,6 +152,53 @@ public class StripchatController : BaseSisiController
         }
 
         return OnResult(cache);
+    }
+
+    // ================= Thumbnail live =================
+    // img.doppiocdn.org/snapshot/<streamName>/<ts> tra 502 khi KHONG co Referer,
+    // nen player/app Android (khong gui referer) phai di qua route nay.
+    [HttpGet]
+    [Route("strip/img")]
+    async public Task<ActionResult> Img(string id, string fb)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return NotFound();
+
+        string key = $"stripchat:img:{id}";
+        if (hybridCache.TryGetValue(key, out byte[] hit) && hit != null && hit.Length > 200)
+            return File(hit, "image/webp");
+
+        long ts = (DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60) * 60;
+        byte[] data = await FetchImage($"https://img.doppiocdn.org/snapshot/{HttpUtility.UrlEncode(id)}/{ts}");
+
+        if ((data == null || data.Length < 200) && !string.IsNullOrWhiteSpace(fb))
+            data = await FetchImage(fb);
+
+        if (data == null || data.Length < 200)
+            return NotFound();
+
+        hybridCache.Set(key, data, TimeSpan.FromSeconds(90));
+        return File(data, "image/webp");
+    }
+
+    async Task<byte[]> FetchImage(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Referrer = new Uri("https://vi.stripchat.com/");
+            req.Headers.TryAddWithoutValidation("Accept", "image/webp,image/*,*/*");
+
+            using var resp = await http2Client.SendAsync(req);
+            if (!resp.IsSuccessStatusCode)
+                return null;
+
+            return await resp.Content.ReadAsByteArrayAsync();
+        }
+        catch { return null; }
     }
 
     [HttpGet, Staticache(manually: true)]

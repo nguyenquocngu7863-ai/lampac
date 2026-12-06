@@ -57,14 +57,14 @@ public class Cam4Controller : BaseSisiController
 
         sort = Cam4To.ClampOrder(sort);
         g = Cam4To.ClampGender(g);
-        c = Cam4To.IsCategory(c) ? c : null;
+        var cf = Cam4To.FilterList(c);
         search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
 
-        var menuTask = Task.FromResult(Cam4To.Menu(host, sort, c, g));
+        var menuTask = Task.FromResult(Cam4To.Menu(host, sort, Cam4To.JoinFilters(cf), g));
 
     rhubFallback:
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            $"cam4:list:{g}:{sort}:{c}:{search}:{pg}", 2, async e =>
+            $"cam4:list:{g}:{sort}:{Cam4To.JoinFilters(cf)}:{search}:{pg}", 2, async e =>
         {
             if (!string.IsNullOrEmpty(search))
             {
@@ -78,7 +78,7 @@ public class Cam4Controller : BaseSisiController
                 return pg > 1 ? e.Success((new List<PlaylistItem>(), 1)) : e.Success((searchList, 1));
             }
 
-            string listJson = await PostJson(Cam4To.GraphUrl(init.host, "broadcasts"), Cam4To.ListBody(g, c, sort, pg));
+            string listJson = await PostJson(Cam4To.GraphUrl(init.host, "broadcasts"), Cam4To.ListBody(g, cf, sort, pg));
             var playlists = Cam4To.Playlist(host, "cam4/vidosik", listJson, out int total);
 
             if (playlists == null || playlists.Count == 0)
@@ -176,16 +176,13 @@ public class Cam4Controller : BaseSisiController
             string detailJson = await PostJson(Cam4To.GraphUrl(init.host, "broadcasts"), Cam4To.DetailBody(username));
             var detail = Cam4To.Detail(detailJson);
 
-            string filter = null;
+            var filter = new List<string>(2);
             if (detail?.tags != null)
             {
                 foreach (string tag in detail.tags)
                 {
-                    if (Cam4To.IsCategory(tag))
-                    {
-                        filter = tag;
-                        break;
-                    }
+                    if (Cam4To.IsCategory(tag) && !filter.Contains(tag))
+                        filter.Add(tag);
                 }
             }
 
