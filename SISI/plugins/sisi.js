@@ -858,7 +858,7 @@
     };
 
     this.genres = function(element, call) {
-      var m = /(?:^|\/)([^\/?]+)\/vidosik\?(?:[^#]*&)?uri=([^&]+)/i.exec(element.video || '');
+      var m = /(?:^|\/)([^\/?]+)\/(?:vidosik|potok)\?(?:[^#]*&)?uri=([^&]+)/i.exec(element.video || '');
 
       if (!m) return call([]);
 

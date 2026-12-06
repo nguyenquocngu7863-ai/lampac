@@ -266,31 +266,35 @@ public class StripchatController : BaseSisiController
 
         if (username.Length > 0)
         {
-            var info = await ModelInfo(username, idHint);
-            if (info.id == 0)
-                return Json(new { items = new object[0], groups });
-
-
-            string tagsJson = await GetJson($"{init.host}/api/front/models/{info.id}/tags");
-            var tags = StripchatTo.RoomTags(tagsJson);
-
-            if (tags.Count > 0)
+            try
             {
-                var items = new List<object>(tags.Count);
-                foreach (string tag in tags)
-                    items.Add(new { title = StripchatTo.TagLabel(tag), url = $"{host}/strip?c={HttpUtility.UrlEncode(tag)}" });
+                var info = await ModelInfo(username, idHint);
 
-                groups.Add(new { title = "Thẻ", items });
-            }
-
-            groups.Add(new
-            {
-                title = "Liên quan",
-                items = new object[]
+                if (info.id > 0)
                 {
-                    new { title = "Model liên quan", url = $"{host}/strip?rel={HttpUtility.UrlEncode(username)}", plain = true }
+                    string tagsJson = await GetJson($"{init.host}/api/front/models/{info.id}/tags");
+                    var tags = StripchatTo.RoomTags(tagsJson);
+
+                    if (tags.Count > 0)
+                    {
+                        var items = new List<object>(tags.Count);
+                        foreach (string tag in tags)
+                            items.Add(new { title = StripchatTo.TagLabel(tag), url = $"{host}/strip?c={HttpUtility.UrlEncode(tag)}" });
+
+                        groups.Add(new { title = "Thẻ", items });
+                    }
+
+                    groups.Add(new
+                    {
+                        title = "Liên quan",
+                        items = new object[]
+                        {
+                            new { title = "Model liên quan", url = $"{host}/strip?rel={HttpUtility.UrlEncode(username + "~" + info.id)}", plain = true }
+                        }
+                    });
                 }
-            });
+            }
+            catch { }
         }
 
         return Json(new { items = new object[0], groups });
