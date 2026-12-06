@@ -491,7 +491,7 @@ public static class StripchatTo
                 name = username,
                 video = $"{route}?baba={HttpUtility.UrlEncode(username)}&id={HttpUtility.UrlEncode(id ?? "")}",
                 picture = img,
-                quality = viewers > 0 ? $"{viewers} watching" : "LIVE",
+                quality = "LIVE",
                 time = "LIVE",
                 json = true,
                 // co che SISI bookmark: model + bookmark -> "them model yeu thich",
@@ -636,18 +636,9 @@ public static class StripchatTo
 
         string img = Thumb(m, imgBase);
 
-        int viewers = m.Value<int?>("viewersCount") ?? 0;
         var parts = new List<string>(3);
         if (position > 0) parts.Add($"#{position}");
-        if (live)
-        {
-            if (viewers > 0) parts.Add($"{viewers} watching");
-            if (parts.Count == 0) parts.Add("LIVE");
-        }
-        else
-        {
-            parts.Add("Ngoại tuyến");
-        }
+        parts.Add(live ? "LIVE" : "Ngoại tuyến");
 
         string pageUrl = (string.IsNullOrEmpty(imgBase) ? "https://vi.stripchat.com" : imgBase.TrimEnd('/')) + "/" + username;
 

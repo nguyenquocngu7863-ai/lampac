@@ -231,7 +231,7 @@ public static class Cam4To
             name = username.Trim(),
             video = route + "?uri=" + HttpUtility.UrlEncode(username.Trim()),
             picture = img,
-            quality = viewers > 0 ? $"{viewers} đang xem" : "LIVE",
+            quality = "LIVE",
             time = "LIVE",
             json = true,
             model = new ModelItem(username.Trim(), host.TrimEnd('/') + "/" + username.Trim()),
