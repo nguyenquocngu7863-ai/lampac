@@ -14,7 +14,12 @@ Cam4 là bản chuẩn (chốt 2026-12-06, user test PASS popup + model yêu th�
     (host này 502 nếu thiếu Referer).
 - `video = "<alias>/vidosik?uri=<username>"`.
 
-## 2. Popup (`/genres`) — attribute THẬT của phòng
+## 2. Popup (`/genres`) — attribute THẬT của phòng (tuỳ site)
+
+**Luật:** popup lấy tag/category **có sẵn của card/phòng**. Site có attribute thì lấy
+(vd Cam4), site không có thì **bỏ hẳn nhóm đó** — không bịa, không tự map, không đổi nhãn.
+Phần bắt buộc ở mọi site cam chỉ là **"Thêm vào model yêu thích"** (§4).
+
 
 - Cam4: `GET {host}/rest/v1.0/profile/<username>/info` (trần, không cần auth).
 - Hiện **tất cả** attribute có giá trị, nhãn lấy từ i18n thật của site
