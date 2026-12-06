@@ -15,7 +15,10 @@ Module Lampac cho `https://sinparty.com` — cam site (live models).
 
 - list: `GET https://api.sinparty.com/v2/web/live-cams/web-rtc/girls?per_page=24&page=N[&category[]=x]`
 - filters: `GET /v2/web/live-cams/list/filters` → `data.filters.category.girls` (62 danh mục)
+- search: thêm `&sq=<từ khoá>` (đã đo: `sq=reina` → 23 model, total thu hẹp)
 - header: `User-Agent` Chrome, `Referer: https://sinparty.com/`, `Accept: application/json`
+- bundle JS có map `or`=sortOption / `od`=sortOrder nhưng **site không render UI sort cho list live**
+  và thử `or=viewers|popular|newest|alphabetical|age` đều không đổi kết quả ⇒ không làm dòng sort
 
 ## Bảy (đã đo 2026-12-06)
 
@@ -26,7 +29,7 @@ Module Lampac cho `https://sinparty.com` — cam site (live models).
    `https://manifest-server.naiadsystems.com/live/s:<Nickname>.json` → `formats["mp4-hls"].encodings[].location`
    (chứa btk token). Model private/offline → 403/404 ⇒ trả `stream_links` (bình thường với cam).
 2. `category[]` chỉ nhận đúng 62 slug ở filters; slug sai trả **trang HTML** (không phải JSON) ⇒ 503.
-3. Không có search API công khai, không có sort ⇒ menu không có 2 mục đó (đúng luật: không làm giả).
+3. Search có (`sq`). Sort: KHÔNG có hiệu lực (xem trên) ⇒ menu chỉ có Tìm kiếm, không có dòng "Sắp xếp".
 4. Stream: master HLS (4 quality) hoặc ICF HLS (720p/432p/144p), segment `.ts`, cần proxy + Referer.
 
 ## Verify

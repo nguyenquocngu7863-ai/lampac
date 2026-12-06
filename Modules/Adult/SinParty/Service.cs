@@ -24,9 +24,12 @@ public static class SpTo
     public static string ChromeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     // ================= URL =================
-    public static string ListUrl(string c, int pg)
+    public static string ListUrl(string c, int pg, int perPage = 24, string search = null)
     {
-        string u = $"{ApiHost}/v2/web/live-cams/web-rtc/girls?per_page=24&page={pg}";
+        string u = $"{ApiHost}/v2/web/live-cams/web-rtc/girls?per_page={perPage}&page={pg}";
+
+        if (!string.IsNullOrWhiteSpace(search))
+            u += "&sq=" + HttpUtility.UrlEncode(search.Trim());
 
         if (!string.IsNullOrWhiteSpace(c))
         {
@@ -152,14 +155,98 @@ public static class SpTo
         return res;
     }
 
+
+    // Union category dang CO model trong 1 trang list (schema default co field categories).
+    public static HashSet<string> ActiveCategories(string json)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(json))
+            return set;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("data", out var d) ||
+                !d.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+                return set;
+
+            foreach (var it in items.EnumerateArray())
+            {
+                if (!it.TryGetProperty("categories", out var cats) || cats.ValueKind != JsonValueKind.Array)
+                    continue;
+                foreach (var c in cats.EnumerateArray())
+                    if (c.ValueKind == JsonValueKind.String)
+                        set.Add(c.GetString());
+            }
+        }
+        catch { }
+
+        return set;
+    }
+
+    // Danh muc filters, sap theo thu tu filters, chi giu slug dang co model (live).
+    public static List<(string slug, string name)> FilterActive(List<(string slug, string name)> all, HashSet<string> active)
+    {
+        if (active == null || active.Count == 0)
+            return all ?? new List<(string, string)>();
+
+        // Chuan hoa: item dung "big-tits"/"anal-sex", filters dung "bigtits"/"anal".
+        var norm = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var a in active)
+            norm.Add(Norm(a));
+
+        var res = new List<(string, string)>();
+        foreach (var c in all ?? new List<(string, string)>())
+        {
+            if (norm.Contains(Norm(c.slug)) || norm.Contains(Norm(c.name)))
+                res.Add(c);
+        }
+
+        return res.Count > 0 ? res : (all ?? new List<(string, string)>());
+    }
+
+    // Danh muc chon tay + DA DO co model (2026-12-06, total 4..756):
+    // filters cua site co 62 muc nhung nhieu muc rong (anime/emo/jeans/nerds... 0 model).
+    public static readonly List<(string slug, string name)> Curated = new List<(string, string)>()
+    {
+        ("brunette", "Brunette"),
+        ("toys", "Toys"),
+        ("shaved", "Shaved"),
+        ("anal", "Anal"),
+        ("white", "White"),
+        ("latina", "Latina"),
+        ("curvy", "Curvy"),
+        ("blonde", "Blonde"),
+        ("bigtits", "Big tits"),
+        ("asian", "Asian"),
+        ("ebony", "Ebony"),
+        ("redhead", "Redhead"),
+        ("bbw", "BBW"),
+        ("hairy", "Hairy"),
+        ("teen", "Teen"),
+        ("mature", "Mature"),
+        ("petite", "Petite"),
+        ("lesbian", "Lesbian"),
+        ("pornstar", "Pornstar"),
+        ("pov", "POV")
+    };
+
     public static List<MenuItem> Menu(string host, List<(string slug, string name)> cats)
     {
         host = host.TrimEnd('/');
         string root = host + "/sinparty";
 
+        // SISI 9c: MOC root chi duoc la `search_on` hoac muc CO `submenu`.
+        // Muc root khong submenu => bam khong dieu huong (chi mo lai menu).
+        var explore = new List<MenuItem>()
+        {
+            new MenuItem("Đang live", root)
+        };
+
         var menu = new List<MenuItem>()
         {
-            new MenuItem() { title = "Đang live", playlist_url = root }
+            new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root },
+            new MenuItem() { title = "Khám phá", playlist_url = "submenu", submenu = explore }
         };
 
         var sub = new List<MenuItem>();
@@ -284,6 +371,18 @@ public static class SpTo
         catch { }
 
         return res;
+    }
+
+
+    static string Norm(string s)
+    {
+        if (string.IsNullOrEmpty(s))
+            return "";
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (char ch in s.ToLowerInvariant())
+            if (char.IsLetterOrDigit(ch))
+                sb.Append(ch);
+        return sb.ToString();
     }
 
     static string Str(JsonElement e, string name)

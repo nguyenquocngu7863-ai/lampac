@@ -72,7 +72,7 @@ public class SinPartyController : BaseSisiController
     // ================= Index =================
     [HttpGet, Staticache(manually: true)]
     [Route("sinparty")]
-    async public Task<ActionResult> Index(string c, int pg = 1, string rel = null)
+    async public Task<ActionResult> Index(string c, int pg = 1, string rel = null, string search = null)
     {
         if (!string.IsNullOrWhiteSpace(rel))
             return await Related(rel, pg);
@@ -86,9 +86,9 @@ public class SinPartyController : BaseSisiController
         var menuTask = MenuAsync();
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            ipkey($"sinparty:v1:{c}:{pg}"), 5, async e =>
+            ipkey($"sinparty:v1:{search}:{c}:{pg}"), 5, async e =>
         {
-            string json = await GetList(SpTo.ListUrl(c, pg));
+            string json = await GetList(SpTo.ListUrl(c, pg, 24, search));
             var playlists = SpTo.Playlist("sinparty/vidosik", json);
 
             if (playlists.Count == 0)
@@ -109,23 +109,14 @@ public class SinPartyController : BaseSisiController
 
     async Task<List<MenuItem>> MenuAsync()
     {
-        string key = ipkey("sinparty:menu:v1");
+        string key = ipkey("sinparty:menu:v2");
         if (hybridCache.TryGetValue(key, out List<MenuItem> hit) && hit != null && hit.Count > 0)
             return hit;
 
-        var cats = new List<(string slug, string name)>();
-        try
-        {
-            string json = await GetText(SpTo.ApiHost + "/v2/web/live-cams/list/filters");
-            cats = SpTo.Categories(json);
-        }
-        catch { }
-
-        var menu = SpTo.Menu(host, cats);
-        if (cats.Count > 0)
-            hybridCache.Set(key, menu, cacheTime(720), true);
-
-        return menu;
+        // Danh muc: dung danh sach da do co model (khong goi filters -> khong co muc rong).
+        var menu = SpTo.Menu(host, SpTo.Curated);
+        hybridCache.Set(key, menu, cacheTime(720), true);
+        return await Task.FromResult(menu);
     }
 
     async Task<ActionResult> Related(string uri, int pg)
