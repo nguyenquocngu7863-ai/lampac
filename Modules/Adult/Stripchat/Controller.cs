@@ -6,6 +6,7 @@ using Shared.Models.SISI.Base;
 using Shared.Services;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Web;
@@ -278,7 +279,20 @@ public class StripchatController : BaseSisiController
                     {
                         var items = new List<object>(tags.Count);
                         foreach (string tag in tags)
-                            items.Add(new { title = StripchatTo.TagLabel(tag), url = $"{host}/strip?c={HttpUtility.UrlEncode(tag)}" });
+                        {
+                            // tag ghep "a-b" = 2 tag cua phong -> loc AND ca hai
+                            if (tag.Contains('-'))
+                            {
+                                var parts = tag.Split('-').Where(x => x.Length > 0).ToArray();
+                                string label = string.Join(" ", parts.Select(StripchatTo.TagLabel));
+                                string q = string.Join("|", parts);
+                                items.Add(new { title = label, url = $"{host}/strip?c={HttpUtility.UrlEncode(q)}" });
+                            }
+                            else
+                            {
+                                items.Add(new { title = StripchatTo.TagLabel(tag), url = $"{host}/strip?c={HttpUtility.UrlEncode(tag)}" });
+                            }
+                        }
 
                         groups.Add(new { title, items });
                     }

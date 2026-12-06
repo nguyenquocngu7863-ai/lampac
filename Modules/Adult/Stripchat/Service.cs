@@ -970,6 +970,7 @@ public static class StripchatTo
                     "specifics" => "Đặc điểm",
                     "publicActivities" => "Hoạt động công khai",
                     "privateActivities" => "Hoạt động riêng tư",
+                    "mixedTags" => "Danh mục hỗn hợp",
                     _ => null
                 };
 
@@ -980,7 +981,7 @@ public static class StripchatTo
                 foreach (var t in arr)
                 {
                     string tag = t.Value<string>();
-                    if (string.IsNullOrWhiteSpace(tag) || tag.Contains('-'))
+                    if (string.IsNullOrWhiteSpace(tag))
                         continue;
                     if (tag == "girls" || tag == "mobile" || tags.Contains(tag))
                         continue;
