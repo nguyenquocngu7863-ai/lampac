@@ -294,6 +294,11 @@ public static class SpbTo
         };
 
         var all = new List<MenuItem>() { new MenuItem("Mới nhất", root) };
+
+        // List toan cuc cua site: /danh-sach/phim-le co item that (20/trang, co phan trang);
+        // /danh-sach/phim-bo tra 0 card (chi widget top tuan) -> khong len menu.
+        all.Add(new MenuItem("Phim lẻ", root + "?c=" + HttpUtility.UrlEncode("danh-sach/phim-le")));
+
         all.AddRange(genres);
         all.AddRange(countries);
 

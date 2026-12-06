@@ -30,9 +30,21 @@ Module Lampac cho `https://www.sexphim.blog` (WordPress, HTML server-side).
   -> manifest tro thang CDN `p16-oec-sg.ibyteimg.com` (segment `.ts`, khong token).
 - popup Quoc gia: lay tu JSON-LD `BreadcrumbList` (quet toan trang se lot menu footer 6 nuoc).
 
+## Site co gi (do 2026-12-06)
+
+- **Sort: KHONG co.** Khong co tham so `?sort=`/`?order=`; 4 tab `Hôm nay / Tuần / Tháng /
+  Tất cả` (`data-sx-tab=d1|d7|d30|all`) la **filter thoi gian**, render san 4 pane, khong co
+  URL rieng -> khong dua len menu, khong co dong "Sắp xếp" (dung luat: khong sort thi bo dong 2).
+- **Tag: co** `/tu-khoa/<slug>` (24 phim/trang, co phan trang) nhung **khong co trang index**
+  `/tu-khoa/` (404) nen khong dung duoc submenu "Thẻ"; tag chi lo ra o trang detail ->
+  nam trong popup "Thẻ" (moi phim ~29 tag).
+- **List toan cuc**: `/danh-sach/phim-moi` (2408 trang) va `/danh-sach/phim-le` (co item) ->
+  len menu; `/danh-sach/phim-bo` tra 0 card (chi widget top tuan) -> khong len menu.
+- **4 category rong** (site chi in widget top tuan): `the-loai/chau-au`, `the-loai/sexhd`,
+  `the-loai/tap-the`, `the-loai/viet-nam-clip` -> da bo khoi menu.
+
 ## Verify (2026-12-06)
 
 - `csc/check.sh` 0 error.
-- `/sexphim?json=true` 24 item / 2408 pages.
-- `vidosik` -> 1 quality `HLS` + 10 recomends.
+- `termux-module-test.sh sexphim --full`: PASS list/pagination/search/category/popup/vidosik/manifest + menu audit 35/35.
 - `splay sexphim`: readyState 4, duration 259 s, err null.
