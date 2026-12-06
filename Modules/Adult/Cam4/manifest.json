@@ -4,6 +4,8 @@
   "tree": [
     "Controller.cs",
     "ModInit.cs",
-    "Service.cs"
+    "Service.cs",
+    "Labels.cs",
+    "Geo.cs"
   ]
 }

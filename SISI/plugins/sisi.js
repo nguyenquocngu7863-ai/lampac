@@ -289,9 +289,14 @@
   function menu$2(target, card_data) {
     if (!card_data.bookmark) return;
 
+    // Site cam: dung chung kho bookmark nhung hien thi/nhóm la "model yeu thich"
+    var isCam = card_data.time === 'LIVE' || /^(cam4|stripchat|sinparty|chu|bgs)$/.test(card_data.bookmark.site || '');
+
     function build(genres, loading) {
       var cm = [{
-        title: !card_data.bookmark.uid ? 'Thêm vào dấu trang' : 'Xóa khỏi dấu trang'
+        title: isCam
+          ? (!card_data.bookmark.uid ? 'Thêm vào model yêu thích' : 'Xóa khỏi model yêu thích')
+          : (!card_data.bookmark.uid ? 'Thêm vào dấu trang' : 'Xóa khỏi dấu trang')
       }];
 
       if (loading) {
@@ -304,9 +309,10 @@
       genres.forEach(function(grp) {
         (grp.items || []).forEach(function(it) {
           cm.push({
-            title: it.plain ? it.title : (it.play ? '▶ ' + it.title : grp.title + ': ' + it.title),
+            title: it.plain || isCam ? it.title : (it.play ? '▶ ' + it.title : grp.title + ': ' + it.title),
             genre: it.url,
             play: it.play,
+            plainlabel: it.plain && !it.url,
             name: it.name || it.title
           });
         });
@@ -326,7 +332,7 @@
         });
       }
 
-      if (card_data.model) {
+      if (card_data.model && !isCam) {
         cm.push({
           title: card_data.model.name,
           model: true
@@ -348,7 +354,7 @@
         title: 'Trình đơn',
         items: build(genres, loading),
         onSelect: function onSelect(m) {
-          if (m.loading) return;
+          if (m.loading || m.plainlabel) return;
 
           if (m.play) {
             Lampa.Controller.toggle('content');

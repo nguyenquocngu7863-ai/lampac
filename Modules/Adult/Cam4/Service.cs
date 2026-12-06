@@ -234,7 +234,13 @@ public static class Cam4To
             quality = viewers > 0 ? $"{viewers} đang xem" : "LIVE",
             time = "LIVE",
             json = true,
-            model = new ModelItem(username.Trim(), host.TrimEnd('/') + "/" + username.Trim())
+            model = new ModelItem(username.Trim(), host.TrimEnd('/') + "/" + username.Trim()),
+            bookmark = new Bookmark()
+            {
+                site = "cam4",
+                href = host.TrimEnd('/') + "/" + username.Trim(),
+                image = img
+            }
         };
     }
     #endregion
@@ -514,8 +520,9 @@ public static class Cam4To
         return uri;
     }
 
-    // Attribute that cua phong (GET /rest/v1.0/profile/<user>/info): chi lay muc
-    // map duoc sang filter slug that cua API -> bam vao la ra list dung.
+    // Attribute THẬT của phòng: GET /rest/v1.0/profile/<user>/info.
+    // Mỗi attribute = 1 tag: nhãn in đúng i18n của cam4, link = /cam4?g=<gender>&c=<slug>
+    // (slug lấy thẳng từ giá trị attribute, đúng như site: teen -> /female/teen).
     static readonly Dictionary<string, string> EthnicitySlugs = new(StringComparer.OrdinalIgnoreCase)
     {
         ["arab"] = "arab",
@@ -532,18 +539,6 @@ public static class Cam4To
         ["nativeamerican"] = "native-american"
     };
 
-    static readonly HashSet<string> FemaleTypeSlugs = new(StringComparer.OrdinalIgnoreCase)
-    { "teen", "babe", "milf", "wife", "emo", "goth", "mature", "granny", "domina", "submissive", "pregnant" };
-
-    static readonly HashSet<string> BodyTypeSlugs = new(StringComparer.OrdinalIgnoreCase)
-    { "petite", "skinny", "average", "athletic", "curvy", "bbw" };
-
-    static readonly HashSet<string> BreastSlugs = new(StringComparer.OrdinalIgnoreCase)
-    { "tiny", "small", "medium", "big", "huge" };
-
-    static readonly HashSet<string> HairSlugs = new(StringComparer.OrdinalIgnoreCase)
-    { "black", "blonde", "brown", "red", "grey", "white", "other" };
-
     public static List<(string title, List<(string label, string slug)> items)> ProfileGroups(string json)
     {
         var groups = new List<(string title, List<(string label, string slug)> items)>();
@@ -557,39 +552,64 @@ public static class Cam4To
 
             string gender = Text(root, "gender");
 
+            // Dân tộc
+            string eth = Text(root, "ethnicity");
+            if (!string.IsNullOrEmpty(eth))
+                Add(groups, "Dân tộc",
+                    Label(Cam4Labels.Ethnicity, eth),
+                    EthnicitySlugs.TryGetValue(eth, out string es) ? es : eth.ToLowerInvariant());
+
+            // Loại (femaleType/maleType/transType)
             string type = gender == "male" ? Text(root, "maleType")
                 : gender == "transgender" ? Text(root, "transType")
                 : Text(root, "femaleType");
+            if (!string.IsNullOrEmpty(type))
+                Add(groups, "Loại", Label(Cam4Labels.FemaleType, type), type.ToLowerInvariant());
 
-            if (!string.IsNullOrEmpty(type) && FemaleTypeSlugs.Contains(type))
-                PushGroup(groups, "Loại", CategoryLabel(type), type);
+            // Dáng
+            string body = Text(root, "femaleBodyType") ?? Text(root, "transBodyType") ?? Text(root, "bodyType") ?? Text(root, "maleBodyType");
+            if (!string.IsNullOrEmpty(body))
+            {
+                string b = body.ToLowerInvariant();
+                Add(groups, "Dáng", Label(Cam4Labels.BodyType, body),
+                    gender == "male" ? b + "-male-body" : b + "-female-body");
+            }
 
-            string ethnicity = Text(root, "ethnicity");
-            if (!string.IsNullOrEmpty(ethnicity) && EthnicitySlugs.TryGetValue(ethnicity, out string eslug))
-                PushGroup(groups, "Dân tộc", CategoryLabel(eslug), eslug);
-
-            string body = Text(root, "femaleBodyType") ?? Text(root, "transBodyType")
-                ?? Text(root, "bodyType") ?? Text(root, "maleBodyType");
-
-            if (!string.IsNullOrEmpty(body) && BodyTypeSlugs.Contains(body))
-                PushGroup(groups, "Dáng", CategoryLabel(body + "-female-body"), body + "-female-body");
-
+            // Ngực
             string breast = Text(root, "breastSize") ?? Text(root, "transBreastSize");
-            if (!string.IsNullOrEmpty(breast) && BreastSlugs.Contains(breast))
-                PushGroup(groups, "Ngực", CategoryLabel(breast + "-breasts"), breast + "-breasts");
+            if (!string.IsNullOrEmpty(breast))
+                Add(groups, "Ngực", Label(Cam4Labels.BreastSize, breast), breast.ToLowerInvariant() + "-breasts");
 
+            // Tóc
             string hair = Text(root, "hairColor");
-            if (!string.IsNullOrEmpty(hair) && HairSlugs.Contains(hair))
-                PushGroup(groups, "Tóc", CategoryLabel(hair + "-hair"), hair + "-hair");
+            if (!string.IsNullOrEmpty(hair))
+                Add(groups, "Tóc", Label(Cam4Labels.HairColor, hair), hair.ToLowerInvariant() + "-hair");
+
+            // Attribute khác: hiện đúng nhãn, link theo slug thường của site
+            Add(groups, "Độ dài tóc", Label(Cam4Labels.HairLength, Text(root, "hairLength")), Text(root, "hairLength")?.ToLowerInvariant());
+            Add(groups, "Lông", Label(Cam4Labels.BodyHair, Text(root, "bodyHair")), Text(root, "bodyHair")?.ToLowerInvariant());
+            Add(groups, "Quốc gia", Label(Cam4Geo.Countries, Text(root, "countryId")), SlugOf(Label(Cam4Geo.Countries, Text(root, "countryId"))));
+            Add(groups, "Ngôn ngữ", Label(Cam4Geo.Languages, Text(root, "mainLanguage")), SlugOf(Label(Cam4Geo.Languages, Text(root, "mainLanguage"))));
         }
         catch { }
 
         return groups;
     }
 
-    static void PushGroup(List<(string title, List<(string label, string slug)> items)> groups, string title, string label, string slug)
+    static string SlugOf(string label)
+        => string.IsNullOrWhiteSpace(label) ? null : label.Trim().ToLowerInvariant().Replace(' ', '-');
+
+    static string Label(Dictionary<string, string> labels, string value)
     {
-        if (string.IsNullOrEmpty(label))
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return labels.TryGetValue(value, out string found) ? found : value;
+    }
+
+    static void Add(List<(string title, List<(string label, string slug)> items)> groups, string title, string label, string slug)
+    {
+        if (string.IsNullOrWhiteSpace(label) || string.IsNullOrWhiteSpace(slug))
             return;
 
         int i = groups.FindIndex(g => g.title == title);
@@ -609,7 +629,7 @@ public static class Cam4To
     public static PopupResult Popup(string host, string uri, DetailInfo detail,
         List<(string title, List<(string label, string slug)> items)> profile)
     {
-        var groups = new List<PopupGroup>(6);
+        var groups = new List<PopupGroup>(12);
 
         // Giới tính
         var genders = new List<PopupItem>(Genders.Length);
@@ -617,33 +637,17 @@ public static class Cam4To
             genders.Add(new PopupItem() { title = x.label, url = ListUrl(host, "trending", x.slug, new List<string>()) });
         groups.Add(new PopupGroup() { title = "Giới tính", items = genders });
 
-        // Attribute that cua phong (tuoi/dan toc/dang/nguc/toc) -> chip loc that
-        foreach (var g in profile ?? new List<(string title, List<(string label, string slug)> items)>())
+        // Attribute = tag: bấm ra list tag đó (giữ giới tính của model)
+        string g = ClampGender(detail?.gender);
+
+        foreach (var grp in profile ?? new List<(string title, List<(string label, string slug)> items)>())
         {
-            var items = new List<PopupItem>(g.items.Count);
-            foreach (var (label, slug) in g.items)
-                items.Add(new PopupItem() { title = label, url = ListUrl(host, "trending", null, new List<string> { slug }) });
+            var items = new List<PopupItem>(grp.items.Count);
+            foreach (var (label, slug) in grp.items)
+                items.Add(new PopupItem() { title = label, url = ListUrl(host, "trending", g, new List<string> { slug }) });
 
             if (items.Count > 0)
-                groups.Add(new PopupGroup() { title = g.title, items = items });
-        }
-
-        // Thay "them vao bookmarks" (app) bang them vao model yeu thich
-        if (!string.IsNullOrWhiteSpace(uri))
-        {
-            groups.Add(new PopupGroup()
-            {
-                title = "Yêu thích",
-                items = new List<PopupItem>()
-                {
-                    new PopupItem()
-                    {
-                        title = "Thêm vào model yêu thích",
-                        plain = true,
-                        url = host.TrimEnd('/') + "/cam4/fav?uri=" + HttpUtility.UrlEncode(uri)
-                    }
-                }
-            });
+                groups.Add(new PopupGroup() { title = grp.title, items = items });
         }
 
         return new PopupResult() { groups = groups };
