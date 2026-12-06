@@ -489,7 +489,7 @@ public static class StripchatTo
             var pl = new PlaylistItem()
             {
                 name = username,
-                video = $"{route}?uri={HttpUtility.UrlEncode(username)}&id={HttpUtility.UrlEncode(id ?? "")}",
+                video = $"{route}?uri={HttpUtility.UrlEncode(username) + "~" + HttpUtility.UrlEncode(id ?? "")}",
                 picture = img,
                 quality = "LIVE",
                 time = "LIVE",
@@ -935,6 +935,9 @@ public static class StripchatTo
 
         try
         {
+            int at = json.IndexOf('{');
+            if (at > 0) json = json.Substring(at);
+
             var root = JObject.Parse(json);
             if (root["tags"] is not JArray arr)
                 return res;
@@ -952,6 +955,27 @@ public static class StripchatTo
         catch { }
 
         return res;
+    }
+
+
+    static readonly Regex rxModelId = new("\"modelId\"\\s*:\\s*(\\d+)", RegexOptions.Compiled);
+    static readonly Regex rxIdAny = new("\"id\"\\s*:\\s*(\\d{6,})", RegexOptions.Compiled);
+    static readonly Regex rxGender = new("\"broadcastGender\"\\s*:\\s*\"([a-z]+)\"", RegexOptions.Compiled);
+
+    // Trang room SSR co "modelId":<id> -> khong can cache tu list.
+    public static (int id, string gender) ModelIdFromHtml(string html)
+    {
+        if (string.IsNullOrEmpty(html))
+            return (0, "female");
+
+        var m = rxModelId.Match(html);
+        if (!m.Success)
+            m = rxIdAny.Match(html);
+
+        int id = m.Success && int.TryParse(m.Groups[1].Value, out int v) ? v : 0;
+
+        var g = rxGender.Match(html);
+        return (id, g.Success ? g.Groups[1].Value : "female");
     }
 
     static readonly (string label, string tag)[][] LabelTables = new[]

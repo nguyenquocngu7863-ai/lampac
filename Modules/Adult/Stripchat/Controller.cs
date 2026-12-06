@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Web;
+using Newtonsoft.Json.Linq;
 
 namespace Stripchat;
 
@@ -118,13 +119,93 @@ public class StripchatController : BaseSisiController
         return new Dictionary<string, (int id, string gender)>(StringComparer.OrdinalIgnoreCase);
     }
 
+    static (string username, int id) SplitUri(string uri)
+    {
+        if (string.IsNullOrWhiteSpace(uri))
+            return ("", 0);
+
+        int i = uri.IndexOf('~');
+        if (i < 0)
+            return (uri.Trim(), 0);
+
+        int.TryParse(uri.Substring(i + 1), out int id);
+        return (uri.Substring(0, i).Trim(), id);
+    }
+
+    async Task<(int id, string gender)> ModelInfo(string username, int idHint = 0)
+    {
+        if (idHint > 0)
+        {
+            string gender = Ids().TryGetValue(username, out var g) ? g.gender : "female";
+            return (idHint, gender);
+        }
+
+        if (Ids().TryGetValue(username, out var hit))
+            return hit;
+
+        // fallback: doc trang room (SSR co modelId + broadcastGender)
+        string html = await GetApi($"{init.host}/{Uri.EscapeDataString(username)}");
+        var info = StripchatTo.ModelIdFromHtml(html);
+
+        if (info.id > 0)
+        {
+            var map = Ids();
+            map[username] = info;
+            hybridCache.Set("stripchat:ids", map, cacheTime(15));
+        }
+
+        return info;
+    }
+
+    static string JsonSlice(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        int a = text.IndexOf('{');
+        int b = text.LastIndexOf('}');
+        if (a < 0 || b <= a)
+            return null;
+
+        return text.Substring(a, b - a + 1);
+    }
+
+    async Task<string> GetJson(string url)
+    {
+        string res = JsonSlice(await GetApi(url));
+        if (IsJson(res))
+            return res;
+
+        string viaJina = null;
+        await httpHydra.GetSpan(StripchatTo.JinaUri(url), span => viaJina = span.ToString());
+        viaJina = JsonSlice(viaJina);
+
+        return IsJson(viaJina) ? viaJina : res;
+    }
+
+    static bool IsJson(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        try { JObject.Parse(text); return true; }
+        catch { return false; }
+    }
+
     async Task<string> GetApi(string url)
     {
         string res = null;
         await httpHydra.GetSpan(url, span => res = span.ToString());
 
-        if (string.IsNullOrWhiteSpace(res))
-            await httpHydra.GetSpan(StripchatTo.JinaUri(url), span => res = span.ToString());
+        // JSON API: direct co the tra 403 HTML (stripchat chan TLS) -> thu jina
+        if (!string.IsNullOrWhiteSpace(res) && res.IndexOf('{') >= 0)
+            return res;
+
+        string viaJina = null;
+        await httpHydra.GetSpan(StripchatTo.JinaUri(url), span => viaJina = span.ToString());
+
+        if (!string.IsNullOrWhiteSpace(viaJina))
+            return viaJina;
 
         return res;
     }
@@ -132,16 +213,27 @@ public class StripchatController : BaseSisiController
     async Task<ActionResult> RelatedList(string username, int pg, string sort, string c, string top, string ct, string co)
     {
         var empty = Json(new { count = 0, total_pages = 1, menu = new object[0], list = new List<PlaylistItem>() });
-        username = (username ?? "").Trim();
+        (username, int idHint) = SplitUri(username);
 
         if (pg > 1 || username.Length == 0)
             return empty;
 
-        if (!Ids().TryGetValue(username, out var info))
+        if (idHint > 0)
+        {
+            var map = Ids();
+            if (!map.ContainsKey(username))
+            {
+                map[username] = (idHint, "female");
+                hybridCache.Set("stripchat:ids", map, cacheTime(15));
+            }
+        }
+
+        var info = await ModelInfo(username);
+        if (info.id == 0)
             return empty;
 
         string url = $"{init.host}/api/front/models/{info.id}/related?limit=60&offset=0&primaryTag={StripchatTo.PrimaryTag(info.gender)}";
-        string json = await GetApi(url);
+        string json = await GetJson(url);
         var list = StripchatTo.Playlist("strip/potok", json, host) ?? new List<PlaylistItem>();
         list.RemoveAll(x => string.Equals(x.name, username, StringComparison.OrdinalIgnoreCase));
 
@@ -170,11 +262,16 @@ public class StripchatController : BaseSisiController
             }
         });
 
-        string username = (uri ?? "").Trim();
+        var (username, idHint) = SplitUri(uri);
 
-        if (username.Length > 0 && Ids().TryGetValue(username, out var info))
+        if (username.Length > 0)
         {
-            string tagsJson = await GetApi($"{init.host}/api/front/models/{info.id}/tags");
+            var info = await ModelInfo(username, idHint);
+            if (info.id == 0)
+                return Json(new { items = new object[0], groups });
+
+
+            string tagsJson = await GetJson($"{init.host}/api/front/models/{info.id}/tags");
             var tags = StripchatTo.RoomTags(tagsJson);
 
             if (tags.Count > 0)
@@ -208,9 +305,16 @@ public class StripchatController : BaseSisiController
             return badInitMsg;
 
         // plugin SISI chi parse popup khi video co dang "<route>/vidosik?...uri="
-        // -> giu alias /strip/vidosik; uri = username.
+        // -> giu alias /strip/vidosik; uri = "<username>~<modelId>".
         if (string.IsNullOrWhiteSpace(baba) && !string.IsNullOrWhiteSpace(uri))
             baba = uri;
+
+        if (!string.IsNullOrWhiteSpace(baba))
+        {
+            int t = baba.IndexOf('~');
+            if (t >= 0)
+                baba = baba.Substring(0, t).Trim();
+        }
 
         // id = streamName (API list) -> dựng master trực tiếp, không cần fetch room.
         if (string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(baba))
