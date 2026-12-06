@@ -885,6 +885,94 @@ public static class StripchatTo
     }
     #endregion
 
+
+    #region Room info (popup)
+    // username -> (model id, broadcastGender) tu list JSON; popup chi co username
+    public static Dictionary<string, (int id, string gender)> IdMap(string json)
+    {
+        var res = new Dictionary<string, (int, string)>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(json))
+            return res;
+
+        try
+        {
+            var root = JObject.Parse(json);
+            if (root["models"] is not JArray arr)
+                return res;
+
+            foreach (var m in arr)
+            {
+                string username = m.Value<string>("username");
+                if (string.IsNullOrWhiteSpace(username))
+                    continue;
+
+                int id = m.Value<int?>("id") ?? 0;
+                string gender = m.Value<string>("broadcastGender") ?? "female";
+                if (id > 0)
+                    res[username] = (id, gender);
+            }
+        }
+        catch { }
+
+        return res;
+    }
+
+    // broadcastGender -> primaryTag cua API related/list
+    public static string PrimaryTag(string gender) => gender switch
+    {
+        "male" => "men",
+        "couple" => "couples",
+        "trans" => "trans",
+        _ => "girls"
+    };
+
+    // /api/front/models/<id>/tags -> tags (bo tag ghep "a-b" va tag chung)
+    public static List<string> RoomTags(string json)
+    {
+        var res = new List<string>(24);
+        if (string.IsNullOrEmpty(json))
+            return res;
+
+        try
+        {
+            var root = JObject.Parse(json);
+            if (root["tags"] is not JArray arr)
+                return res;
+
+            foreach (var t in arr)
+            {
+                string tag = t.Value<string>();
+                if (string.IsNullOrWhiteSpace(tag) || tag.Contains('-'))
+                    continue;
+                if (tag == "girls" || tag == "mobile" || res.Contains(tag))
+                    continue;
+                res.Add(tag);
+            }
+        }
+        catch { }
+
+        return res;
+    }
+
+    static readonly (string label, string tag)[][] LabelTables = new[]
+    {
+        Ages, Ethnicities, BodyTypes, HairColors, Specifics, Activities, Toys, Subcultures, ShowTypes, Pricing, Countries
+    };
+
+    public static string TagLabel(string tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag))
+            return tag;
+
+        foreach (var table in LabelTables)
+            foreach (var (label, alias) in table)
+                if (string.Equals(alias, tag, StringComparison.OrdinalIgnoreCase))
+                    return label;
+
+        return tag;
+    }
+    #endregion
+
     #region StreamLinks
     // Master playlist live. Host doppiocdn.org/.media đều trả cùng master.
     public static string MasterUri(string streamId, string cdnHost = "doppiocdn.org")

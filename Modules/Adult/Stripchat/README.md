@@ -118,3 +118,14 @@ Kết quả segment đã kiểm: **GET 200** (1.4 MB), không còn 404.
 - API list: `/api/front/models?limit=60&filterGroup=presets&primaryTag=…`
 - API room: `/api/front/v2/models/{username}` → `item.streamName`, `item.isLive`
 - Ảnh: `static-proxy.strpst.com` / `img.doppiocdn.*`
+
+## Popup + model liên quan (2026-12-06)
+
+- `/strip/genres?uri=<username>`: Giới tính · **Thẻ thật của phòng**
+  (`GET /api/front/models/<id>/tags` — bỏ tag ghép `a-b` và tag chung `girls/mobile`) ·
+  "Model liên quan".
+- id/gender của username lấy từ map cache khi list được nạp (`stripchat:ids`, 15 phút);
+  related: `GET /api/front/models/<id>/related?limit=60&primaryTag=<girls|men|couples|trans>`.
+- `/strip?rel=<username>` trả list model liên quan (1 trang).
+- Card: `quality/time = "LIVE"`, ảnh live qua `/strip/img`; `model` + `bookmark` để
+  "Thêm vào model yêu thích" (row `/sisi/models`).

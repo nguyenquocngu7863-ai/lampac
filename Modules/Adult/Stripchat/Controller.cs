@@ -26,10 +26,13 @@ public class StripchatController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("strip")]
-    async public Task<ActionResult> Index(string sort, string c, string top, string ct, string co, int pg = 1)
+    async public Task<ActionResult> Index(string sort, string c, string top, string ct, string co, int pg = 1, string rel = null)
     {
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
+
+        if (!string.IsNullOrWhiteSpace(rel))
+            return await RelatedList(rel, pg, sort, c, top, ct, co);
 
         if (pg < 1) pg = 1;
 
@@ -72,18 +75,27 @@ public class StripchatController : BaseSisiController
 
             string listUrl = StripchatTo.Uri(init.host, sort, c, co, pg);
 
+            string rawList = null;
             await httpHydra.GetSpan(listUrl, span =>
             {
+                rawList = span.ToString();
                 playlists = StripchatTo.Playlist("strip/potok", span, host);
             });
+
+            if (!string.IsNullOrEmpty(rawList))
+                hybridCache.Set("stripchat:ids", StripchatTo.IdMap(rawList), cacheTime(15));
 
             // stripchat.com chặn TLS client không phải Chrome -> thử reader jina
             if (playlists == null || playlists.Count == 0)
             {
                 await httpHydra.GetSpan(StripchatTo.JinaUri(listUrl), span =>
                 {
+                    rawList = span.ToString();
                     playlists = StripchatTo.Playlist("strip/potok", span, host);
                 });
+
+                if (!string.IsNullOrEmpty(rawList))
+                    hybridCache.Set("stripchat:ids", StripchatTo.IdMap(rawList), cacheTime(15));
             }
 
             if (playlists == null || playlists.Count == 0)
@@ -96,6 +108,95 @@ public class StripchatController : BaseSisiController
             goto rhubFallback;
 
         return PlaylistResult(cache, StripchatTo.Menu(host, sort, c, top, ct, co));
+    }
+
+    Dictionary<string, (int id, string gender)> Ids()
+    {
+        if (hybridCache.TryGetValue("stripchat:ids", out Dictionary<string, (int id, string gender)> hit) && hit != null)
+            return hit;
+
+        return new Dictionary<string, (int id, string gender)>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    async Task<string> GetApi(string url)
+    {
+        string res = null;
+        await httpHydra.GetSpan(url, span => res = span.ToString());
+
+        if (string.IsNullOrWhiteSpace(res))
+            await httpHydra.GetSpan(StripchatTo.JinaUri(url), span => res = span.ToString());
+
+        return res;
+    }
+
+    async Task<ActionResult> RelatedList(string username, int pg, string sort, string c, string top, string ct, string co)
+    {
+        var empty = Json(new { count = 0, total_pages = 1, menu = new object[0], list = new List<PlaylistItem>() });
+        username = (username ?? "").Trim();
+
+        if (pg > 1 || username.Length == 0)
+            return empty;
+
+        if (!Ids().TryGetValue(username, out var info))
+            return empty;
+
+        string url = $"{init.host}/api/front/models/{info.id}/related?limit=60&offset=0&primaryTag={StripchatTo.PrimaryTag(info.gender)}";
+        string json = await GetApi(url);
+        var list = StripchatTo.Playlist("strip/potok", json, host) ?? new List<PlaylistItem>();
+        list.RemoveAll(x => string.Equals(x.name, username, StringComparison.OrdinalIgnoreCase));
+
+        if (list.Count == 0)
+            return empty;
+
+        return PlaylistResult(list, false, StripchatTo.Menu(host, sort, c, top, ct, co), total_pages: 1);
+    }
+
+    // Popup: gioi tinh + the that cua phong (/api/front/models/<id>/tags) + model lien quan
+    [HttpGet]
+    [Route("strip/genres")]
+    async public Task<ActionResult> Genres(string uri)
+    {
+        var groups = new List<object>(4);
+
+        groups.Add(new
+        {
+            title = "Giới tính",
+            items = new object[]
+            {
+                new { title = "Nữ", url = $"{host}/strip?sort=girls" },
+                new { title = "Nam", url = $"{host}/strip?sort=men" },
+                new { title = "Cặp đôi", url = $"{host}/strip?sort=couples" },
+                new { title = "Chuyển giới", url = $"{host}/strip?sort=trans" }
+            }
+        });
+
+        string username = (uri ?? "").Trim();
+
+        if (username.Length > 0 && Ids().TryGetValue(username, out var info))
+        {
+            string tagsJson = await GetApi($"{init.host}/api/front/models/{info.id}/tags");
+            var tags = StripchatTo.RoomTags(tagsJson);
+
+            if (tags.Count > 0)
+            {
+                var items = new List<object>(tags.Count);
+                foreach (string tag in tags)
+                    items.Add(new { title = StripchatTo.TagLabel(tag), url = $"{host}/strip?c={HttpUtility.UrlEncode(tag)}" });
+
+                groups.Add(new { title = "Thẻ", items });
+            }
+
+            groups.Add(new
+            {
+                title = "Liên quan",
+                items = new object[]
+                {
+                    new { title = "Model liên quan", url = $"{host}/strip?rel={HttpUtility.UrlEncode(username)}", plain = true }
+                }
+            });
+        }
+
+        return Json(new { items = new object[0], groups });
     }
 
     [HttpGet, Staticache(manually: true)]
