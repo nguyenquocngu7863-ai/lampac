@@ -273,15 +273,14 @@ public class StripchatController : BaseSisiController
                 if (info.id > 0)
                 {
                     string tagsJson = await GetJson($"{init.host}/api/front/models/{info.id}/tags");
-                    var tags = StripchatTo.RoomTags(tagsJson);
 
-                    if (tags.Count > 0)
+                    foreach (var (title, tags) in StripchatTo.RoomTagGroups(tagsJson))
                     {
                         var items = new List<object>(tags.Count);
                         foreach (string tag in tags)
                             items.Add(new { title = StripchatTo.TagLabel(tag), url = $"{host}/strip?c={HttpUtility.UrlEncode(tag)}" });
 
-                        groups.Add(new { title = "Thẻ", items });
+                        groups.Add(new { title, items });
                     }
 
                     groups.Add(new

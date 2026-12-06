@@ -926,38 +926,6 @@ public static class StripchatTo
         _ => "girls"
     };
 
-    // /api/front/models/<id>/tags -> tags (bo tag ghep "a-b" va tag chung)
-    public static List<string> RoomTags(string json)
-    {
-        var res = new List<string>(24);
-        if (string.IsNullOrEmpty(json))
-            return res;
-
-        try
-        {
-            int at = json.IndexOf('{');
-            if (at > 0) json = json.Substring(at);
-
-            var root = JObject.Parse(json);
-            if (root["tags"] is not JArray arr)
-                return res;
-
-            foreach (var t in arr)
-            {
-                string tag = t.Value<string>();
-                if (string.IsNullOrWhiteSpace(tag) || tag.Contains('-'))
-                    continue;
-                if (tag == "girls" || tag == "mobile" || res.Contains(tag))
-                    continue;
-                res.Add(tag);
-            }
-        }
-        catch { }
-
-        return res;
-    }
-
-
     static readonly Regex rxModelId = new("\"modelId\"\\s*:\\s*(\\d+)", RegexOptions.Compiled);
     static readonly Regex rxIdAny = new("\"id\"\\s*:\\s*(\\d{6,})", RegexOptions.Compiled);
     static readonly Regex rxGender = new("\"broadcastGender\"\\s*:\\s*\"([a-z]+)\"", RegexOptions.Compiled);
@@ -976,6 +944,56 @@ public static class StripchatTo
 
         var g = rxGender.Match(html);
         return (id, g.Success ? g.Groups[1].Value : "female");
+    }
+
+    // /api/front/models/<id>/tags -> nhom tag that cua phong (bo mixedTags = tag ghep)
+    public static List<(string title, List<string> tags)> RoomTagGroups(string json)
+    {
+        var res = new List<(string, List<string>)>(4);
+        if (string.IsNullOrEmpty(json))
+            return res;
+
+        try
+        {
+            int at = json.IndexOf('{');
+            if (at > 0) json = json.Substring(at);
+
+            var root = JObject.Parse(json);
+            if (root["tagGroups"] is not JArray groups)
+                return res;
+
+            foreach (var g in groups)
+            {
+                string id = g.Value<string>("id") ?? "";
+                string title = id switch
+                {
+                    "specifics" => "Đặc điểm",
+                    "publicActivities" => "Hoạt động công khai",
+                    "privateActivities" => "Hoạt động riêng tư",
+                    _ => null
+                };
+
+                if (title == null || g["tags"] is not JArray arr)
+                    continue;
+
+                var tags = new List<string>(arr.Count);
+                foreach (var t in arr)
+                {
+                    string tag = t.Value<string>();
+                    if (string.IsNullOrWhiteSpace(tag) || tag.Contains('-'))
+                        continue;
+                    if (tag == "girls" || tag == "mobile" || tags.Contains(tag))
+                        continue;
+                    tags.Add(tag);
+                }
+
+                if (tags.Count > 0)
+                    res.Add((title, tags));
+            }
+        }
+        catch { }
+
+        return res;
     }
 
     static readonly (string label, string tag)[][] LabelTables = new[]
