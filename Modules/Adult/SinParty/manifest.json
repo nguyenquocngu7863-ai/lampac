@@ -1,0 +1,9 @@
+{
+  "name": "SinParty",
+  "description": "SinParty - live cam (girls, category, HLS)",
+  "version": "1.0.0",
+  "author": "Lampac",
+  "site": "https://sinparty.com",
+  "enable": true,
+  "dynamic": true
+}

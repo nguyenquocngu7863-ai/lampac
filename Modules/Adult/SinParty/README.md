@@ -1,0 +1,36 @@
+# SinParty
+
+Module Lampac cho `https://sinparty.com` — cam site (live models).
+
+## Route
+
+| route | việc |
+|---|---|
+| `GET /sinparty` | list sống: `c=cat/<slug>`, `pg`, `rel` |
+| `GET /sinparty/vidosik?uri=` | qualitys (HLS) |
+| `GET /sinparty/video.m3u8?uri=&q=` | 302 sang streamproxy |
+| `GET /sinparty/genres?uri=` | popup: Thể loại (filters) + Liên quan |
+
+## API
+
+- list: `GET https://api.sinparty.com/v2/web/live-cams/web-rtc/girls?per_page=24&page=N[&category[]=x]`
+- filters: `GET /v2/web/live-cams/list/filters` → `data.filters.category.girls` (62 danh mục)
+- header: `User-Agent` Chrome, `Referer: https://sinparty.com/`, `Accept: application/json`
+
+## Bảy (đã đo 2026-12-06)
+
+1. API trả **2 schema ngẫu nhiên** (AB):
+   - `default`: `slug`, `title`, `playback_url` (master HLS), `thumbnail_url`, `viewers`
+   - `ctr_fixed_v1`: chỉ `Nickname`, không có stream
+   ⇒ List lấy 1-2 lần để ưu tiên schema `default`; item schema cũ vẫn dùng được bằng
+   `https://manifest-server.naiadsystems.com/live/s:<Nickname>.json` → `formats["mp4-hls"].encodings[].location`
+   (chứa btk token). Model private/offline → 403/404 ⇒ trả `stream_links` (bình thường với cam).
+2. `category[]` chỉ nhận đúng 62 slug ở filters; slug sai trả **trang HTML** (không phải JSON) ⇒ 503.
+3. Không có search API công khai, không có sort ⇒ menu không có 2 mục đó (đúng luật: không làm giả).
+4. Stream: master HLS (4 quality) hoặc ICF HLS (720p/432p/144p), segment `.ts`, cần proxy + Referer.
+
+## Verify
+
+- `csc/check.sh`: 0 error
+- `termux-module-test.sh sinparty`: PASS list/pagination/category/popup/vidosik/manifest
+- `sisi-play.sh sinparty`: readyState 4, err null (cả schema mới và ICF)
