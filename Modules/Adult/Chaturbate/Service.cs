@@ -122,6 +122,63 @@ public static class ChaturbateTo
         return value.Length == 0 ? null : value;
     }
 
+
+    // Hashtag cua phong nam trong og:description ("#lush #milf ...").
+    static readonly Regex rxHashtag = new("#([a-z0-9_]{2,30})", RegexOptions.Compiled);
+
+    public static string[] RoomTags(string html)
+    {
+        if (string.IsNullOrEmpty(html))
+            return new string[0];
+
+        var res = new List<string>(5);
+        foreach (Match m in rxHashtag.Matches(html))
+        {
+            string t = m.Groups[1].Value.ToLowerInvariant();
+            if (res.Contains(t))
+                continue;
+            res.Add(t);
+            if (res.Count == 8)
+                break;
+        }
+        return res.ToArray();
+    }
+
+    // Danh sach phong cung hashtag (khong qua whitelist tag cua menu).
+    public static string UriRelated(string host, string[] tags, string sort, string region, int pg)
+    {
+        var url = StringBuilderPool.ThreadInstance;
+        url.Append(host);
+        url.Append("/api/ts/roomlist/room-list/?enable_recommendations=false&limit=90");
+
+        if (!string.IsNullOrWhiteSpace(sort))
+        {
+            url.Append("&genders=");
+            url.Append(sort);
+        }
+
+        if (IsRegion(region))
+        {
+            url.Append("&regions=");
+            url.Append(region);
+        }
+
+        // lap param => OR (do: AND 1 phong, OR 120 phong)
+        foreach (string t in tags)
+        {
+            url.Append("&hashtags=");
+            url.Append(t);
+        }
+
+        if (pg > 1)
+        {
+            url.Append("&offset=");
+            url.Append((pg - 1) * 90);
+        }
+
+        return url.ToString();
+    }
+
     #region Uri
     public static string Uri(string host, string sort, string tag, string region, int pg)
     {
@@ -159,6 +216,29 @@ public static class ChaturbateTo
     }
     #endregion
 
+    // username -> hashtags (lay tu room-list JSON, dung cho popup "phong cung the")
+    static readonly Dictionary<string, string[]> TagCache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly object TagLock = new();
+
+    public static string[] CachedTags(string username)
+    {
+        lock (TagLock)
+            return TagCache.TryGetValue(username, out var v) ? v : null;
+    }
+
+    static void SaveTags(string username, string[] tags)
+    {
+        if (string.IsNullOrWhiteSpace(username) || tags == null || tags.Length == 0)
+            return;
+
+        lock (TagLock)
+        {
+            if (TagCache.Count > 4000)
+                TagCache.Clear();
+            TagCache[username] = tags;
+        }
+    }
+
     #region Playlist
     public static List<PlaylistItem> Playlist(string route, ReadOnlySpan<char> html, out int total, Func<PlaylistItem, PlaylistItem> onplaylist = null)
     {
@@ -194,7 +274,7 @@ public static class ChaturbateTo
             var pl = new PlaylistItem()
             {
                 name = baba.Trim(),
-                video = $"{route}?baba={baba}",
+                video = $"{route}?uri={baba}&baba={baba}",
                 picture = img.Replace("\\", ""),
                 json = true
             };
@@ -235,10 +315,19 @@ public static class ChaturbateTo
                 if (string.IsNullOrWhiteSpace(baba))
                     continue;
                 string img = r.TryGetProperty("img", out var im) && im.ValueKind == System.Text.Json.JsonValueKind.String ? im.GetString() : "";
+                if (r.TryGetProperty("tags", out var tg) && tg.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    var tl = new List<string>();
+                    foreach (var t in tg.EnumerateArray())
+                        if (t.ValueKind == System.Text.Json.JsonValueKind.String && !string.IsNullOrWhiteSpace(t.GetString()))
+                            tl.Add(t.GetString().Trim().ToLowerInvariant());
+                    SaveTags(baba, tl.ToArray());
+                }
+
                 var pl = new PlaylistItem()
                 {
                     name = baba,
-                    video = $"{route}?baba={baba}",
+                    video = $"{route}?uri={baba}&baba={baba}",
                     picture = img,
                     json = true
                 };
