@@ -49,20 +49,24 @@ Menu **tiếng Việt**. Site **không có duration** → `time="LIVE"`; `qualit
   trên đúng tập tag đang lọc.
 - Popup `/cam4/genres`: chip Thể loại mở list với 1 filter; Giới tính giữ nguyên filter.
 
-## Popup attribute thật (2026-12-06)
+## Popup attribute thật (chốt 2026-12-06)
 
-- Bỏ "Liên quan" (phòng Cam4 không có video liên quan) và bỏ chip "Model yêu thích"
-  tự chế trong popup.
-- Attribute lấy từ `GET /rest/v1.0/profile/<username>/info` (đo qua netspy; trang web
-  dùng đúng endpoint này): `femaleType`, `ethnicity`, `femaleBodyType`, `breastSize`,
-  `hairColor` → map sang filter slug thật (`teen`, `arab`, `petite-female-body`, …)
-  rồi hiện chip bấm được. Attribute không map được (quốc gia/ngôn ngữ) thì không hiện.
-- Danh mục/Loại vẫn lấy từ `BroadcastFilter` như cũ.
+- Attribute lấy từ `GET /rest/v1.0/profile/<username>/info` — hiện **tất cả** attribute có giá trị,
+  nhãn in đúng i18n của Cam4 (`Cam4Labels`/`Cam4Geo`, sinh từ
+  `static.cam4.com/web/v2/app/i18n/com.cam4/v2_i18n-*.json`), **không** tự dịch/lọc bớt.
+- Tiêu đề mục = đúng chữ attribute (`Teen +18`, `skinny`, `blonde`, `France`, `English`…),
+  không thêm tiền tố nhóm.
+- Mỗi attribute là 1 tag: bấm → `/cam4?sort=trending&g=<gender>&c=<slug>`, giữ giới tính model.
+  slug: `femaleType`=giá trị; `femaleBodyType`=`<v>-female-body`; `breastSize`=`<v>-breasts`;
+  `hairColor`=`<v>-hair`; quốc gia/ngôn ngữ = nhãn chữ thường.
+- Ảnh card = `preview { poster }` (ảnh live có chữ ký `snapshots.xcdnpro.com`), không phải avatar.
+- Card không hiện lượt xem: `quality="LIVE"`, `time="LIVE"`.
 
 ## Model yêu thích (thay bookmarks)
 
-- Item list **không còn** `bookmark` → app không còn mục "thêm vào bookmarks".
-- Popup có "Thêm vào model yêu thích" → `/cam4/fav?uri=` ghi thẳng vào bảng
-  `bookmarks` của SISI (cùng cơ chế bookmarks, `site=cam4`, `time=LIVE`, có `model`),
-  nên model hiện ở row **Model yêu thích** `/sisi/models`.
-- Xoá: dùng endpoint bookmarks có sẵn (`/sisi/bookmark/remove?id=<uid>`).
+- Popup SISI: item cam hiện nhãn **"Thêm vào model yêu thích"** (thay "Thêm vào dấu trang"),
+  ẩn mục tên model; 120 module khác không đổi.
+- `/cam4/fav?uri=` ghi thẳng bảng `bookmarks` của SISI (`site=cam4`, `time=LIVE`, có `model`,
+  ảnh = poster), nên model hiện ở row **Model yêu thích** `/sisi/models`.
+- Row trả ảnh: URL đầy đủ (`{host}/bookmarks/img/...` nếu ảnh đã tải local) — không để path tương đối.
+- Xoá: `/sisi/bookmark/remove?id=<uid>` như bookmarks.

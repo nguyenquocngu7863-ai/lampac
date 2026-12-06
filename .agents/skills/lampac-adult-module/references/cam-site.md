@@ -1,72 +1,74 @@
-# Site CAM (live) — chuẩn làm module + row "Model yêu thích"
+# Site CAM (live) — chuẩn Cam4
 
-Áp dụng cho: Cam4, Stripchat, SinParty, Chaturbate… (module trong `Modules/Adult/`,
-dữ liệu live, không có duration). Cam4 là module chuẩn (đo 2026-12-06).
+Áp dụng cho module cam trong `Modules/Adult/` (Cam4, Stripchat, SinParty, Chaturbate…).
+Cam4 là bản chuẩn (chốt 2026-12-06, user test PASS popup + model yêu thích).
 
-## 1. Card cam
+## 1. Card
 
-- `time = "LIVE"` **bắt buộc** (row Model yêu thích lọc đúng item cam bằng marker này).
-- `quality` = số người xem (`"<n> đang xem"` / `"<n> watching"`), không bịa.
-- `picture` = ảnh live thật (xem §2).
-- `video` = `"<alias>/vidosik?uri=<username>"` (không phải URL trang).
+- `time = "LIVE"` (bắt buộc — row Model yêu thích lọc theo marker này).
+- `quality = "LIVE"` — **không** hiện lượt xem trên card (user chốt 2026-12-06).
+- `picture` = ảnh live của phòng, không phải avatar/profile:
+  - Cam4: GraphQL `preview { poster }` (URL snapshots có chữ ký, ví dụ
+    `https://snapshots.xcdnpro.com/thumbnails/<user>?s=...`), fallback `profileImageURL`.
+  - Stripchat: `img.doppiocdn.org/snapshot/<streamName>/<ts>` qua route proxy của module
+    (host này 502 nếu thiếu Referer).
+- `video = "<alias>/vidosik?uri=<username>"`.
 
-## 2. Thumbnail live
+## 2. Popup (`/genres`) — attribute THẬT của phòng
 
-- API list thường chỉ trả ảnh tĩnh (`previewUrlThumbSmall`, `profileImageURL`) → nhìn như avatar.
-- Stripchat: khung live thật ở `https://img.doppiocdn.org/snapshot/<streamName>/<unix-ts>`
-  (timestamp làm tròn phút). Host này **502 nếu request không có Referer** ⇒ phải proxy qua
-  route module `GET /strip/img?id=<streamName>&fb=<thumb dự phòng>`:
-  fetch server-side với `Referer: https://vi.stripchat.com/`, cache ~90 s, fallback thumb/avatar.
-- Cam4: `profileImageURL` là ảnh thật, dùng trực tiếp.
-
-## 3. Filter cộng dồn (AND) + sort
-
-- Tham số `c = "slug1|slug2|..."`; parse bằng danh sách trắng (`SafeTag`/`FilterList`).
-- **Đo trước khi tin API**: cùng nhóm filter có thể là OR, khác nhóm là AND.
-  - Stripchat: `filterGroupTags=[["a","b"]]` = OR; `[["a"],["b"]]` = AND (đo: 1000 vs 8).
-  - Cam4 GraphQL: `filters:["a","b"]` = AND (teen 376, asian 61, teen+asian 31).
-  - SinParty: `f=<key>=<value>` lặp lại, AND giữa nhóm.
-- Menu: mỗi mục bật/tắt `✓`, giữ các slug khác; "Tất cả" chỉ bỏ slug của nhóm; "Bỏ lọc (N)".
-- Sort phải giữ filter trong URL (`sort=...&c=...`) và ngược lại — sort áp trên tập đang lọc.
-
-## 4. Popup (`/genres`) — attribute THẬT của phòng
-
-- Popup riêng cho cam, KHÔNG nhồi chip "Model yêu thích"/"Liên quan" tự chế.
-- Cam4: attribute lấy từ `GET {host}/rest/v1.0/profile/<username>/info`
-  (`femaleType`, `ethnicity`, `femaleBodyType`, `breastSize`, `hairColor`) → map sang
-  **filter slug thật** rồi hiện chip bấm được:
-  - `femaleType` → `teen|babe|milf|mature|...` (chỉ nhận slug có trong bộ lọc)
-  - `ethnicity` → `arab|asian|black|indian|hispanic|interracial|white|native-american`
+- Cam4: `GET {host}/rest/v1.0/profile/<username>/info` (trần, không cần auth).
+- Hiện **tất cả** attribute có giá trị, nhãn lấy từ i18n thật của site
+  (`static.cam4.com/web/v2/app/i18n/com.cam4/v2_i18n-*.json` → bảng `Cam4Labels`/`Cam4Geo`),
+  **không** tự dịch/bịa, **không** lọc bỏ attribute nào.
+- Tiêu đề mục trong popup = **đúng chữ attribute** (`Teen +18`, `skinny`, `blonde`, `France`,
+  `English`…), KHÔNG thêm tiền tố nhóm (`Loại:`, `Dân tộc:`…) — user chốt.
+- Mỗi attribute = 1 tag, bấm ra list tag đó: `/cam4?sort=trending&g=<gender>&c=<slug>`,
+  giữ giới tính của model (`female|male|couple|transgender`); slug lấy thẳng từ giá trị attribute:
+  - `femaleType` → `teen`, `milf`…; `ethnicity` → `arab/hispanic/white…`
   - `femaleBodyType` → `<v>-female-body`; `breastSize` → `<v>-breasts`; `hairColor` → `<v>-hair`
-  - Attribute không map được sang filter (quốc gia/ngôn ngữ/chiều cao) → KHÔNG hiện,
-    tuyệt đối không gắn bừa.
-- Chip "Thêm vào model yêu thích" trỏ `/{alias}/fav?uri=<username>`.
+  - attribute khác: slug = chữ thường của nhãn (`lông`, `quốc gia`, `ngôn ngữ`, độ dài tóc)
+- Bỏ các mục tự chế: không "Thể loại", không "Liên quan" (nếu site không có), không tên model.
 
-## 5. Row "Model yêu thích" (thay bookmarks)
+## 3. Filter cộng dồn + sort
 
-- Item list cam **không set `bookmark`** (để app không còn "thêm vào bookmarks").
-- Module tự ghi vào bảng `bookmarks` của SISI (`database/Sisi.sql`) qua
-  `Microsoft.Data.Sqlite` — không cần tham chiếu type SISI:
+- `c="slug1|slug2|..."`; API nhận mảng = **AND** (Cam4 GraphQL `filters:[...]`,
+  đo: teen 376, asian 61, teen+asian 31).
+- Menu: bật/tắt `✓` từng slug, giữ slug khác; "Tất cả" chỉ bỏ nhóm đó; "Bỏ lọc (N)".
+- Sort giữ nguyên khi lọc và ngược lại.
+
+## 4. Model yêu thích (thay bookmarks, row riêng)
+
+- Popup SISI (`SISI/plugins/sisi.js`): với item cam (`time === 'LIVE'` hoặc
+  `bookmark.site` ∈ danh sách cam) hiện **"Thêm vào model yêu thích"** thay "Thêm vào dấu trang";
+  **không** đổi nhãn cho 120 module khác; ẩn mục tên model (vô dụng khi bấm).
+  - So khớp: `var isCam = card_data.time === 'LIVE' || /^(cam4|stripchat|sinparty|chu|bgs)$/.test(card_data.bookmark.site||'');`
+  - Item attribute: `title: it.plain || isCam ? it.title : grp.title + ': ' + it.title`
+  - Item không có url: `plainlabel: it.plain && !it.url` + `if (m.loading || m.plainlabel) return;`
+- Thêm: module tự ghi DB (`Microsoft.Data.Sqlite`), không cần type SISI:
   ```csharp
   using var conn = new SqliteConnection("Data Source=database/Sisi.sql;Cache=Shared;Default Timeout=10;Pooling=True");
   conn.Open();
-  using var cmd = conn.CreateCommand();
+  var cmd = conn.CreateCommand();
   cmd.CommandText = "INSERT OR IGNORE INTO bookmarks (user, uid, created, json, name, model) VALUES ($u,$id,$c,$j,$n,$m)";
   ```
-  - `user` = `md5(requestInfo.user_uid)` (+ `"_" + profile_id` nếu có)
-  - `uid` = `md5("<site>:<pageUrl>")`; `json` = PlaylistItem (có `time="LIVE"`, `model`, `bookmark`)
-- Row đọc: `GET /sisi/models` (`SISI/Controllers/ModelController.cs`) —
-  `model != null && json LIKE '"time":"LIVE"'`; channel ở `SISI/SisiApi.cs`.
-- Xoá: `GET /sisi/bookmark/remove?id=<uid>` (endpoint bookmarks có sẵn).
-- Test end-to-end không cần đăng nhập thật (`ValidateIdentity=false`):
-  ```sh
-  curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:9118/cam4/fav?uri=<user>&uid=test1"
-  curl -s "http://127.0.0.1:9118/sisi/models?uid=test1"
-  ```
-  dọn: `curl "http://127.0.0.1:9118/sisi/bookmark/remove?uid=test1&id=$(md5)`
+  `user = md5(user_uid [+ "_" + profile_id])`, `uid = md5("<site>:<pageUrl>")`,
+  `json` = PlaylistItem (`time=LIVE`, có `model` + `bookmark`), ảnh = poster.
+- Row: `GET /sisi/models` (`SISI/Controllers/ModelController.cs`) — lọc
+  `model != null && json LIKE '"time":"LIVE"'` (loại tube: PornHub/Xvideos cũng set model).
+  Channel: `SISI/SisiApi.cs` → `new("Model yêu thích", $"{host}/sisi/models", 2)`.
+- Ảnh trong row: `bookmark.image` có thể là đường dẫn local `bookmarks/img/...`
+  ⇒ phải trả **URL đầy đủ** `$"{host}/{image}"`, nếu `http...` thì qua `HostImgProxy`.
+- Xoá: `GET /sisi/bookmark/remove?id=<uid>`.
 
-## 6. Site cam ≠ site tube
+## 5. Bẫy đã đo
 
-- Không có `duration`, không phân trang kiểu "trang N của list phim" nếu API dùng cursor.
-- Phòng offline/private: vidosik trả lỗi mềm (`stream_links`), không 500.
-- Không có "video liên quan" thật trong phòng (Cam4) → bỏ mục Liên quan nếu site không có.
+- Cam4: `filters` bỏ qua slug sai (trả toàn bộ list) — phải kiểm bằng `total` trước khi tin
+  (vd `skinny` 796 = không lọc, `skinny-female-body` 196 = thật).
+- Cam4 attribute enum có chữ HOA (`TEEN`, `SKINNY`) → so sánh `OrdinalIgnoreCase`.
+- Bảng nhãn i18n chia sẻ cho countries/languages; đừng tự viết lại tên nước.
+- `/sisi.js` được `Staticache(20 phút)` + `cache/static/*.js`: sửa plugin xong phải xoá file
+  cache cũ (grep nội dung mới) rồi restart, nếu không app vẫn nhận bản cũ.
+- Danh sách nước/languages i18n khoảng 1000 entry; đặt ở file riêng (`Geo.cs`), khai báo
+  trong `manifest.json` `tree` — thiếu khai báo là module compile fail và **Core không start**.
+- Test end-to-end không cần login: `?uid=test1` được `RequestInfo.getuid` nhận khi
+  `ValidateIdentity=false`; nhớ xoá bookmark test sau khi kiểm.
