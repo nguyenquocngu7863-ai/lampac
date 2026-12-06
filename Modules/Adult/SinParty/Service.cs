@@ -1,6 +1,7 @@
 using Shared.Models.SISI.Base;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Web;
@@ -31,18 +32,59 @@ public static class SpTo
         if (!string.IsNullOrWhiteSpace(search))
             u += "&sq=" + HttpUtility.UrlEncode(search.Trim());
 
-        if (!string.IsNullOrWhiteSpace(c))
-        {
-            string p = c.Trim().Trim('/');
-            if (p.StartsWith("cat/", StringComparison.OrdinalIgnoreCase))
-                u += "&category%5B%5D=" + HttpUtility.UrlEncode(p.Substring(4));
-            else if (p.StartsWith("tag/", StringComparison.OrdinalIgnoreCase))
-                u += "&tag%5B%5D=" + HttpUtility.UrlEncode(p.Substring(4));
-        }
+        foreach (var (key, value) in ParseFilters(c))
+            u += "&" + HttpUtility.UrlEncode(key) + "%5B%5D=" + HttpUtility.UrlEncode(value);
 
         return u;
     }
 
+    /// c = "f/<key>=<value>|<key>=<value>|..."  (nhieu filter cong don, AND)
+    /// tuong thich cu: "cat/<slug>" = category, "f/<key>/<value>" = 1 filter.
+    public static List<(string key, string value)> ParseFilters(string c)
+    {
+        var res = new List<(string, string)>();
+        if (string.IsNullOrWhiteSpace(c))
+            return res;
+
+        foreach (string part in c.Trim().Trim('/').Split('|'))
+        {
+            string p = part.Trim();
+            if (p.Length == 0)
+                continue;
+
+            if (p.StartsWith("cat/", StringComparison.OrdinalIgnoreCase))
+            {
+                res.Add(("category", p.Substring(4)));
+                continue;
+            }
+
+            if (!p.StartsWith("f/", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            string rest = p.Substring(2);
+
+            int eq = rest.IndexOf('=');
+            if (eq > 0)
+            {
+                res.Add((rest.Substring(0, eq), rest.Substring(eq + 1)));
+                continue;
+            }
+
+            int sl = rest.IndexOf('/');
+            if (sl > 0)
+                res.Add((rest.Substring(0, sl), rest.Substring(sl + 1)));
+        }
+
+        return res;
+    }
+
+    public static string EncodeFilters(List<(string key, string value)> filters)
+    {
+        if (filters == null || filters.Count == 0)
+            return "";
+
+        return string.Join("|", filters.Select(x => "f/" + x.key + "=" + x.value));
+    }
     // ================= Playlist =================
     public static List<PlaylistItem> Playlist(string route, string json)
     {
@@ -132,129 +174,161 @@ public static class SpTo
         return i > 0;
     }
 
-    // ================= Menu (danh muc tu filters) =================
-    public static List<(string slug, string name)> Categories(string json)
+    // ================= Menu: TOAN BO filters cua site =================
+    // Khong bo muc nao: cam site co the rong luc nay nhung co model luc khac
+    // (user chot 2026-12-06: lay het, khong loc).
+    static readonly Dictionary<string, string> FilterTitles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
-        var res = new List<(string, string)>();
+        ["category"] = "Danh mục",
+        ["tag"] = "Thẻ",
+        ["fetishes"] = "Fetish",
+        ["age"] = "Tuổi",
+        ["build"] = "Dáng người",
+        ["haircolor"] = "Màu tóc",
+        ["eyecolor"] = "Màu mắt",
+        ["ethnicity"] = "Dân tộc",
+        ["region"] = "Khu vực",
+        ["language"] = "Ngôn ngữ",
+        ["theme"] = "Theme",
+        ["zodiac"] = "Cung hoàng đạo",
+        ["feature"] = "Đặc điểm",
+        ["bodymods"] = "Body mods",
+        ["livestate"] = "Trạng thái",
+        ["cupsize"] = "Cỡ ngực",
+        ["cocksize"] = "Cỡ dương vật",
+        ["pubichair"] = "Lông",
+        ["bodyhair"] = "Lông cơ thể",
+        ["sexpref"] = "Sở thích",
+        ["circumcised"] = "Cắt bao quy đầu"
+    };
+
+    public static List<(string key, string title, List<(string value, string label)> items)> Filters(string json)
+    {
+        var res = new List<(string key, string title, List<(string value, string label)> items)>();
         if (string.IsNullOrEmpty(json))
             return res;
 
         try
         {
             using var doc = JsonDocument.Parse(json);
-            var f = doc.RootElement.GetProperty("data").GetProperty("filters").GetProperty("category").GetProperty("girls");
-            foreach (var x in f.EnumerateArray())
+            if (!doc.RootElement.TryGetProperty("data", out var d) ||
+                !d.TryGetProperty("filters", out var f) || f.ValueKind != JsonValueKind.Object)
+                return res;
+
+            foreach (var prop in f.EnumerateObject())
             {
-                string s = x.GetString();
-                if (!string.IsNullOrEmpty(s))
-                    res.Add((s, s.Replace('-', ' ').Replace('_', ' ')));
+                var vals = new List<(string, string)>();
+
+                if (prop.Value.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var v in prop.Value.EnumerateArray())
+                        if (v.ValueKind == JsonValueKind.String)
+                            vals.Add((v.GetString(), Prettify(v.GetString())));
+                }
+                else if (prop.Value.ValueKind == JsonValueKind.Object)
+                {
+                    // build/haircolor co dang { girls:[], guys:[], trans:[] }
+                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var g in prop.Value.EnumerateObject())
+                    {
+                        if (g.Value.ValueKind != JsonValueKind.Array)
+                            continue;
+                        foreach (var v in g.Value.EnumerateArray())
+                        {
+                            if (v.ValueKind != JsonValueKind.String)
+                                continue;
+                            string sv = v.GetString();
+                            if (seen.Add(sv))
+                                vals.Add((sv, Prettify(sv)));
+                        }
+                    }
+                }
+
+                if (vals.Count == 0)
+                    continue;
+
+                res.Add((prop.Name, FilterTitles.TryGetValue(prop.Name, out var t) ? t : prop.Name, vals));
             }
         }
         catch { }
+
+        res.Sort((a, b) =>
+        {
+            if (a.key == "category") return -1;
+            if (b.key == "category") return 1;
+            return string.Compare(a.title, b.title, StringComparison.Ordinal);
+        });
 
         return res;
     }
 
-
-    // Union category dang CO model trong 1 trang list (schema default co field categories).
-    public static HashSet<string> ActiveCategories(string json)
+    static string Prettify(string s)
     {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrEmpty(json))
-            return set;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("data", out var d) ||
-                !d.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
-                return set;
-
-            foreach (var it in items.EnumerateArray())
-            {
-                if (!it.TryGetProperty("categories", out var cats) || cats.ValueKind != JsonValueKind.Array)
-                    continue;
-                foreach (var c in cats.EnumerateArray())
-                    if (c.ValueKind == JsonValueKind.String)
-                        set.Add(c.GetString());
-            }
-        }
-        catch { }
-
-        return set;
+        if (string.IsNullOrEmpty(s))
+            return s;
+        string t = Regex.IsMatch(s, @"^\d+-\d+$")
+            ? s
+            : s.Replace('_', ' ').Replace('-', ' ').Trim();
+        return t.Length > 0 ? char.ToUpperInvariant(t[0]) + t.Substring(1) : t;
     }
 
-    // Danh muc filters, sap theo thu tu filters, chi giu slug dang co model (live).
-    public static List<(string slug, string name)> FilterActive(List<(string slug, string name)> all, HashSet<string> active)
-    {
-        if (active == null || active.Count == 0)
-            return all ?? new List<(string, string)>();
-
-        // Chuan hoa: item dung "big-tits"/"anal-sex", filters dung "bigtits"/"anal".
-        var norm = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var a in active)
-            norm.Add(Norm(a));
-
-        var res = new List<(string, string)>();
-        foreach (var c in all ?? new List<(string, string)>())
-        {
-            if (norm.Contains(Norm(c.slug)) || norm.Contains(Norm(c.name)))
-                res.Add(c);
-        }
-
-        return res.Count > 0 ? res : (all ?? new List<(string, string)>());
-    }
-
-    // Danh muc chon tay + DA DO co model (2026-12-06, total 4..756):
-    // filters cua site co 62 muc nhung nhieu muc rong (anime/emo/jeans/nerds... 0 model).
-    public static readonly List<(string slug, string name)> Curated = new List<(string, string)>()
-    {
-        ("brunette", "Brunette"),
-        ("toys", "Toys"),
-        ("shaved", "Shaved"),
-        ("anal", "Anal"),
-        ("white", "White"),
-        ("latina", "Latina"),
-        ("curvy", "Curvy"),
-        ("blonde", "Blonde"),
-        ("bigtits", "Big tits"),
-        ("asian", "Asian"),
-        ("ebony", "Ebony"),
-        ("redhead", "Redhead"),
-        ("bbw", "BBW"),
-        ("hairy", "Hairy"),
-        ("teen", "Teen"),
-        ("mature", "Mature"),
-        ("petite", "Petite"),
-        ("lesbian", "Lesbian"),
-        ("pornstar", "Pornstar"),
-        ("pov", "POV")
-    };
-
-    public static List<MenuItem> Menu(string host, List<(string slug, string name)> cats)
+    public static List<MenuItem> Menu(string host,
+        List<(string key, string title, List<(string value, string label)> items)> groups,
+        List<(string key, string value)> current, string search)
     {
         host = host.TrimEnd('/');
         string root = host + "/sinparty";
 
-        // SISI 9c: MOC root chi duoc la `search_on` hoac muc CO `submenu`.
-        // Muc root khong submenu => bam khong dieu huong (chi mo lai menu).
-        var explore = new List<MenuItem>()
-        {
-            new MenuItem("Đang live", root)
-        };
+        current = current ?? new List<(string, string)>();
+        var cur = new HashSet<string>(current.Select(x => x.key + "=" + x.value), StringComparer.OrdinalIgnoreCase);
 
+        string qs(string extraC)
+        {
+            string q = extraC.Length == 0 ? "" : "?c=" + HttpUtility.UrlEncode(extraC);
+            if (!string.IsNullOrWhiteSpace(search))
+                q += (q.Length == 0 ? "?" : "&") + "search=" + HttpUtility.UrlEncode(search);
+            return root + q;
+        }
+
+        // SISI 9c: root chi search_on hoac muc co submenu.
         var menu = new List<MenuItem>()
         {
-            new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root },
-            new MenuItem() { title = "Khám phá", playlist_url = "submenu", submenu = explore }
+            new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root }
         };
 
-        var sub = new List<MenuItem>();
-        foreach (var c in cats ?? new List<(string, string)>())
-            sub.Add(new MenuItem(c.name, root + "?c=" + HttpUtility.UrlEncode("cat/" + c.slug)));
+        if (current.Count > 0)
+        {
+            menu.Add(new MenuItem()
+            {
+                title = $"Bỏ lọc ({current.Count})",
+                playlist_url = "submenu",
+                submenu = new List<MenuItem>() { new MenuItem("Xoá tất cả lọc", qs("")) }
+            });
+        }
 
-        if (sub.Count > 0)
-            menu.Add(new MenuItem() { title = "Danh mục", playlist_url = "submenu", submenu = sub });
+        foreach (var g in groups ?? new List<(string key, string title, List<(string value, string label)> items)>())
+        {
+            var sub = new List<MenuItem>();
+
+            if (g.key == "category" && current.Count == 0)
+                sub.Add(new MenuItem("Đang live", qs("")));
+
+            foreach (var (value, label) in g.items)
+            {
+                bool on = cur.Contains(g.key + "=" + value);
+
+                var next = new List<(string key, string value)>(current);
+                if (on)
+                    next.RemoveAll(x => x.key == g.key && x.value == value);
+                else
+                    next.Add((g.key, value));
+
+                sub.Add(new MenuItem((on ? "✓ " : "") + label, qs(EncodeFilters(next))));
+            }
+
+            if (sub.Count > 0)
+                menu.Add(new MenuItem() { title = g.title, playlist_url = "submenu", submenu = sub });
+        }
 
         return menu;
     }

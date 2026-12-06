@@ -83,7 +83,7 @@ public class SinPartyController : BaseSisiController
         if (pg < 1)
             pg = 1;
 
-        var menuTask = MenuAsync();
+        var menuTask = MenuAsync(c, search);
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
             ipkey($"sinparty:v1:{search}:{c}:{pg}"), 5, async e =>
@@ -107,16 +107,26 @@ public class SinPartyController : BaseSisiController
             await menuTask, total_pages: cache.Value.total_pages);
     }
 
-    async Task<List<MenuItem>> MenuAsync()
+    async Task<List<MenuItem>> MenuAsync(string c, string search)
     {
-        string key = ipkey("sinparty:menu:v2");
-        if (hybridCache.TryGetValue(key, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
+        string key = ipkey("sinparty:menu:v4");
+        List<(string key, string title, List<(string value, string label)> items)> groups = null;
 
-        // Danh muc: dung danh sach da do co model (khong goi filters -> khong co muc rong).
-        var menu = SpTo.Menu(host, SpTo.Curated);
-        hybridCache.Set(key, menu, cacheTime(720), true);
-        return await Task.FromResult(menu);
+        if (!hybridCache.TryGetValue(key, out groups) || groups == null || groups.Count == 0)
+        {
+            try
+            {
+                string fjson = await GetText(SpTo.ApiHost + "/v2/web/live-cams/list/filters");
+                groups = SpTo.Filters(fjson);
+                if (groups.Count > 0)
+                    hybridCache.Set(key, groups, cacheTime(720), true);
+            }
+            catch { }
+        }
+
+        // Menu phu thuoc filters hien tai (toggle) + search -> khong cache MenuItem.
+        return SpTo.Menu(host, groups ?? new List<(string, string, List<(string, string)>)>(),
+            SpTo.ParseFilters(c), search);
     }
 
     async Task<ActionResult> Related(string uri, int pg)
@@ -150,23 +160,23 @@ public class SinPartyController : BaseSisiController
     {
         var groups = new List<object>();
 
-        var cats = new List<(string slug, string name)>();
+        var filters = new List<(string key, string title, List<(string value, string label)> items)>();
         try
         {
             string json = await GetText(SpTo.ApiHost + "/v2/web/live-cams/list/filters");
-            cats = SpTo.Categories(json);
+            filters = SpTo.Filters(json);
         }
         catch { }
 
-        if (cats.Count > 0)
+        foreach (var g in filters.Take(4))
         {
             groups.Add(new
             {
-                title = "Thể loại",
-                items = cats.Take(40).Select(x => new
+                title = g.title,
+                items = g.items.Select(x => new
                 {
-                    title = x.name,
-                    url = $"{host}/sinparty?c={HttpUtility.UrlEncode("cat/" + x.slug)}"
+                    title = x.label,
+                    url = $"{host}/sinparty?c={HttpUtility.UrlEncode("f/" + g.key + "/" + x.value)}"
                 }).ToList()
             });
         }

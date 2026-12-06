@@ -2,6 +2,13 @@
 
 Module Lampac cho `https://sinparty.com` — cam site (live models).
 
+## Filter (cộng dồn như sort)
+
+- `c=f/<key>=<value>|<key>=<value>` — nhiều filter cùng lúc.
+- Site: **AND giữa các nhóm**, **OR trong cùng nhóm** (đo: bbw 62 + asian = 111; age 18-19 + bbw = 2).
+- Menu sinh theo context hiện tại: mục đang chọn có `✓`, bấm lại để bỏ; mỗi mục tự giữ các filter còn lại
+  + `search` đang dùng. Có mục "Bỏ lọc (N)" khi đang lọc.
+
 ## Route
 
 | route | việc |
