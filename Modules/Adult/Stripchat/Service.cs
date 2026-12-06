@@ -489,7 +489,7 @@ public static class StripchatTo
             var pl = new PlaylistItem()
             {
                 name = username,
-                video = $"{route}?uri={HttpUtility.UrlEncode(username) + "~" + HttpUtility.UrlEncode(id ?? "")}",
+                video = $"{route}?uri={HttpUtility.UrlEncode(username) + "~" + HttpUtility.UrlEncode(id ?? "")}&id={HttpUtility.UrlEncode(id ?? "")}",
                 picture = img,
                 quality = "LIVE",
                 time = "LIVE",
@@ -645,7 +645,7 @@ public static class StripchatTo
         return new PlaylistItem()
         {
             name = username,
-            video = $"{route}?uri={HttpUtility.UrlEncode(username)}",
+            video = $"{route}?uri={HttpUtility.UrlEncode(username)}&id=",
             picture = img,
             quality = string.Join(" · ", parts),
             time = live ? "LIVE" : "OFFLINE",
