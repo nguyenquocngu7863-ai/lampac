@@ -201,10 +201,16 @@ public class StripchatController : BaseSisiController
 
     [HttpGet, Staticache(manually: true)]
     [Route("strip/potok")]
-    async public Task<ActionResult> Vidosik(string id, string baba)
+    [Route("strip/vidosik")]
+    async public Task<ActionResult> Vidosik(string id, string baba, string uri)
     {
         if (await IsRequestBlocked(rch: true))
             return badInitMsg;
+
+        // plugin SISI chi parse popup khi video co dang "<route>/vidosik?...uri="
+        // -> giu alias /strip/vidosik; uri = username.
+        if (string.IsNullOrWhiteSpace(baba) && !string.IsNullOrWhiteSpace(uri))
+            baba = uri;
 
         // id = streamName (API list) -> dựng master trực tiếp, không cần fetch room.
         if (string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(baba))
