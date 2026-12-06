@@ -65,5 +65,5 @@ Còn lại (tuỳ nhu cầu): search (site không có API), segment gay/trans/co
 ## Tắt 2026-12-06
 
 - `manifest.json`: `"enable": false` (bật lại = true + `lampac nreload SinParty`).
-- Lý do: site ít phòng/ít view (đa số 1-8 người xem), trùng chủ đề Stripchat/Chaturbamate nhưng kém hơn.
+- Lý do: site ít phòng/ít view (đa số 1-8 người xem), trùng chủ đề Stripchat/Chaturbate nhưng kém hơn.
 - Bài học chi tiết: xem README §"Bài học".
