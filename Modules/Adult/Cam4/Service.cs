@@ -93,12 +93,12 @@ public static class Cam4To
     static readonly Regex rxUser = new("^[A-Za-z0-9_.-]{1,64}$", RegexOptions.Compiled);
 
     #region GraphQL
-    const string ListQuery = "query broadcasts($input: BroadcastsInput!) { broadcasts(input:$input){ total items { username profileImageURL viewers preview { src } tags { name slug } } } }";
+    const string ListQuery = "query broadcasts($input: BroadcastsInput!) { broadcasts(input:$input){ total items { username profileImageURL viewers preview { src poster } tags { name slug } } } }";
 
     // SearchResult_Broadcaster KHÔNG có field viewers/broadcastType -> chỉ lấy field hợp lệ.
     const string SearchQuery = "query getLiveSearchResults($term: String!, $size: Int, $cursor: String, $genderPreference: GenderPreference) { search { id live(term: $term, size: $size, cursor: $cursor, genderPreference: $genderPreference) { items { username profileImageURL preview { src } } } } }";
 
-    const string DetailQuery = "query broadcasts($input: BroadcastsInput!) { broadcasts(input:$input){ items { username profileImageURL viewers gender preview { src } tags { name slug } } } }";
+    const string DetailQuery = "query broadcasts($input: BroadcastsInput!) { broadcasts(input:$input){ items { username profileImageURL viewers gender preview { src poster } tags { name slug } } } }";
 
     public static string GraphUrl(string host, string operation)
         => host.TrimEnd('/') + "/graph?operation=" + operation + "&ssr=false";
@@ -221,7 +221,7 @@ public static class Cam4To
         if (string.IsNullOrWhiteSpace(username))
             return null;
 
-        string img = Text(item, "profileImageURL") ?? "";
+        string img = Poster(item) ?? Text(item, "profileImageURL") ?? "";
         int viewers = 0;
         if (item.TryGetProperty("viewers", out var v) && v.ValueKind == JsonValueKind.Number)
             viewers = v.GetInt32();
@@ -285,7 +285,7 @@ public static class Cam4To
                 username = Text(item, "username"),
                 master = master,
                 gender = Text(item, "gender"),
-                image = Text(item, "profileImageURL")
+                image = Poster(item) ?? Text(item, "profileImageURL")
             };
 
             if (item.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array)
@@ -304,6 +304,16 @@ public static class Cam4To
         {
             return null;
         }
+    }
+
+    static string Poster(JsonElement item)
+    {
+        if (item.ValueKind == JsonValueKind.Object &&
+            item.TryGetProperty("preview", out var preview) &&
+            preview.ValueKind == JsonValueKind.Object)
+            return Text(preview, "poster");
+
+        return null;
     }
 
     static string Text(JsonElement element, string name)
