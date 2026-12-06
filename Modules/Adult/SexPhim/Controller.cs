@@ -104,7 +104,11 @@ public class SexPhimController : BaseSisiController
 
             var playlists = SpbTo.Playlist("sexphim/vidosik", html);
 
-            // Khong co ket qua (search sai) -> trang rong van la SUCCESS.
+            if (playlists.Count == 0)
+                return (string.IsNullOrEmpty(search) && string.IsNullOrEmpty(c) && pg == 1)
+                    ? e.Fail("playlists", refresh_proxy: true)
+                    : e.Success((playlists, 0));
+
             return e.Success((playlists, SpbTo.Pages(html)));
         });
 

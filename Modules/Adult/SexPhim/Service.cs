@@ -246,6 +246,17 @@ public static class SpbTo
         ("quoc-gia", "au-my", "Âu Mỹ")
     };
 
+    // 4 category NAV co tren site nhung trang rong: theme chi in widget "top phim tuan"
+    // (ul#list-top-film-week, khong co card m-block) -> mo ra trang trong. Do 2026-12-06
+    // bang cach so 40 link cua trang voi widget home (trung 39/40).
+    static readonly HashSet<string> EmptySlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "the-loai/chau-au",
+        "the-loai/sexhd",
+        "the-loai/tap-the",
+        "the-loai/viet-nam-clip"
+    };
+
     public static List<MenuItem> Menu(string host, List<(string kind, string slug, string name)> tax = null)
     {
         host = host.TrimEnd('/');
@@ -259,6 +270,9 @@ public static class SpbTo
 
         foreach (var t in tax)
         {
+            if (EmptySlugs.Contains(t.kind + "/" + t.slug))
+                continue;
+
             string url = root + "?c=" + HttpUtility.UrlEncode(t.kind + "/" + t.slug);
             if (t.kind == "quoc-gia")
                 countries.Add(new MenuItem(t.name, url));
@@ -266,17 +280,19 @@ public static class SpbTo
                 genres.Add(new MenuItem(t.name, url));
         }
 
+        // §9c: chi `search_on` duoc o root. Muc root khong `submenu` bam chi mo lai
+        // menu (sisiViewFilter khong push) -> moi muc dieu huong PHAI nam trong submenu.
         var menu = new List<MenuItem>()
         {
-            new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root },
-            new MenuItem() { title = "Phim mới", playlist_url = root }
+            new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root }
         };
 
-        if (genres.Count > 0)
-            menu.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = genres });
+        var all = new List<MenuItem>() { new MenuItem("Mới nhất", root) };
+        all.AddRange(genres);
+        all.AddRange(countries);
 
-        if (countries.Count > 0)
-            menu.Add(new MenuItem() { title = "Quốc gia", playlist_url = "submenu", submenu = countries });
+        if (all.Count > 0)
+            menu.Add(new MenuItem() { title = "Danh mục", playlist_url = "submenu", submenu = all });
 
         return menu;
     }
