@@ -9,9 +9,9 @@ Nguồn: `https://vi.cam4.eu` — cam live (React/Apollo, GraphQL). Port từ
 |---|---|
 | `/cam4` | list live; `?pg=N`, `?sort=trending\|mostViewers\|leastViewers\|youngest`, `?g=female\|male\|couple\|transgender\|all`, `?c=<slug>` |
 | `/cam4?search=<q>` | tìm model (GraphQL `getLiveSearchResults`, 1 trang) |
-| `/cam4?rel=<uri>` | "Liên quan" — `total_pages: 1`, `pg>1` → rỗng |
-| `/cam4/menu` | Tìm kiếm · Sắp xếp · Giới tính · 5 nhóm thể loại |
-| `/cam4/genres?uri=` | Popup: Giới tính · Thể loại (tag khớp filter) · Liên quan (`plain:true`) |
+| `/cam4/menu` | Tìm kiếm · Sắp xếp · Giới tính · 5 nhóm filter (cộng dồn) |
+| `/cam4/genres?uri=` | Popup: Giới tính · **attribute thật của phòng** (Loại/Dân tộc/Dáng/Ngực/Tóc) · "Thêm vào model yêu thích" |
+| `/cam4/fav?uri=<username>` | ghi model vào row **Model yêu thích** (`/sisi/models`), rồi 302 về `/cam4` |
 | `/cam4/vidosik?uri=<username>` | `{qualitys}` — HLS master (`auto`), segment trả trực tiếp |
 
 Menu **tiếng Việt**. Site **không có duration** → `time="LIVE"`; `quality` = số người xem.
@@ -48,3 +48,21 @@ Menu **tiếng Việt**. Site **không có duration** → `time="LIVE"`; `qualit
 - `sort` giữ nguyên khi chọn/bỏ filter (URL filter luôn kèm `sort=`), nên sort áp dụng
   trên đúng tập tag đang lọc.
 - Popup `/cam4/genres`: chip Thể loại mở list với 1 filter; Giới tính giữ nguyên filter.
+
+## Popup attribute thật (2026-12-06)
+
+- Bỏ "Liên quan" (phòng Cam4 không có video liên quan) và bỏ chip "Model yêu thích"
+  tự chế trong popup.
+- Attribute lấy từ `GET /rest/v1.0/profile/<username>/info` (đo qua netspy; trang web
+  dùng đúng endpoint này): `femaleType`, `ethnicity`, `femaleBodyType`, `breastSize`,
+  `hairColor` → map sang filter slug thật (`teen`, `arab`, `petite-female-body`, …)
+  rồi hiện chip bấm được. Attribute không map được (quốc gia/ngôn ngữ) thì không hiện.
+- Danh mục/Loại vẫn lấy từ `BroadcastFilter` như cũ.
+
+## Model yêu thích (thay bookmarks)
+
+- Item list **không còn** `bookmark` → app không còn mục "thêm vào bookmarks".
+- Popup có "Thêm vào model yêu thích" → `/cam4/fav?uri=` ghi thẳng vào bảng
+  `bookmarks` của SISI (cùng cơ chế bookmarks, `site=cam4`, `time=LIVE`, có `model`),
+  nên model hiện ở row **Model yêu thích** `/sisi/models`.
+- Xoá: dùng endpoint bookmarks có sẵn (`/sisi/bookmark/remove?id=<uid>`).

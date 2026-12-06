@@ -484,6 +484,8 @@ public static class StripchatTo
 
             int viewers = t.Value<int?>("viewersCount") ?? 0;
 
+            string pageUrl = (string.IsNullOrEmpty(imgBase) ? "https://vi.stripchat.com" : imgBase.TrimEnd('/')) + "/" + username;
+
             var pl = new PlaylistItem()
             {
                 name = username,
@@ -491,7 +493,11 @@ public static class StripchatTo
                 picture = img,
                 quality = viewers > 0 ? $"{viewers} watching" : "LIVE",
                 time = "LIVE",
-                json = true
+                json = true,
+                // co che SISI bookmark: model + bookmark -> "them model yeu thich",
+                // hien trong row Bookmark va loc theo "Model:".
+                model = new ModelItem(username, pageUrl),
+                bookmark = new Bookmark() { site = "stripchat", href = pageUrl, image = img }
             };
 
             if (onplaylist != null)
@@ -643,6 +649,8 @@ public static class StripchatTo
             parts.Add("Ngoại tuyến");
         }
 
+        string pageUrl = (string.IsNullOrEmpty(imgBase) ? "https://vi.stripchat.com" : imgBase.TrimEnd('/')) + "/" + username;
+
         return new PlaylistItem()
         {
             name = username,
@@ -650,7 +658,9 @@ public static class StripchatTo
             picture = img,
             quality = string.Join(" · ", parts),
             time = live ? "LIVE" : "OFFLINE",
-            json = true
+            json = true,
+            model = new ModelItem(username, pageUrl),
+            bookmark = new Bookmark() { site = "stripchat", href = pageUrl, image = img }
         };
     }
     #endregion

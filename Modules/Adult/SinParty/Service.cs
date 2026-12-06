@@ -146,7 +146,9 @@ public static class SpTo
                         string.IsNullOrEmpty(stream) ? "icf:" + nick : stream),
                     name = name,
                     picture = poster,
+                    time = "LIVE",
                     json = true,
+                    model = new ModelItem(title, pageUrl),
                     bookmark = new Bookmark() { site = "sinparty", href = pageUrl, image = poster }
                 });
             }

@@ -76,3 +76,12 @@ Addon tạo mục **«18+ / SISI — giao diện»** trong Settings của Lampa 
 ## Каталоги данных
 
 При старте ядра SISI создаются каталоги **`wwwroot/bookmarks/img`** и **`wwwroot/bookmarks/preview`** (относительно рабочей директории процесса) для сохранения обложек закладок, если это включено в конфиге.
+
+## Row "Model yêu thích" (`/sisi/models`)
+
+- `SISI/Controllers/ModelController.cs`: đọc bảng `bookmarks` (cùng kho với `/sisi/bookmarks`),
+  chỉ lấy item `model != null` **và** `json` chứa `"time":"LIVE"` → chỉ model cam
+  (module tube như PornHub/Xvideos cũng set `model` nhưng `time` là duration nên bị loại).
+- Channel thêm trong `SisiApi.cs`: `new("Model yêu thích", $"{host}/sisi/models", 2)`.
+- Thêm model: module cam tự ghi (Cam4: `GET /cam4/fav?uri=<username>`);
+  xoá: `/sisi/bookmark/remove?id=<uid>` như bookmarks.

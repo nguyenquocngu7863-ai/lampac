@@ -234,12 +234,7 @@ public static class Cam4To
             quality = viewers > 0 ? $"{viewers} đang xem" : "LIVE",
             time = "LIVE",
             json = true,
-            bookmark = new Bookmark()
-            {
-                site = "cam4",
-                href = host.TrimEnd('/') + "/" + username.Trim(),
-                image = img
-            }
+            model = new ModelItem(username.Trim(), host.TrimEnd('/') + "/" + username.Trim())
         };
     }
     #endregion
@@ -250,6 +245,7 @@ public static class Cam4To
         public string username { get; set; }
         public string master { get; set; }
         public string gender { get; set; }
+        public string image { get; set; }
         public List<string> tags { get; set; } = new List<string>(4);
     }
 
@@ -282,7 +278,8 @@ public static class Cam4To
             {
                 username = Text(item, "username"),
                 master = master,
-                gender = Text(item, "gender")
+                gender = Text(item, "gender"),
+                image = Text(item, "profileImageURL")
             };
 
             if (item.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Array)
@@ -517,43 +514,133 @@ public static class Cam4To
         return uri;
     }
 
-    public static PopupResult Popup(string host, string uri, DetailInfo detail)
+    // Attribute that cua phong (GET /rest/v1.0/profile/<user>/info): chi lay muc
+    // map duoc sang filter slug that cua API -> bam vao la ra list dung.
+    static readonly Dictionary<string, string> EthnicitySlugs = new(StringComparer.OrdinalIgnoreCase)
     {
-        var groups = new List<PopupGroup>(3);
+        ["arab"] = "arab",
+        ["middleeastern"] = "arab",
+        ["asian"] = "asian",
+        ["black"] = "black",
+        ["ebony"] = "black",
+        ["indian"] = "indian",
+        ["latino"] = "hispanic",
+        ["hispanic"] = "hispanic",
+        ["multiracial"] = "interracial",
+        ["caucasian"] = "white",
+        ["white"] = "white",
+        ["nativeamerican"] = "native-american"
+    };
 
-        // Giới tính: chip chuyển list
+    static readonly HashSet<string> FemaleTypeSlugs = new(StringComparer.OrdinalIgnoreCase)
+    { "teen", "babe", "milf", "wife", "emo", "goth", "mature", "granny", "domina", "submissive", "pregnant" };
+
+    static readonly HashSet<string> BodyTypeSlugs = new(StringComparer.OrdinalIgnoreCase)
+    { "petite", "skinny", "average", "athletic", "curvy", "bbw" };
+
+    static readonly HashSet<string> BreastSlugs = new(StringComparer.OrdinalIgnoreCase)
+    { "tiny", "small", "medium", "big", "huge" };
+
+    static readonly HashSet<string> HairSlugs = new(StringComparer.OrdinalIgnoreCase)
+    { "black", "blonde", "brown", "red", "grey", "white", "other" };
+
+    public static List<(string title, List<(string label, string slug)> items)> ProfileGroups(string json)
+    {
+        var groups = new List<(string title, List<(string label, string slug)> items)>();
+        if (string.IsNullOrWhiteSpace(json))
+            return groups;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            string gender = Text(root, "gender");
+
+            string type = gender == "male" ? Text(root, "maleType")
+                : gender == "transgender" ? Text(root, "transType")
+                : Text(root, "femaleType");
+
+            if (!string.IsNullOrEmpty(type) && FemaleTypeSlugs.Contains(type))
+                PushGroup(groups, "Loại", CategoryLabel(type), type);
+
+            string ethnicity = Text(root, "ethnicity");
+            if (!string.IsNullOrEmpty(ethnicity) && EthnicitySlugs.TryGetValue(ethnicity, out string eslug))
+                PushGroup(groups, "Dân tộc", CategoryLabel(eslug), eslug);
+
+            string body = Text(root, "femaleBodyType") ?? Text(root, "transBodyType")
+                ?? Text(root, "bodyType") ?? Text(root, "maleBodyType");
+
+            if (!string.IsNullOrEmpty(body) && BodyTypeSlugs.Contains(body))
+                PushGroup(groups, "Dáng", CategoryLabel(body + "-female-body"), body + "-female-body");
+
+            string breast = Text(root, "breastSize") ?? Text(root, "transBreastSize");
+            if (!string.IsNullOrEmpty(breast) && BreastSlugs.Contains(breast))
+                PushGroup(groups, "Ngực", CategoryLabel(breast + "-breasts"), breast + "-breasts");
+
+            string hair = Text(root, "hairColor");
+            if (!string.IsNullOrEmpty(hair) && HairSlugs.Contains(hair))
+                PushGroup(groups, "Tóc", CategoryLabel(hair + "-hair"), hair + "-hair");
+        }
+        catch { }
+
+        return groups;
+    }
+
+    static void PushGroup(List<(string title, List<(string label, string slug)> items)> groups, string title, string label, string slug)
+    {
+        if (string.IsNullOrEmpty(label))
+            return;
+
+        int i = groups.FindIndex(g => g.title == title);
+        if (i < 0)
+        {
+            groups.Add((title, new List<(string label, string slug)>()));
+            i = groups.Count - 1;
+        }
+
+        foreach (var x in groups[i].items)
+            if (x.slug == slug)
+                return;
+
+        groups[i].items.Add((label, slug));
+    }
+
+    public static PopupResult Popup(string host, string uri, DetailInfo detail,
+        List<(string title, List<(string label, string slug)> items)> profile)
+    {
+        var groups = new List<PopupGroup>(6);
+
+        // Giới tính
         var genders = new List<PopupItem>(Genders.Length);
         foreach (var x in Genders)
             genders.Add(new PopupItem() { title = x.label, url = ListUrl(host, "trending", x.slug, new List<string>()) });
         groups.Add(new PopupGroup() { title = "Giới tính", items = genders });
 
-        // Thể loại: chỉ tag khớp bộ lọc thật của site
-        if (detail?.tags != null)
+        // Attribute that cua phong (tuoi/dan toc/dang/nguc/toc) -> chip loc that
+        foreach (var g in profile ?? new List<(string title, List<(string label, string slug)> items)>())
         {
-            var items = new List<PopupItem>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string slug in detail.tags)
-            {
-                if (!seen.Add(slug) || !IsCategory(slug))
-                    continue;
-                items.Add(new PopupItem() { title = CategoryLabel(slug), url = ListUrl(host, "trending", null, new List<string> { slug }) });
-            }
+            var items = new List<PopupItem>(g.items.Count);
+            foreach (var (label, slug) in g.items)
+                items.Add(new PopupItem() { title = label, url = ListUrl(host, "trending", null, new List<string> { slug }) });
+
             if (items.Count > 0)
-                groups.Add(new PopupGroup() { title = "Thể loại", items = items });
+                groups.Add(new PopupGroup() { title = g.title, items = items });
         }
 
+        // Thay "them vao bookmarks" (app) bang them vao model yeu thich
         if (!string.IsNullOrWhiteSpace(uri))
         {
             groups.Add(new PopupGroup()
             {
-                title = "Liên quan",
+                title = "Yêu thích",
                 items = new List<PopupItem>()
                 {
                     new PopupItem()
                     {
-                        title = "Video liên quan",
+                        title = "Thêm vào model yêu thích",
                         plain = true,
-                        url = host.TrimEnd('/') + "/cam4?rel=" + HttpUtility.UrlEncode(uri)
+                        url = host.TrimEnd('/') + "/cam4/fav?uri=" + HttpUtility.UrlEncode(uri)
                     }
                 }
             });

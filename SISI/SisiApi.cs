@@ -138,7 +138,8 @@ public class SisiApiController : BaseController
 
         var channels = new List<ChannelItem>(50)
         {
-            new("Bookmark", $"{host}/sisi/bookmarks", 0)
+            new("Bookmark", $"{host}/sisi/bookmarks", 0),
+            new("Model yêu thích", $"{host}/sisi/models", 2)
         };
 
         if (ModInit.conf.history.enable)
