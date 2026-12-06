@@ -76,9 +76,11 @@ public class ModelController : BaseController
                         video = pl.video != null && pl.video.StartsWith("http")
                             ? pl.video
                             : $"{host}/{pl.video}",
-                        picture = pl.bookmark.image != null && pl.bookmark.image.StartsWith("http")
-                            ? HostImgProxy(new BaseSettings() { plugin = pl.bookmark.site }, pl.bookmark.image)
-                            : pl.bookmark.image,
+                        picture = pl.bookmark.image == null
+                            ? null
+                            : pl.bookmark.image.StartsWith("http")
+                                ? HostImgProxy(new BaseSettings() { plugin = pl.bookmark.site }, pl.bookmark.image)
+                                : $"{host}/{pl.bookmark.image}",
                         time = pl.time,
                         quality = pl.quality,
                         json = pl.json,
