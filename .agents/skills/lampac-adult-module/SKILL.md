@@ -21,6 +21,24 @@ file `Modules/Adult/Javtiful/*` **trong repo** để lấy cấu trúc, còn req
 `SupJav` (supjav.*) đang **PAUSED** — Cloudflare chặn toàn site: không probe, không test, không
 "thử lại xem".
 
+## LUẬT 1 — SORT / FILTER / PHÂN TRANG: LÀM ĐỦ NGAY LẦN ĐẦU (user chốt 2026-12-07)
+
+User đã phải nhắc nhiều lần vì agent "quên" sort/filter tới lần sửa thứ 2-3. Từ nay, **trước khi
+viết dòng code module đầu tiên**, phải trả lời được và ghi lại 4 câu (đo thật, không đoán):
+
+1. **SORT có những kiểu gì, URL/param chính xác?** (vd `/girls`, `/girls/new`, `/girls/top-rated`,
+   `?sort=`, `?order=`) — đo bằng 2 lần fetch khác nhau và so **thứ tự + total**, không tin tên mục.
+2. **FILTER có những nhóm nào, mỗi mục ra URL/param nào?** Ưu tiên **quét panel filter của site**
+   (`filter-module__sectionItem`, `a[href]` trong khối Filters) thay vì tự viết danh sách tĩnh.
+   Nếu site có filter cộng dồn (AND/OR) phải đo cả hai chiều (`total` khác nhau mới tin).
+3. **PHÂN TRANG của list gốc và của từng filter**: param thật (`?p=`, `?page=`, offset, load-more
+   XHR). Tag page có phân trang được không? Nếu site trả 404 khi ghép `?p=` với tag thì **ghi rõ
+   trong README là giới hạn site**, và KHÔNG để menu hứa trang 2 rỗng.
+4. **Popup**: attribute/tag thật của item lấy từ đâu (JSON SSR, API, i18n) và link ra list nào.
+
+Chỉ khi 4 câu trên có bằng chứng (URL + số đo) mới được viết module. Trong README phải có mục
+"SORT / FILTER / PAGINATION" ghi đúng các URL và giới hạn đã đo. Thiếu mục này = module chưa xong.
+
 ## LUẬT CỨNG: KHÔNG dùng `curl` thường (trừ khi hết cách)
 
 Mặc định cho MỌI request ra site thật: **`curl_cffi`** `impersonate="chrome124"`.

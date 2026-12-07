@@ -87,3 +87,20 @@ Phần bắt buộc ở mọi site cam chỉ là **"Thêm vào model yêu thích
   phòng khác nhau) → giữ được; link lọc phải là AND (`?c=a|b`).
 - Popup gọi trong app mới có dữ liệu site chặn TLS (rch đi qua client): đừng kết luận module
   hỏng chỉ vì curl localhost trả thiếu nhóm.
+
+## Checklist BẮT BUỘC trước khi code site cam (2026-12-07)
+
+Đo và ghi lại, mỗi mục kèm URL thật + số đo, rồi mới viết module:
+
+- [ ] **Sort**: liệt kê hết (path hoặc param). Đo bằng cách so thứ tự 3 item đầu + `totalCount`
+      giữa các biến thể. Không tin tên mục ("Mới" có thể là path `/new` chứ không phải `?sort=new`).
+- [ ] **Filter**: quét **panel Filters của site** (camsoda: `filter-module__sectionItem`, ~80 mục,
+      9 nhóm) → menu SISI dựng từ đây, không tự bịa danh sách tĩnh.
+- [ ] **Pagination**: param thật của list (`camsoda` = `?p=`, `chaturbate` = `offset`, stripchat =
+      `offset`). Kiểm từng loại list: list gốc, list theo tag, list theo filter — có loại nào
+      **không** phân trang được (camsoda tag: `?p=2` → 404) thì ghi rõ giới hạn + đừng hứa trang 2.
+- [ ] **Popup**: tag/attribute thật của phòng (JSON SSR / API `/tags` / i18n) + link ra list.
+- [ ] README có mục "SORT / FILTER / PAGINATION" đúng như đo.
+
+Bài học 2026-12-07: agent làm CamSoda bằng list tĩnh 55 tag, bỏ sót panel Filters 9 nhóm và
+sai param phân trang (`?page=` thay vì `?p=`) → user phải nhắc 2 lần. Không lặp lại.
