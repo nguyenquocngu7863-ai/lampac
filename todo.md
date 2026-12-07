@@ -208,7 +208,7 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
 
 - [ ] `hochutv`, `oxax`, `film-adult`
 - [x] `beeg` — XONG 2026-12-07: module standalone `Modules/Adult/BeeG` thuần HTTP qua API externulls, không cần Chrome (xem log 2026-12-07). Còn `brazzrus`.
-- [ ] `brazzrus` (SPA/JS)
+- [ ] ~~`brazzrus`~~ — **CHẾT 2026-12-07**: `bzrus.pro`/`brazzrus.pro` bị parking (IP Bodis/Above + CMP), `braz-rus.pro` cloak, `brzrs.pro` chỉ còn JS-challenge JWT; team chuyển sang Telegram. Không port.
 - [ ] `yaeby`, `fapguru`, `batsa` — chỉ sau khi Phase 0 chứng minh Chrome headful qua CF;
       nếu không qua → ghi BLOCKED, không relay.
 
