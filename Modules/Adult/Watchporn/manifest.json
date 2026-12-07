@@ -1,0 +1,14 @@
+{
+  "name": "Watchporn",
+  "description": "WatchPorn - HD tube (KVS, cookie-bound stream)",
+  "version": "1.0.0",
+  "author": "Lampac",
+  "site": "https://watchporn.to",
+  "enable": true,
+  "dynamic": true,
+  "tree": [
+    "Controller.cs",
+    "ModInit.cs",
+    "Service.cs"
+  ]
+}

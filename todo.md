@@ -197,7 +197,7 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
         `popup.sh` PASS · `splay` giải mã được (`rs=4`, `t=7.1s`, `d=932`). Bug đã sửa:
         sort phải dùng `/{sort}/all_time/{pg}/` (dạng `/{sort}/{pg}/` ra bộ lọc khác, `tp` sai);
         `video_url` + `video_alt_url` 302 → `streamproxy=true`.
-- [ ] Batch 6: `watchporn`, `xozilla`, `xxxperevod`, `youjizz`, `24video`
+- [x] Batch 6: `watchporn` ✅ 2026-12-07 (`Modules/Adult/Watchporn`, commit ngay sau) · còn `xozilla`, `xxxperevod`, `youjizz`, `24video`
 
 ### Phase 2 — Nhóm B iframe/API/bindingToIP
 
