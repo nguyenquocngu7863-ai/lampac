@@ -66,7 +66,7 @@ public static class CamSodaTo
             url += "/" + sort;
 
         if (pg > 1)
-            url += "?page=" + pg;
+            url += "?p=" + pg;
 
         return url;
     }
@@ -159,6 +159,70 @@ public static class CamSodaTo
         return list;
     }
 
+    static string Balanced(string html, int start, char open = '{', char close = '}')
+    {
+        if (start < 0 || start >= html.Length || html[start] != open)
+            return null;
+
+        int depth = 0;
+        bool str = false, esc = false;
+
+        for (int i = start; i < html.Length; i++)
+        {
+            char c = html[i];
+
+            if (str)
+            {
+                if (esc) esc = false;
+                else if (c == '\\') esc = true;
+                else if (c == '"') str = false;
+                continue;
+            }
+
+            if (c == '"') { str = true; continue; }
+            if (c == open) depth++;
+            else if (c == close)
+            {
+                depth--;
+                if (depth == 0)
+                    return html.Substring(start, i - start + 1);
+            }
+        }
+
+        return null;
+    }
+
+    // object JSON bao quanh 1 key (di nguoc tim '{' can bang)
+    static string ObjectAround(string html, int keyAt)
+    {
+        int depth = 0;
+        bool str = false, esc = false;
+
+        for (int i = keyAt; i >= 0; i--)
+        {
+            char c = html[i];
+
+            if (str)
+            {
+                if (esc) esc = false;
+                else if (c == '\\') esc = true;
+                else if (c == '"') str = false;
+                continue;
+            }
+
+            if (c == '"') { str = true; continue; }
+            if (c == '}') depth++;
+            else if (c == '{')
+            {
+                if (depth == 0)
+                    return Balanced(html, i);
+                depth--;
+            }
+        }
+
+        return null;
+    }
+
     public class RoomInfo
     {
         public string streamName;
@@ -169,6 +233,10 @@ public static class CamSodaTo
 
     public static RoomInfo Room(string html)
     {
+        // Trang that tra state dang chuoi escape (\u0022) -> giai ma truoc khi parse.
+        if (html != null && html.Contains("\\u0022"))
+            html = html.Replace("\\u0022", "\"").Replace("\\u002F", "/");
+
         string json = Slice(html, "\"roomByUsername\"", '{', '}');
         if (json == null)
             return null;
@@ -187,7 +255,17 @@ public static class CamSodaTo
                 gender = room["user"]?.Value<string>("gender") ?? "f"
             };
 
-            if (room["userBio"]?["tagListNew"] is JArray tags)
+            // tagListNew: lay thang mang JSON ngay sau key (trang co the escape \u0022)
+            int tagAt = html.IndexOf("\"tagListNew\"");
+            JArray tags = null;
+            if (tagAt > 0)
+            {
+                int arr = html.IndexOf('[', tagAt);
+                string aj = Balanced(html, arr, '[', ']');
+                if (aj != null) { try { tags = JArray.Parse(aj); } catch { } }
+            }
+
+            if (tags != null)
             {
                 foreach (var t in tags)
                 {

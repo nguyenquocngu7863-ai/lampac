@@ -46,7 +46,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf = ModuleInvoke.Init("CamSoda", new SisiSettings("CamSoda", site)
         {
             spider = false,
-            httpversion = 2,
+            httpversion = 1,
             displayindex = 65,
             rch_access = "apk,cors",
             stream_access = "apk,cors,web",
