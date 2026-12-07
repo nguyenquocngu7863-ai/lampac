@@ -12,6 +12,8 @@ trên ~/lampac-native/tmp/capture/<host>/.
   sdbg diff <fileA> <fileB>   # so 2 lần capture, đã chuẩn hoá token/hash/số
   sdbg unpack <file>          # P.A.C.K.E.R (Dean Edwards) -> <file>.unpacked.js
   sdbg audit [--host H]       # sức khoẻ capture: 4xx/5xx, 0 byte, CF, JSON hỏng
+  sdbg api [file] [--sortish] # endpoint + tham số (sort/filter/tag) từ netspy.api.json
+  sdbg body <substr>          # in body đã lưu của endpoint khớp substr
 
 Không nhận URL. Muốn lấy thêm dữ liệu thì `site.sh get` / `x.sh`, rồi quay lại đây.
 """
@@ -81,6 +83,56 @@ def body_files(d: pathlib.Path):
     for f in sorted(d.iterdir()):
         if f.is_file() and not f.name.endswith(".headers") and f.name != "requests.log":
             yield f
+
+
+def _api_files(arg):
+    if arg:
+        return [pathlib.Path(arg)]
+    tmp = HOME / "lampac-native/tmp"
+    return sorted(tmp.glob("*.api.json"), key=lambda f: f.stat().st_mtime, reverse=True)
+
+
+def cmd_api(args):
+    files = _api_files(args.file)
+    if not files:
+        say("không thấy *.api.json (chạy netspy.sh trước)")
+        return 1
+
+    for f in files:
+        try:
+            rows = json.loads(read_text(f))
+        except Exception:
+            continue
+        print(f"== {f}  ({len(rows)} endpoint)")
+        for r in rows:
+            if args.sortish and not r.get("sortish"):
+                continue
+            star = ("★" + ",".join(r["sortish"])) if r.get("sortish") else ""
+            keys = ",".join(r.get("keys") or [])
+            body = (r.get("files") or [""])[0]
+            print(f"  {r.get('status') or '':>4} {r['endpoint']:<70} {star:<28} {keys[:70]}"
+                  + (f"  | body:{body}" if body else ""))
+    return 0
+
+
+def cmd_body(args):
+    for f in _api_files(None):
+        try:
+            rows = json.loads(read_text(f))
+        except Exception:
+            continue
+        for r in rows:
+            for rel in r.get("files") or []:
+                if args.substr.lower() not in (r["endpoint"] + " " + rel).lower():
+                    continue
+                path = f.parent / rel
+                if not path.exists():
+                    continue
+                say(f"{r['endpoint']}  ->  {path}")
+                print(read_text(path, args.max))
+                return 0
+    say("không tìm thấy body khớp")
+    return 1
 
 
 def cmd_ls(args):
@@ -423,6 +475,16 @@ def main(argv):
     p.add_argument("--host")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_audit)
+
+    p = sub.add_parser("api", help="endpoint + tham số từ netspy.api.json")
+    p.add_argument("file", nargs="?")
+    p.add_argument("--sortish", action="store_true", help="chỉ endpoint có tham số kiểu sort/filter/tag")
+    p.set_defaults(fn=cmd_api)
+
+    p = sub.add_parser("body", help="in body đã lưu của endpoint khớp substr")
+    p.add_argument("substr")
+    p.add_argument("--max", type=int, default=4000)
+    p.set_defaults(fn=cmd_body)
 
     args = ap.parse_args(argv)
     if not getattr(args, "fn", None):

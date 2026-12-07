@@ -17,6 +17,9 @@ const PW_PKG = process.env.NETSPY_PW_PKG || `${HOME}/lampac-run/.playwright/pack
 const CHROME = process.env.NETSPY_CHROME || `${HOME}/lampac-native/chrome/chrome-run.sh`;
 const PROFILE = process.argv[4] || process.env.NETSPY_PROFILE || `${HOME}/lampac-native/netspy-profile`;
 const OUT = process.env.NETSPY_OUT || `${HOME}/lampac-native/tmp/netspy.json`;
+const BODY_MAX = Number(process.env.NETSPY_BODY_MAX || 250000);   // 1 body toi da
+const TOTAL_MAX = Number(process.env.NETSPY_TOTAL_MAX || 12000000); // tong body luu ra
+const BODY_DIR = OUT + '.d';
 
 const URL_ARG = process.argv[2];
 const WAIT = Math.max(5, Number(process.argv[3] || 20));
@@ -31,6 +34,8 @@ const log = (...a) => console.error('[netspy]', ...a);
   if (!URL_ARG) { console.error('dùng: netspy.js <url> [giây] [profile]'); process.exit(2); }
   fs.mkdirSync(PROFILE, { recursive: true });
   fs.mkdirSync(require('path').dirname(OUT), { recursive: true });
+  fs.mkdirSync(BODY_DIR, { recursive: true });
+  let savedBytes = 0, bodySeq = 0;
 
   const hits = [];
   const push = (o) => { if (hits.length < 400) hits.push(o); };
@@ -41,7 +46,13 @@ const log = (...a) => console.error('[netspy]', ...a);
     viewport: { width: 1280, height: 900 },
     ignoreHTTPSErrors: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
-      '--no-first-run', '--disable-blink-features=AutomationControlled']
+      '--no-first-run', '--disable-blink-features=AutomationControlled',
+      // Giảm RAM (máy chỉ còn ~3G): tắt GPU/software raster, giới hạn renderer,
+      // tắt dịch vụ nền. Đo lại: xem dòng "[x] ... s" và bộ nhớ trước/sau.
+      '--disable-gpu', '--disable-software-rasterizer',
+      '--disable-extensions', '--disable-background-networking', '--disable-sync',
+      '--mute-audio', '--renderer-process-limit=2', '--no-zygote',
+      '--disable-features=Translate,BackForwardCache,MediaRouter']
   });
 
   // NETSPY_COOKIE="a=b; c=d" → tiêm cookie (dùng cookie của module để xem trang member)
@@ -66,7 +77,7 @@ const log = (...a) => console.error('[netspy]', ...a);
     push({
       kind: 'req', t, method: r.method(), url: u,
       referer: h['referer'] || '', cookie: h['cookie'] ? 'yes' : '',
-      body: (r.postData() || '').slice(0, 300)
+      body: (r.postData() || '').slice(0, 2000)
     });
   });
 
@@ -76,17 +87,31 @@ const log = (...a) => console.error('[netspy]', ...a);
     if (!docHtml && r.request().resourceType() === 'document' && r.status() < 400) {
       try { docHtml = (await r.text()).slice(0, 4_000_000); } catch { }
     }
-    if (!(MEDIA.test(u) || APIish.test(u))) return;
+    if (!(MEDIA.test(u) || APIish.test(u) || r.request().resourceType() === 'xhr' || r.request().resourceType() === 'fetch')) return;
     const h = r.headers();
-    let body = '';
+    const ct = h['content-type'] || '';
+    let body = '', bodyFile = null;
     if (MEDIA.test(u)) body = '';                     // media: không đọc body
-    else if ((h['content-type'] || '').match(/json|javascript|text/i)) {
-      try { body = (await r.text()).slice(0, 500); } catch { }
+    else if (ct.match(/json|javascript|text|xml/i)) {
+      try {
+        const full = await r.text();
+        body = full.slice(0, 4000);
+        // Luu NGUYEN body ra file: sort/filter thuong nam trong JSON lon, cat 500 ky tu la mat.
+        if (full.length > 4000 && savedBytes < TOTAL_MAX) {
+          const name = String(++bodySeq).padStart(3, '0') + '-' +
+            (u.replace(/^https?:\/\//, '').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 80)) +
+            (ct.includes('json') ? '.json' : '.txt');
+          bodyFile = require('path').join(BODY_DIR, name);
+          const slice = full.slice(0, BODY_MAX);
+          fs.writeFileSync(bodyFile, slice);
+          savedBytes += slice.length;
+        }
+      } catch { }
     }
     push({
-      kind: 'res', status: r.status(), url: u,
-      ct: h['content-type'] || '', len: h['content-length'] || '',
-      loc: h['location'] || '', body: body.replace(/\s+/g, ' ')
+      kind: 'res', status: r.status(), url: u, method: r.request().method(),
+      ct, len: h['content-length'] || '', loc: h['location'] || '',
+      body: body.replace(/\s+/g, ' '), bodyFile
     });
   });
 
@@ -138,6 +163,34 @@ const log = (...a) => console.error('[netspy]', ...a);
       log((h.status || '') + (h.ct ? ' ' + h.ct : ''), h.url.slice(0, 150));
   }
 
+  // Tóm tắt API: endpoint + tham số query/body (sort/filter/order/tag...).
+  const api = {};
+  for (const h of hits) {
+    if (h.kind !== 'res') continue;
+    let p;
+    try { p = new URL(h.url); } catch { continue; }
+    const key = (h.method || 'GET') + ' ' + p.pathname;
+    if (!api[key]) api[key] = { method: h.method || 'GET', url: p.origin + p.pathname, params: {}, files: [], status: h.status, ct: h.ct };
+    for (const [k, v] of p.searchParams) {
+      if (!api[key].params[k]) api[key].params[k] = [];
+      if (api[key].params[k].length < 4 && !api[key].params[k].includes(v)) api[key].params[k].push(v);
+    }
+    if (h.bodyFile) api[key].files.push(require('path').relative(require('path').dirname(OUT), h.bodyFile));
+  }
+  const SORTISH = /sort|order|filter|tag|cat|genre|order_by|orderby|dir/i;
+  const summary = Object.entries(api).map(([k, v]) => ({
+    endpoint: k, status: v.status, ct: v.ct,
+    keys: Object.keys(v.params),
+    sortish: Object.keys(v.params).filter(x => SORTISH.test(x)),
+    params: v.params, files: v.files.slice(0, 3)
+  })).sort((a, b) => (b.sortish.length - a.sortish.length) || (b.keys.length - a.keys.length));
+
+  for (const x of summary.slice(0, 40)) {
+    if (!x.keys.length && !x.files.length) continue;
+    log('API', x.endpoint, x.sortish.length ? '★' + x.sortish.join(',') : '', x.keys.slice(0, 12).join(','),
+        x.files.length ? '| body:' + x.files[0] : '');
+  }
+  fs.writeFileSync(OUT + '.api.json', JSON.stringify(summary, null, 1));
   fs.writeFileSync(OUT, JSON.stringify({ url: URL_ARG, title, cookies, inlineLinks, domMedia, requests: hits }, null, 1));
   if (process.env.NETSPY_DUMP_HTML) fs.writeFileSync(OUT + '.html', docHtml || '');
   console.log(JSON.stringify({
