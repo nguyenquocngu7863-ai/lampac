@@ -54,9 +54,28 @@ public static class BeeGTo
         return s.Length == 0 ? null : s;
     }
 
-    // ===== URL list: /tag/videos/<slug>?limit=48&offset=(pg-1)*48[&order=views] =====
+    // ===== filter cộng dồn (kiểu Cam4): c = "slug1|slug2|..." =====
+    // Web beeg ghép tag bằng '+' (/Japanese+JapaneseSchoolgirl) -> API
+    // /tag/videos/<a>,<b> = AND (đo: anal,creampie cho kết quả giao).
+    public static List<string> FilterList(string c)
+    {
+        var res = new List<string>(4);
+        if (string.IsNullOrWhiteSpace(c))
+            return res;
+
+        foreach (string part in c.Split('|'))
+        {
+            string slug = Regex.Replace(part.Trim().ToLowerInvariant(), @"[^a-z0-9]", "");
+            if (slug.Length > 0 && !res.Contains(slug))
+                res.Add(slug);
+        }
+
+        return res;
+    }
+
+    // ===== URL list: /tag/videos/<slug>[,<slug2>]?limit=48&offset=(pg-1)*48[&order=views] =====
     // home = slug "index" (do Chrome that: beeg.com/?f=X -> tag/videos/<x-lower>)
-    public static string ListUrl(string search, string c, int pg, string sort)
+    public static string ListUrl(string search, List<string> filters, int pg, string sort)
     {
         string slug;
         if (!string.IsNullOrWhiteSpace(search))
@@ -65,11 +84,13 @@ public static class BeeGTo
             if (slug == null)
                 return null;
         }
+        else if (filters != null && filters.Count > 0)
+        {
+            slug = string.Join(",", filters);
+        }
         else
         {
-            slug = string.IsNullOrWhiteSpace(c) ? "index" : Regex.Replace(c.Trim(), @"[^a-z0-9]", "").ToLowerInvariant();
-            if (slug.Length == 0)
-                slug = "index";
+            slug = "index";
         }
 
         long offset = (long)(pg - 1) * PageSize;
@@ -260,35 +281,68 @@ public static class BeeGTo
         return VideoHost + "/" + path;
     }
 
-    // ===== MENU =====
-    // Dong 1 + 2 dung lai moi request (phu thuoc search/sort/c); base cache.
-    public static List<MenuItem> MenuHead(string host, string search, string sort, string c)
+    // ===== /tag/recommends?type=other|brand|person&slug=index =====
+    // 3 row chip cua trang chu beeg (do Chrome that): moi row 100 muc.
+    // tg_name dang "Big {Tits}" -> bo {} (formatter site lam y nghia in dam).
+    public static List<(string slug, string name)> RecommendsParse(string json)
     {
-        host = host.TrimEnd('/');
-        string root = host + "/beeg";
-        string link(string s)
+        var list = new List<(string, string)>();
+        if (string.IsNullOrEmpty(json))
+            return list;
+
+        JToken top;
+        try { top = JToken.Parse(json); }
+        catch { return list; }
+
+        if (!(top is JArray arr))
+            return list;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tg in arr)
         {
-            string q;
-            if (!string.IsNullOrWhiteSpace(search)) q = "search=" + HttpUtility.UrlEncode(search);
-            else if (!string.IsNullOrWhiteSpace(c)) q = "c=" + HttpUtility.UrlEncode(c);
-            else q = "";
-            if (!string.IsNullOrEmpty(s)) q += (q.Length == 0 ? "" : "&") + "sort=" + s;
-            return q.Length == 0 ? root : root + "?" + q;
+            string slug = tg.Value<string>("tg_slug");
+            string name = tg.Value<string>("tg_name");
+            if (string.IsNullOrWhiteSpace(slug) || string.IsNullOrWhiteSpace(name))
+                continue;
+            if (!seen.Add(slug))
+                continue;
+
+            name = name.Replace("{", "").Replace("}", "").Trim();
+            list.Add((slug.ToLowerInvariant(), name));
         }
 
-        var res = new List<MenuItem>(2)
+        return list;
+    }
+
+    // ===== URL trang SISI tu state (search | filters | sort) =====
+    public static string PageUrl(string host, string search, string sort, List<string> filters)
+    {
+        var q = new List<string>(3);
+        if (!string.IsNullOrWhiteSpace(search))
+            q.Add("search=" + HttpUtility.UrlEncode(search));
+        else if (filters != null && filters.Count > 0)
+            q.Add("c=" + HttpUtility.UrlEncode(string.Join("|", filters)));
+        if (!string.IsNullOrEmpty(sort))
+            q.Add("sort=" + sort);
+        return host.TrimEnd('/') + "/beeg" + (q.Count > 0 ? "?" + string.Join("&", q) : "");
+    }
+
+    // ===== head: Tim kiem + Sap xep + Bo loc (N) =====
+    public static List<MenuItem> MenuHead(string host, string search, string sort, List<string> filters)
+    {
+        var res = new List<MenuItem>(3)
         {
             new MenuItem()
             {
                 title = "Tìm kiếm",
                 search_on = "search_on",
-                playlist_url = root
+                playlist_url = host.TrimEnd('/') + "/beeg"
             }
         };
 
         var sub = new List<MenuItem>(Sorts.Length);
         foreach (var (name, s) in Sorts)
-            sub.Add(new MenuItem(name, link(s)));
+            sub.Add(new MenuItem(name, PageUrl(host, search, s, filters)));
 
         res.Add(new MenuItem()
         {
@@ -297,129 +351,187 @@ public static class BeeGTo
             submenu = sub
         });
 
+        if (filters != null && filters.Count > 0)
+        {
+            res.Add(new MenuItem()
+            {
+                title = $"Bỏ lọc ({filters.Count})",
+                playlist_url = "submenu",
+                submenu = new List<MenuItem>()
+                {
+                    new MenuItem("Xoá tất cả lọc", PageUrl(host, search, sort, new List<string>()))
+                }
+            });
+        }
+
         return res;
     }
 
-    // Hang phim (100 studio) - port tu beeg.yaml NextHUB (chinh la du lieu site);
-    // slug = lowercase, mo duong /tag/videos/<slug> da do tung mau.
-    public static List<MenuItem> Menu(string host)
+    // ===== base: 2 nhom filter bật/tắt (Thể loại / Hãng phim) =====
+    // Bam 1 muc = bat/tat slug do, cac slug khac giu nguyen (AND);
+    // "Tat ca" chi bo cac slug cua nhom nay. Context search -> an nhom filter.
+    public static List<MenuItem> Menu(string host, string search, string sort,
+        List<(string slug, string name)> brands,
+        List<(string slug, string name)> tags,
+        List<string> filters)
     {
-        return new List<MenuItem>()
+        if (!string.IsNullOrWhiteSpace(search))
+            return new List<MenuItem>();
+
+        var sel = filters ?? new List<string>();
+        var selSet = new HashSet<string>(sel, StringComparer.OrdinalIgnoreCase);
+        var menu = new List<MenuItem>();
+
+        void Group(string title, List<(string slug, string name)> chips)
         {
-            new MenuItem()
+            if (chips == null || chips.Count == 0)
+                return;
+
+            var slugs = new HashSet<string>(chips.Select(x => x.slug), StringComparer.OrdinalIgnoreCase);
+            var rest = sel.Where(s => !slugs.Contains(s)).ToList();
+
+            var sub = new List<MenuItem>(chips.Count + 1)
             {
-                title = "Hãng phim",
-                playlist_url = "submenu",
-                submenu = Brands(host)
+                new MenuItem("Tất cả", PageUrl(host, null, sort, rest))
+            };
+
+            var active = new List<string>(2);
+            foreach (var (slug, name) in chips)
+            {
+                bool on = selSet.Contains(slug);
+                if (on)
+                    active.Add(name);
+
+                var next = new List<string>(sel);
+                if (on)
+                    next.RemoveAll(t => string.Equals(t, slug, StringComparison.OrdinalIgnoreCase));
+                else
+                    next.Add(slug);
+
+                sub.Add(new MenuItem((on ? "✓ " : "") + name, PageUrl(host, null, sort, next)));
             }
-        };
+
+            menu.Add(new MenuItem()
+            {
+                title = title + ": " + (active.Count == 0 ? "tất cả" : string.Join(", ", active)),
+                playlist_url = "submenu",
+                submenu = sub
+            });
+        }
+
+        Group("Thể loại", tags);
+        Group("Hãng phim", brands);
+
+        if (menu.Count == 0)
+            Group("Hãng phim", Brands());
+
+        return menu;
     }
 
-    static List<MenuItem> Brands(string host)
-    {
-        string b(string name, string slug) => host.TrimEnd('/') + "/beeg?c=" + slug;
-        return new List<MenuItem>()
+    // fallback tinh (khi /tag/recommends khong tra du lieu) - slug da quet 100/100
+    public static List<(string slug, string name)> Brands()
+    => new List<(string slug, string name)>
         {
-            new("Wow Girls", b("", "wowgirls")),
-            new("Bratty Sis", b("", "brattysis")),
-            new("Family Strokes", b("", "familystrokes")),
-            new("Nubiles Porn", b("", "nubilesporn")),
-            new("Adult Time", b("", "adulttime")),
-            new("Nubile Films", b("", "nubilefilms")),
-            new("Blacked", b("", "blacked")),
-            new("Ultra Films", b("", "ultrafilms")),
-            new("Sis Loves Me", b("", "sislovesme")),
-            new("LetsDoeIt!", b("", "letsdoeit")),
-            new("Tiny 4K", b("", "tiny4k")),
-            new("Vixen", b("", "vixencom")),
-            new("Team Skeet", b("", "teamskeet")),
-            new("My Friend's Hot Mom", b("", "myfriendshotmom")),
-            new("Pure Taboo", b("", "puretaboo")),
-            new("Step Siblings Caught", b("", "stepsiblingscaught")),
-            new("Porn Force", b("", "pornforce")),
-            new("Dorcel Club", b("", "dorcelclub")),
-            new("21 Naturals", b("", "21naturals")),
-            new("Passion HD", b("", "passionhd")),
-            new("Moms Teach Sex", b("", "momsteachsex")),
-            new("MYLF", b("", "mylf")),
-            new("New Sensations", b("", "newsensations")),
-            new("Porn World", b("", "pornworld")),
-            new("Bare Back Studios", b("", "barebackstudios")),
-            new("Teen Fidelity", b("", "teenfidelity")),
-            new("Family XXX", b("", "familyxxx")),
-            new("Tushy", b("", "tushy")),
-            new("NF Busty", b("", "nfbusty")),
-            new("My Family Pies", b("", "myfamilypies")),
-            new("Cum 4K", b("", "cum4k")),
-            new("Exploited College Girls", b("", "exploitedcollegegirls")),
-            new("Hot Wife XXX", b("", "hotwifexxx")),
-            new("Porn Fidelity", b("", "pornfidelity")),
-            new("Net Video Girls", b("", "nvg")),
-            new("White Boxxx", b("", "whiteboxxx")),
-            new("Deeper", b("", "deeperofficial")),
-            new("Bellesa Plus", b("", "bellesaplus")),
-            new("Perv Mom", b("", "pervmom")),
-            new("My Pervy Family", b("", "mypervyfamily")),
-            new("Exxxtra Small", b("", "exxxtrasmall")),
-            new("Pure Mature", b("", "puremature")),
-            new("Hegre", b("", "hegre")),
-            new("Caribbeancom", b("", "caribbeancom")),
-            new("21 Sextury", b("", "21sextury")),
-            new("Dad Crush", b("", "dadcrush")),
-            new("BFFs", b("", "bffs")),
-            new("Tonight's Girlfriend", b("", "tonightsgirlfriend")),
-            new("Daughter Swap", b("", "daughterswap")),
-            new("Sex Art", b("", "sexart")),
-            new("Jav HD", b("", "javhd")),
-            new("FreeUse", b("", "freeuse")),
-            new("Shop Lyfter", b("", "shoplyfter")),
-            new("Joy Mii", b("", "joymii")),
-            new("My Sister's Hot Friend", b("", "mysistershotfriend")),
-            new("Massage Girls 18", b("", "massagegirls18")),
-            new("StasyQ", b("", "stasyq")),
-            new("Princess Cum", b("", "princesscum")),
-            new("Club Sweethearts", b("", "clubsweethearts")),
-            new("Blacked Raw", b("", "blackedraw")),
-            new("Girl Cum", b("", "girlcumofficial")),
-            new("Lubed (Com)", b("", "lubedcom")),
-            new("Life Selector", b("", "lifeselector")),
-            new("Teen Mega World", b("", "teenmegaworld")),
-            new("VIP 4K", b("", "vip4k")),
-            new("Backroom Casting Couch", b("", "backroomcastingcouch")),
-            new("POVD", b("", "povd")),
-            new("ATK Girlfriends", b("", "atkgirlfriends")),
-            new("Spy Fam", b("", "spyfam")),
-            new("Lust Cinema", b("", "lustcinema")),
-            new("Exotic 4K", b("", "exotic4k")),
-            new("Nuru Massage", b("", "nurumassage")),
-            new("FreeUse Fantasy", b("", "freeusefantasy")),
-            new("Vixen Plus", b("", "vixenplus")),
-            new("X Art", b("", "xart")),
-            new("Evil Angel", b("", "evilangel")),
-            new("Erotica X", b("", "eroticax")),
-            new("Casting Couch X", b("", "castingcouchx")),
-            new("Luxure", b("", "luxure")),
-            new("Tushy Raw", b("", "tushyraw")),
-            new("My First Sex Teacher", b("", "myfirstsexteacher")),
-            new("Teens Love Anal", b("", "teensloveanal")),
-            new("Girls Way", b("", "girlsway")),
-            new("Naughty Office", b("", "naughtyoffice")),
-            new("Fit 18", b("", "fit18")),
-            new("Private (Com)", b("", "privatecom")),
-            new("Met Art X", b("", "metartx")),
-            new("Holed", b("", "holed")),
-            new("Mommy's Boy (Official)", b("", "mommysboyofficial")),
-            new("Casting Couch HD", b("", "castingcouchhd")),
-            new("Teen Erotica", b("", "teenerotica")),
-            new("Property Sex", b("", "propertysex")),
-            new("Her Limit", b("", "herlimit")),
-            new("Mommy's Girl (Com)", b("", "mommysgirlcom")),
-            new("Cam Soda", b("", "camsoda")),
-            new("Helpless Teens", b("", "helplessteens")),
-            new("A Girl Knows", b("", "agirlknows")),
-            new("Transfixed", b("", "transfixed")),
-            new("JAV Hub", b("", "javhub")),
-            new("Viv Thomas", b("", "vivthomas"))
+                        ("Wow Girls", "wowgirls"),
+                        ("Bratty Sis", "brattysis"),
+                        ("Family Strokes", "familystrokes"),
+                        ("Nubiles Porn", "nubilesporn"),
+                        ("Adult Time", "adulttime"),
+                        ("Nubile Films", "nubilefilms"),
+                        ("Blacked", "blacked"),
+                        ("Ultra Films", "ultrafilms"),
+                        ("Sis Loves Me", "sislovesme"),
+                        ("LetsDoeIt!", "letsdoeit"),
+                        ("Tiny 4K", "tiny4k"),
+                        ("Vixen", "vixencom"),
+                        ("Team Skeet", "teamskeet"),
+                        ("My Friend's Hot Mom", "myfriendshotmom"),
+                        ("Pure Taboo", "puretaboo"),
+                        ("Step Siblings Caught", "stepsiblingscaught"),
+                        ("Porn Force", "pornforce"),
+                        ("Dorcel Club", "dorcelclub"),
+                        ("21 Naturals", "21naturals"),
+                        ("Passion HD", "passionhd"),
+                        ("Moms Teach Sex", "momsteachsex"),
+                        ("MYLF", "mylf"),
+                        ("New Sensations", "newsensations"),
+                        ("Porn World", "pornworld"),
+                        ("Bare Back Studios", "barebackstudios"),
+                        ("Teen Fidelity", "teenfidelity"),
+                        ("Family XXX", "familyxxx"),
+                        ("Tushy", "tushy"),
+                        ("NF Busty", "nfbusty"),
+                        ("My Family Pies", "myfamilypies"),
+                        ("Cum 4K", "cum4k"),
+                        ("Exploited College Girls", "exploitedcollegegirls"),
+                        ("Hot Wife XXX", "hotwifexxx"),
+                        ("Porn Fidelity", "pornfidelity"),
+                        ("Net Video Girls", "nvg"),
+                        ("White Boxxx", "whiteboxxx"),
+                        ("Deeper", "deeperofficial"),
+                        ("Bellesa Plus", "bellesaplus"),
+                        ("Perv Mom", "pervmom"),
+                        ("My Pervy Family", "mypervyfamily"),
+                        ("Exxxtra Small", "exxxtrasmall"),
+                        ("Pure Mature", "puremature"),
+                        ("Hegre", "hegre"),
+                        ("Caribbeancom", "caribbeancom"),
+                        ("21 Sextury", "21sextury"),
+                        ("Dad Crush", "dadcrush"),
+                        ("BFFs", "bffs"),
+                        ("Tonight's Girlfriend", "tonightsgirlfriend"),
+                        ("Daughter Swap", "daughterswap"),
+                        ("Sex Art", "sexart"),
+                        ("Jav HD", "javhd"),
+                        ("FreeUse", "freeuse"),
+                        ("Shop Lyfter", "shoplyfter"),
+                        ("Joy Mii", "joymii"),
+                        ("My Sister's Hot Friend", "mysistershotfriend"),
+                        ("Massage Girls 18", "massagegirls18"),
+                        ("StasyQ", "stasyq"),
+                        ("Princess Cum", "princesscum"),
+                        ("Club Sweethearts", "clubsweethearts"),
+                        ("Blacked Raw", "blackedraw"),
+                        ("Girl Cum", "girlcumofficial"),
+                        ("Lubed (Com)", "lubedcom"),
+                        ("Life Selector", "lifeselector"),
+                        ("Teen Mega World", "teenmegaworld"),
+                        ("VIP 4K", "vip4k"),
+                        ("Backroom Casting Couch", "backroomcastingcouch"),
+                        ("POVD", "povd"),
+                        ("ATK Girlfriends", "atkgirlfriends"),
+                        ("Spy Fam", "spyfam"),
+                        ("Lust Cinema", "lustcinema"),
+                        ("Exotic 4K", "exotic4k"),
+                        ("Nuru Massage", "nurumassage"),
+                        ("FreeUse Fantasy", "freeusefantasy"),
+                        ("Vixen Plus", "vixenplus"),
+                        ("X Art", "xart"),
+                        ("Evil Angel", "evilangel"),
+                        ("Erotica X", "eroticax"),
+                        ("Casting Couch X", "castingcouchx"),
+                        ("Luxure", "luxure"),
+                        ("Tushy Raw", "tushyraw"),
+                        ("My First Sex Teacher", "myfirstsexteacher"),
+                        ("Teens Love Anal", "teensloveanal"),
+                        ("Girls Way", "girlsway"),
+                        ("Naughty Office", "naughtyoffice"),
+                        ("Fit 18", "fit18"),
+                        ("Private (Com)", "privatecom"),
+                        ("Met Art X", "metartx"),
+                        ("Holed", "holed"),
+                        ("Mommy's Boy (Official)", "mommysboyofficial"),
+                        ("Casting Couch HD", "castingcouchhd"),
+                        ("Teen Erotica", "teenerotica"),
+                        ("Property Sex", "propertysex"),
+                        ("Her Limit", "herlimit"),
+                        ("Mommy's Girl (Com)", "mommysgirlcom"),
+                        ("Cam Soda", "camsoda"),
+                        ("Helpless Teens", "helplessteens"),
+                        ("A Girl Knows", "agirlknows"),
+                        ("Transfixed", "transfixed"),
+                        ("JAV Hub", "javhub"),
+            ("Viv Thomas", "vivthomas")
         };
-    }
+
 }

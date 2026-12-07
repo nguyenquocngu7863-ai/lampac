@@ -32,9 +32,13 @@ public class BeeGController : BaseSisiController
         // whitelist ["created","views"] do truc tiep tu API (2026-12-07)
         sort = BeeGTo.ClampSort(sort);
 
-        var cache = await InvokeCacheResult(ipkey($"beeg:{search}:{c}:{sort}:{pg}"), 10, jsonContext.ListPlaylistItem, async e =>
+        // filter cộng dồn: c = "slug1|slug2" -> AND qua API (kiểu Cam4)
+        var filters = BeeGTo.FilterList(c);
+        string filterKey = string.Join("|", filters);
+
+        var cache = await InvokeCacheResult(ipkey($"beeg:{search}:{filterKey}:{sort}:{pg}"), 10, jsonContext.ListPlaylistItem, async e =>
         {
-            string url = BeeGTo.ListUrl(search, c, pg, sort);
+            string url = BeeGTo.ListUrl(search, filters, pg, sort);
             if (url == null)
                 return e.Success(new List<PlaylistItem>()); // search slug hoa ra rong
 
@@ -52,7 +56,7 @@ public class BeeGController : BaseSisiController
             // chi Fail khi API that su tra loi loi (json != null nhung parse ra 0 o trang 1)
             if (playlists.Count == 0)
             {
-                if (pg > 1 || !string.IsNullOrWhiteSpace(search) || !string.IsNullOrWhiteSpace(c))
+                if (pg > 1 || !string.IsNullOrWhiteSpace(search) || filters.Count > 0)
                     return e.Success(new List<PlaylistItem>());
                 return e.Fail("playlists", refresh_proxy: true);
             }
@@ -63,12 +67,35 @@ public class BeeGController : BaseSisiController
         if (rch?.enable == true)
             StatiCacheDisabled = true;
 
-        // dong 1 (Tim kiem) + dong 2 (Sap xep) phu thuoc search/sort/c -> dung
-        // lai moi request; base (hang phim) la du lieu tinh.
-        var menu = BeeGTo.MenuHead(host, search, sort, c);
-        menu.AddRange(BeeGTo.Menu(host));
+        // dong 1-3 phu thuoc search/sort/filters -> dung lai moi request (chi dung
+        // du lieu taxonomy da cache, khong fetch them); taxonomy lay 1 lan, cache 6h.
+        var (brands, tags) = await TaxonomyAsync();
+        var menu = BeeGTo.MenuHead(host, search, sort, filters);
+        menu.AddRange(BeeGTo.Menu(host, search, sort, brands, tags, filters));
 
         return PlaylistResult(cache, menu);
+    }
+
+    // 2 row chip cua trang chu beeg: /tag/recommends?type=other|brand&slug=index
+    // (moi row 100 muc, do Chrome that). Cache 6h; fallback = Brands() tinh.
+    async Task<(List<(string slug, string name)> brands, List<(string slug, string name)> tags)> TaxonomyAsync()
+    {
+        string key = ipkey("beeg:taxonomy");
+        if (hybridCache.TryGetValue(key, out (List<(string slug, string name)>, List<(string slug, string name)>) hit)
+            && hit.Item1 != null && hit.Item1.Count > 0)
+            return (hit.Item1, hit.Item2);
+
+        var tBrands = FetchApiAsync($"{BeeGTo.ApiHost}/tag/recommends?type=brand&slug=index");
+        var tTags = FetchApiAsync($"{BeeGTo.ApiHost}/tag/recommends?type=other&slug=index");
+        await Task.WhenAll(tBrands, tTags);
+
+        var brands = BeeGTo.RecommendsParse(tBrands.Result);
+        var tags = BeeGTo.RecommendsParse(tTags.Result);
+
+        if (brands.Count > 0 || tags.Count > 0)
+            hybridCache.Set(key, (brands, tags), cacheTime(360));
+
+        return (brands, tags);
     }
 
     [HttpGet, Staticache(manually: true)]

@@ -15,6 +15,13 @@ externulls (đã đo bằng Chrome thật qua `x.sh`, 2026-12-07).
 
 ## SORT / FILTER / PAGINATION (đo 2026-12-07)
 
+- **Filter cộng dồn (kiểu Cam4)**: `?c=slug1|slug2|...` → API `/tag/videos/<a>,<b>` = **AND**
+  (đo: 3 tag `japanese,school,bigtits` = 2 item; OR thì trang 1 sẽ trùng tag đơn — thực tế
+  0 overlap). Web beeg ghép bằng `+` (`/Japanese+JapaneseSchoolgirl`) — cùng ngữ nghĩa.
+  Menu: bật/tắt `✓` từng slug trong nhóm **Thể loại** / **Hãng phim** (mỗi nhóm 100 mục từ
+  `/tag/recommends?type=other|brand&slug=index`), "Tất cả" chỉ bỏ nhóm đó, "Bỏ lọc (N)" xoá hết.
+  Search context ẩn 2 nhóm filter (search là 1 slug riêng, không trộn).
+
 - **Sort**: query `order=` — API trả whitelist **chính thức** `["created","views"]`
   (giá trị khác → 400 `error.bad_request`).
   - `created` = mới nhất (mặc định, trùng hash list không-param)
@@ -49,8 +56,11 @@ Poster = `thumbs.externulls.com/videos/<id>/<fc_thumbs[cuối]>.webp?size=320x18
 ## Menu
 
 - Dòng 1: Tìm kiếm · Dòng 2: Sắp xếp (Mới nhất / Xem nhiều) — mọi context đều sort được
-- Dòng 3: **Hãng phim** — 100 studio port từ beeg.yaml; đã quét cả 100 slug
-  (2 slug chết sửa: `MYLF`→`mylf`, `FreeUse MILF`→`FreeUse`/`freeuse`)
+- Dòng 3 (khi có filter): Bỏ lọc (N)
+- Dòng 4+: **Thể loại** + **Hãng phim** — động từ `/tag/recommends` (100 mục/nhóm, cache 6h,
+  fallback tĩnh khi API hỏng); toggle cộng dồn AND. Không có row Diễn viên (user bỏ — chip
+  diễn viên trong popup vẫn mở tag thường). Slug đã quét 100/100 (sửa `MYLF`→`mylf`,
+  `FreeUse MILF`→`FreeUse`/`freeuse` — mục tĩnh fallback).
 
 ## Popup long-press (`/beeg/genres?uri=`)
 
