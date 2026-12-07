@@ -39,6 +39,10 @@ public class CamSodaController : BaseSisiController
 
         if (pg < 1) pg = 1;
 
+        // trang tag cua camsoda khong nhan ?p (do: 404) -> chi trang 1
+        if (safePath != null && pg > 1)
+            return Json(new { count = 0, total_pages = 1, menu = Menu(gender, cat, srt), list = new List<PlaylistItem>() });
+
     rhubFallback:
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
             $"camsoda:list:{gender}:{cat}:{srt}:{safePath}:{pg}", 5, async e =>
@@ -47,6 +51,10 @@ public class CamSodaController : BaseSisiController
             int total = 0;
 
             string url = safePath != null ? init.host + safePath : CamSodaTo.ListUrl(init.host, gender, cat, srt, pg);
+
+            // trang tag cua camsoda khong nhan ?p (do: 404) -> chi trang 1
+            if (safePath != null && pg > 1)
+                return e.Success((new List<PlaylistItem>(), 1));
 
             string html = null;
             await httpHydra.GetSpan(url, span => html = span.ToString());
@@ -62,7 +70,7 @@ public class CamSodaController : BaseSisiController
             if (playlists == null || playlists.Count == 0)
                 return pg > 1 ? e.Success((new List<PlaylistItem>(), 1)) : e.Fail("playlists", refresh_proxy: true);
 
-            int total_pages = total > 0 ? Math.Max(1, (int)Math.Ceiling(total / 98.0)) : pg;
+            int total_pages = safePath != null ? 1 : (total > 0 ? Math.Max(1, (int)Math.Ceiling(total / 98.0)) : pg);
             return e.Success((playlists, total_pages));
         });
 
