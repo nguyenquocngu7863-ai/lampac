@@ -1,11 +1,13 @@
 ---
 name: lampac-smoke
 description: >-
-  Verify một route video Lampac "phát được thật" chứ không chỉ HTTP 200 — dùng `~/lampac-native/play.sh`
-  (khối SMOKE tự chạy với URL Lampac: ffprobe đọc codec, ffmpeg decode 5s đầu + 5s cuối, đếm segment
-  qua /proxy/, kiểm AES key 16 byte, đo cold/warm). Trả PASS (~90%) / PHÁT ĐƯỢC (cảnh báo) / FAIL kèm
-  lý do và URL lỗi đầu tiên. Dùng khi cần biết module mới có phát được không, khi curl 200 nhưng app
-  báo manifestLoadError/đen màn, khi sửa player/resolve, hoặc trước khi bàn giao module.
+  Verify một module Lampac "phát được thật" chứ không chỉ HTTP 200 — bước chính là `splay <alias>`
+  (`~/lampac-native/sisi-play.sh`): mở đúng link SISI trong Chrome thật, lấy `qualitys` từ
+  `/<alias>/vidosik?json=true` rồi gọi `Lampa.Player.play` — chính đường app đi — và đọc
+  `readyState/currentTime/error` của thẻ video, chụp ảnh player. `play.sh` chỉ còn là kiểm tra
+  phía server (ffprobe/ffmpeg/segment/key/cold-warm) để khoanh tầng lỗi. Dùng khi cần biết module
+  mới có phát được không, khi curl 200 nhưng app báo manifestLoadError/đen màn, khi sửa
+  player/resolve, hoặc trước khi bàn giao module.
   Hợp đồng popup nằm ở lampac-popup; phân tầng lỗi ở lampac-debug; deploy ở lampac-build.
 compatibility: opencode
 metadata:
@@ -18,12 +20,40 @@ metadata:
 
 ## 0. Luật cứng
 
+**Thời gian: `play.sh`/mọi smoke test phải xong trong ≤ 60 giây.** Wifi giờ nhanh — quá
+60 s là **lỗi (treo/timeout) cần sửa**, không phải "chờ thêm": cấm `sleep`, cấm chạy lại
+5 lần, cấm nâng timeout để "chắc ăn". FAIL thì đọc `fails[]`/`first_error` rồi sửa.
+
 **`curl` 200 KHÔNG có nghĩa app phát được.** curl chỉ mở hop đầu: không đi tiếp variant →
 media playlist, không fetch segment qua `/proxy/`, không đọc `EXT-X-KEY`/`EXT-X-MAP`, không
 giải mã. Vì vậy mọi kết luận "stream OK" phải có **khối SMOKE = PASS** (hoặc nói rõ WARN gì).
 
-Tool: `~/lampac-native/play.sh` (nguồn: `~/lampac-native/play.py`). Nó chạy **đúng chuỗi player**:
+## 0b. Bước chính: `splay <alias>` — player của app có decode được không
+
+`~/lampac-native/sisi-play.sh` (shim `splay`, nguồn repo `termux-sisi-play.{sh,js}`). Nó đi **đúng
+đường app đi** khi user bấm Enter vào card SISI:
+
+1. mở `/?url=<host>/<alias>&component=sisi_view_lampac&page=1` trong Chrome thật (Xvnc);
+2. `GET /<alias>` → `GET /<alias>/vidosik?json=true` → lấy `qualitys` thật;
+3. gọi `Lampa.Player.play({url, quality})` (đúng cái plugin gọi), đợi 10 s;
+4. đọc `<video>`: `readyState`, `currentTime`, `duration`, `error`, chụp ảnh player.
+
+```bash
+splay sxyprn                     # -> PLAYER DECODE DUOC | FAIL, exit 0/1
+splay pornk ~/lampac-native/tmp/pornk.png
+```
+
+Kết luận nó in ra chỉ là **kỹ thuật**: `readyState >= 2` + `currentTime` chạy + `error == null`.
+Đây là mức cao nhất agent tự đo được; **"phát được" trên máy user vẫn phải do user xác nhận**
+(nhiều khi player web decode được mà ExoPlayer trên box vẫn chết vì codec/CORS).
+
+Ảnh `~/lampac-native/tmp/player-<alias>.png` dùng để soi màn hình trắng/đen/lỗi bằng vision.
+
+## 0c. Bước phụ: `play.sh` — kiểm tra phía server (khoanh tầng lỗi)
+
+Tool: `~/lampac-native/play.sh` (nguồn: `~/lampac-native/play.py`). Nó chạy chuỗi server:
 `ffprobe` đọc playlist + codec, `ffmpeg` decode 5s đầu và 5s cuối — qua **chính route cần kiểm tra**.
+Dùng khi `splay` FAIL để biết lỗi ở route/resolve/segment/key hay ở client.
 
 ```bash
 # route Lampac -> TỰ chạy SMOKE (không cần cờ)
@@ -112,8 +142,10 @@ done
 # 4) popup (nếu có) — xem skill lampac-popup §6
 
 # 5) PHÁT ĐƯỢC THẬT — bắt buộc
+splay <alias>; echo "exit=$?"                       # -> PLAYER DECODE DUOC, exit 0
+#    FAIL -> khoanh tầng bằng play.sh trên route vidosik trả về:
 U=$(curl -s 'http://127.0.0.1:9118/<mod>/vidosik?uri=<uri>' | python3 -c "import sys,json;d=json.load(sys.stdin);print(list(d.values())[0])")
-~/lampac-native/play.sh "$U"; echo "exit=$?"        # → cần thấy SMOKE = PASS, exit 0
+~/lampac-native/play.sh "$U"; echo "exit=$?"        # -> đọc SMOKE fails/warns
 ```
 
 `video.mp4` cũng phải smoke: kiểm luôn **Range** cho seek:
@@ -142,8 +174,10 @@ resolve và lúc warm, cuối cùng vẫn phải **bấm thử trên app**. Nói
 
 ## 8. Bàn giao
 
-- Dán khối SMOKE (level + fails/warns) + exit code, kèm route đã đo.
-- Nếu repo có `todo.md` (hàng đợi module chưa làm popup/verify): tick mục tương ứng khi SMOKE = PASS.
+- Dán kết quả `splay` (`qualitys` + `video` JSON + dòng kết luận + exit code) và ảnh player nếu có.
+- Nói đúng mức: `PLAYER DECODE DUOC` ≠ user xác nhận. Chỉ ghi "phát được" khi user nói vậy.
+- Nếu FAIL, dán thêm SMOKE của `play.sh` (level + fails/warns) để chỉ rõ tầng lỗi.
+- Nếu repo có `todo.md` (hàng đợi module chưa làm popup/verify): tick mục tương ứng khi đã có xác nhận.
 - Trước khi kết thúc: dọn rác build (skill `lampac-cleanup` §2).
 
 ## 9. Skill liên quan

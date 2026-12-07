@@ -78,6 +78,7 @@ Không có `plain`/`play` → hiện dạng `Tên nhóm: Tiêu đề`.
 
 ## 3. LUẬT KỸ THUẬT
 
+- **Test popup ≤ 60 giây/phim** (wifi nhanh): quá 60 s = lỗi cần sửa, không `sleep`/retry chờ.
 - **Chỉ 1 fetch detail**, parse chip từ HTML đã tải (đừng fetch lại trang cho từng nhóm).
 - **Kiểm tra host** trước khi fetch: `uri` phải thuộc host của site, nếu không → trả rỗng (chống SSRF).
 - **Cache 360 phút** theo `ipkey($"<mod>:info:{uri}")`, lưu cả `(chips, related)` một cục.

@@ -28,6 +28,13 @@ Cloudflare, hoặc treo tới timeout — trong khi `curl_cffi` bắn cùng URL 
 `curl` fail **không** chứng minh site chặn IP, **không** chứng minh code sai.
 Spam `curl` vào site còn bị siết (VH 7mmtv phải chờ nhả).
 
+## LUẬT 60 GIÂY (chốt 2026-11-30)
+
+Wifi giờ nhanh: **mọi test/verify/đo phải xong trong ≤ 60 giây**. Quá 60 s mà chưa ra kết
+quả = **lỗi cần sửa**, không phải "chờ thêm": cấm `sleep 30/60`, cấm retry 3–10 lần, cấm
+nâng timeout/ngân sách để "chắc ăn". Hết 60 s thì dừng, đổi đường đo, hoặc báo user test trực tiếp.
+
+
 ## Khi nào dùng
 
 Skill này là **phương pháp**, không phải kiến thức site:

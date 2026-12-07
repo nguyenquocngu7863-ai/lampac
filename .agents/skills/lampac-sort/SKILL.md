@@ -83,6 +83,8 @@ dòng 4  Thể loại · Hãng · Tags     taxonomy (cache 1 lần, không phụ
 
 ## LUẬT 3 — Bắt buộc ĐO trước khi viết dòng 2 (4 bước)
 
+**Mỗi lần đo ≤ 60 giây** (wifi nhanh): hết 60 s chưa ra `total` + sequence = lỗi, dừng đo
+lại nhiều lần; đổi tham số/đường đo hoặc báo user.
 Bước 0 — **đọc JS bundle của site** để lấy ứng viên (`sort`, `order`, `order_by`,
 `direction`, `sort_by`, tab/listing mode). Bundle có chữ `sort` **không** chứng minh
 site có sort (rất nhiều match là CSS `transition-duration`, `sort()` của JS).

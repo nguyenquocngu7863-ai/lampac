@@ -32,8 +32,17 @@ metadata:
    (hoặc `.mp4`) rồi mới mang công thức sang C#.
 4. **Curl lại chỉ khi**: file thiếu field, cookie/token hết hạn, hoặc cần xác minh 1 giả
    thuyết cụ thể. Mỗi lần curl lại phải nói rõ "thiếu gì".
-5. **Không build dotnet cho module mới.** Core tự compile từ source lúc start
+5. **Test ≤ 60 giây**: wifi nhanh, mọi lần chạy/verify quá 60 s = lỗi (treo) — dừng, sửa
+   hoặc báo user; không `sleep` dài, không retry nhiều lần.
+6. **Không build dotnet cho module mới.** Core tự compile từ source lúc start
    (`check.sh` → copy → restart). proot chỉ dùng khi sửa `Core/`, `Shared/`, `.csproj`.
+7. **Strip `data:image/...;base64,...` trước khi in HTML/JSON ra output.** opencode v2 tự đổi
+   chuỗi đó thành image part; placeholder lazy-load (`class="thumb lazy-load"`, `data-src`,
+   `srcset`) thường **cụt** → provider trả `image_unscreenable` và **session chết vĩnh viễn**
+   (ảnh hỏng replay mỗi lượt). Luôn lọc khi dump:
+   `sed -E 's#data:image/[a-z+]+;base64,[A-Za-z0-9+/=]+#<IMG_STRIPPED>#g'`
+   hoặc Python `re.sub(r'data:image/[a-z+]+;base64,[A-Za-z0-9+/=]*', '<IMG_STRIPPED>', html)`.
+   Khi grep thẻ `<img>` chỉ lấy `src`/`data-src` URL http(s), đừng in nguyên thẻ.
 
 ## 1. Chế độ SIÊU TỐC (site dễ nhằn — HTML tĩnh, player lộ link)
 

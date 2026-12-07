@@ -21,6 +21,23 @@ file `Modules/Adult/Javtiful/*` **trong repo** để lấy cấu trúc, còn req
 `SupJav` (supjav.*) đang **PAUSED** — Cloudflare chặn toàn site: không probe, không test, không
 "thử lại xem".
 
+## LUẬT CỨNG: KHÔNG dùng `curl` thường (trừ khi hết cách)
+
+Mặc định cho MỌI request ra site thật: **`curl_cffi`** `impersonate="chrome124"`.
+`curl` thường chỉ hợp lệ khi: URL là `127.0.0.1`/`localhost`, đo hạ tầng thuần
+(DNS / TCP / `ss` / proxy), hoặc **đã hết cách**.
+
+```python
+from curl_cffi import requests
+s = requests.Session(impersonate="chrome124")
+r = s.get(url, headers={"User-Agent": UA, "Referer": REF}, timeout=30)
+```
+
+Lý do (7mmtv.sx, 2026-10-17): `curl` thường trả `http=000 size=0`, HTML challenge
+Cloudflare, hoặc treo tới timeout — trong khi `curl_cffi` bắn cùng URL trả HTTP 200.
+`curl` fail **không** chứng minh site chặn IP, **không** chứng minh code sai.
+Spam `curl` vào site còn bị siết (VH 7mmtv phải chờ nhả).
+
 ## LUẬT 1 — SORT / FILTER / PHÂN TRANG: LÀM ĐỦ NGAY LẦN ĐẦU (user chốt 2026-12-07)
 
 User đã phải nhắc nhiều lần vì agent "quên" sort/filter tới lần sửa thứ 2-3. Từ nay, **trước khi
@@ -39,22 +56,12 @@ viết dòng code module đầu tiên**, phải trả lời được và ghi l�
 Chỉ khi 4 câu trên có bằng chứng (URL + số đo) mới được viết module. Trong README phải có mục
 "SORT / FILTER / PAGINATION" ghi đúng các URL và giới hạn đã đo. Thiếu mục này = module chưa xong.
 
-## LUẬT CỨNG: KHÔNG dùng `curl` thường (trừ khi hết cách)
+## LUẬT 60 GIÂY (chốt 2026-11-30)
 
-Mặc định cho MỌI request ra site thật: **`curl_cffi`** `impersonate="chrome124"`.
-`curl` thường chỉ hợp lệ khi: URL là `127.0.0.1`/`localhost`, đo hạ tầng thuần
-(DNS / TCP / `ss` / proxy), hoặc **đã hết cách**.
+Wifi giờ nhanh: **mọi test/verify/đo phải xong trong ≤ 60 giây**. Quá 60 s mà chưa ra kết
+quả = **lỗi cần sửa**, không phải "chờ thêm": cấm `sleep 30/60`, cấm retry 3–10 lần, cấm
+nâng timeout/ngân sách để "chắc ăn". Hết 60 s thì dừng, đổi đường đo, hoặc báo user test trực tiếp.
 
-```python
-from curl_cffi import requests
-s = requests.Session(impersonate="chrome124")
-r = s.get(url, headers={"User-Agent": UA, "Referer": REF}, timeout=30)
-```
-
-Lý do (7mmtv.sx, 2026-10-17): `curl` thường trả `http=000 size=0`, HTML challenge
-Cloudflare, hoặc treo tới timeout — trong khi `curl_cffi` bắn cùng URL trả HTTP 200.
-`curl` fail **không** chứng minh site chặn IP, **không** chứng minh code sai.
-Spam `curl` vào site còn bị siết (VH 7mmtv phải chờ nhả).
 
 
 > **Trước khi gọi site lần 2:** nếu stream bị mã hoá/obfuscate, nạp skill `lampac-decode-offline`.
@@ -165,6 +172,8 @@ Checklist format (copy nguyên xi):
    `search`, chỉ đổi `sort`), dòng 3 nhóm list toàn cục (nếu có),
    từ dòng 4 taxonomy (tags/genre/category).
    **Không có mục root nào không `submenu`** — bấm sẽ chết (mục 9c).
+   Mục root duy nhất được phép: `Tìm kiếm` (`search_on`); mọi mục điều hướng
+   (kể cả "Mới nhất"/"Phim mới") phải nằm trong một submenu nhóm.
    → **Sort: đọc skill `lampac-sort`** — phải ĐO (`total` + sequence) trước khi
    viết dòng 2; `total` đổi = filter (xuống dòng 3), tham số bị bỏ qua = site
    không có sort ⇒ **bỏ hẳn dòng 2** (không làm còn hơn làm sai).
@@ -184,6 +193,25 @@ Checklist format (copy nguyên xi):
 8. **Taxonomy lấy từ trang index site** (`/categories/`, `/tags/`), không hardcode,
    **cap ~130 mục** — ⚠️ SAI, đã bỏ: user chốt **lấy hết rồi chia nhỏ ≤ 300/submenu**
    (mục 9a). Cache 720 phút, có fallback tĩnh + ngân sách thời gian.
+9. **ĐO từng mục menu trước khi giao** (đừng chỉ test trang 1): chạy
+   `~/lampac-clean/termux-menu-audit.sh <alias>` — script duyệt **toàn bộ** menu
+   (đệ quy submenu), in `status / số item / tên item đầu` từng mục, kiểm cả
+   chống lặp trang 1 vs 2, exit 1 nếu có mục rỗng/lỗi. Mục 0 item/503 ⇒ **bỏ khỏi
+   menu** (site có thể trả trang rỗng cho category không có phim). SexPhim 2026-12-06:
+   38 mục khai báo, 4 mục rỗng (site chỉ in widget "top phim tuần"), 1 mục trùng tên
+   `the-loai/phim-sex-trung-quoc` vs `quoc-gia/trung-quoc` → còn 34 mục PASS.
+   Gói đầy đủ trước khi giao: `termux-module-test.sh <alias> --full`
+   (list · pagination · search · category · popup · vidosik · manifest · menu audit),
+   sau đó mới `sisi-play.sh <alias>` cho player thật.
+10. **Sort hay filter?** Trước khi thêm dòng "Sắp xếp": tab kiểu `Hôm nay/Tuần/Tháng/Tất cả`
+    (`data-sx-tab=d1|d7|d30`) là **filter**, không có URL riêng ⇒ không lên menu; site không có
+    tham số `sort/order` ⇒ **bỏ hẳn dòng 2** (đừng bịa sort). Tag không có trang index
+    (`/tu-khoa/` 404) ⇒ không dựng submenu "Thẻ", để tag trong popup chip.
+10. **Một site có thể có 2 template card khác nhau** cho list: SexPhim dùng
+    `a.m-block.movie-item` ở home/`phim-moi` nhưng category khác lại in
+    `a.list-top-movie-link` (ul#list-top-film-week) ⇒ parser phải thử layout 1,
+    rỗng mới fallback layout 2. Kiểm bằng: card primary đếm được = 0 nhưng trang
+    200 ⇒ soi class card thật, đừng kết luận site hỏng.
 9. **Debug module** bằng ghi file (`System.IO.File.AppendAllText`, vì `File` bị
    shadow) — `Console.WriteLine` không vào `~/lampac-native/lampac-native.log` (mục 14e, 9f).
 
@@ -398,7 +426,7 @@ chạy thật. Thiếu mục nào cũng là chưa xong — kể cả khi `check.
 | 2 | **Genre / category / tag** | menu có taxonomy vét được (gồm cả mục chỉ có trong `<select>`/dropdown); mỗi chip mở ra list **có item** |
 | 3 | **Sort** (nếu site có) | bảng sort đo ở **từng context**: home · category · tag · search. Site không có sort → ghi rõ "site không có sort" vào README, đừng bỏ lặng |
 | 4 | **Popup long-press** | `/<mod>/genres?uri=` → `{items, groups}` có nhóm thể loại/thẻ (nhóm rỗng bị bỏ) + "Liên quan"; `?rel=` trả list, `total_pages: 1`, `pg=2` **rỗng**; `uri` rác + host lạ → shape rỗng HTTP 200 (không 500) |
-| 5 | **Check play** | `play.sh` `[OK]` + segment 206, **và** bấm trên app để chốt. Probe FAIL mà byte thật vẫn giải mã được → chứng minh bằng `ffprobe` trên segment rồi ghi rõ "false-negative do `/proxy/<hash>` không đuôi file" (xem `scraper-parser-verification`) |
+| 5 | **Check play** | `splay <alias>` → `PLAYER DECODE DUOC` (player app gọi `Lampa.Player.play`, exit 0) — đây mới là mức "app phát"; `play.sh` `[OK]` + segment 206 chỉ là tầng server. Chốt cuối vẫn cần user xác nhận. Probe FAIL mà byte thật vẫn giải mã được → chứng minh bằng `ffprobe` trên segment rồi ghi rõ "false-negative do `/proxy/<hash>` không đuôi file" (xem `scraper-parser-verification`) |
 
 Bẫy thường gặp khi tự đánh giá "xong":
 - list 0 item mà tưởng site chết → kiểm tra regex có neo host không (site phát link sang mirror);
