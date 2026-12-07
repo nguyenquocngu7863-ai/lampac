@@ -77,3 +77,13 @@ Phần bắt buộc ở mọi site cam chỉ là **"Thêm vào model yêu thích
   trong `manifest.json` `tree` — thiếu khai báo là module compile fail và **Core không start**.
 - Test end-to-end không cần login: `?uid=test1` được `RequestInfo.getuid` nhận khi
   `ValidateIdentity=false`; nhớ xoá bookmark test sau khi kiểm.
+- **URL card phải có dạng `<route>/vidosik?uri=<user>`** (route alias của `potok` cũng được):
+  `Api.genres` trong `sisi.js` regex `/([^\/?]+)\/(?:vidosik|potok)\?(?:[^#]*&)?uri=/` —
+  card để `?baba=` hoặc route khác thì popup **chỉ còn mục yêu thích**, không gọi genres.
+- Nhét `~<id>` vào `uri` (`uri=user~12345`) để popup không phụ thuộc cache list; module tách
+  lấy id. **Nhưng vẫn phải giữ `&id=<id>`** cho route stream — thiếu id là server đi hỏi API
+  room (nhiều site trả 404) → `stream_links`/không phát được.
+- Tag ghép kiểu Stripchat `mixedTags` (`ethnicityAsian-ageMilf`) **là của riêng phòng** (đo 2
+  phòng khác nhau) → giữ được; link lọc phải là AND (`?c=a|b`).
+- Popup gọi trong app mới có dữ liệu site chặn TLS (rch đi qua client): đừng kết luận module
+  hỏng chỉ vì curl localhost trả thiếu nhóm.
