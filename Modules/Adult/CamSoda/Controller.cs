@@ -27,7 +27,7 @@ public class CamSodaController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("camsoda")]
-    async public Task<ActionResult> Index(string sort, string c, string sort2, string path, int pg = 1)
+    async public Task<ActionResult> Index(string sort, string c, string sort2, string path, string rel, int pg = 1)
     {
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
@@ -38,6 +38,16 @@ public class CamSodaController : BaseSisiController
         string safePath = CamSodaTo.SafePath(path);
 
         if (pg < 1) pg = 1;
+
+        // rel=<user>: phong cung the dau tien (1 trang)
+        if (!string.IsNullOrWhiteSpace(rel))
+        {
+            string ru = CamSodaTo.SafeUser(rel);
+            if (ru == null || pg > 1)
+                return Json(new { count = 0, total_pages = 1, menu = new List<MenuItem>(), list = new List<PlaylistItem>() });
+
+            return await RelatedList(ru, gender, cat, srt);
+        }
 
         // trang tag cua camsoda khong nhan ?p (do: 404) -> chi trang 1
         if (safePath != null && pg > 1)
@@ -126,6 +136,45 @@ public class CamSodaController : BaseSisiController
     public ActionResult MenuApi(string sort, string c)
         => Json(Menu(CamSodaTo.ClampGender(sort), CamSodaTo.ClampCat(c), ""));
 
+    async Task<ActionResult> RelatedList(string user, string gender, string cat, string srt)
+    {
+        var empty = Json(new { count = 0, total_pages = 1, menu = new List<MenuItem>(), list = new List<PlaylistItem>() });
+
+        var cache = await InvokeCacheResult<(CamSodaTo.RoomInfo room, string html)>($"camsoda:roomraw:{user}", 180, async e =>
+        {
+            string html = await GetRoom(user);
+            var room = CamSodaTo.Room(html);
+            return room == null ? e.Fail("room") : e.Success((room, html));
+        });
+
+        if (IsRhubFallback(cache) || cache.Value.room == null || cache.Value.room.tags.Count == 0)
+            return empty;
+
+        string slug = cache.Value.room.tags[0].slug;
+
+        var listCache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>($"camsoda:list:{gender}:{slug}:{srt}::1", 5, async e =>
+        {
+            List<PlaylistItem> playlists = null;
+            int total = 0;
+            await httpHydra.GetSpan(CamSodaTo.ListUrl(init.host, gender, slug, srt, 1), span =>
+            {
+                playlists = CamSodaTo.Playlist("camsoda/vidosik", span.ToString(), host, out total);
+            });
+
+            if (playlists == null || playlists.Count == 0)
+                return e.Fail("playlists");
+
+            playlists.RemoveAll(x => x.model != null && x.model.uri != null && x.model.uri.EndsWith("/" + user, StringComparison.OrdinalIgnoreCase));
+
+            return e.Success((playlists, 1));
+        });
+
+        if (IsRhubFallback(listCache) || listCache.Value.playlists == null)
+            return empty;
+
+        return PlaylistResult(listCache.Value.playlists, listCache.ISingleCache, Menu(gender, cat, srt), total_pages: 1);
+    }
+
     async Task<string> GetRoom(string user)
     {
         string res = null;
@@ -152,6 +201,9 @@ public class CamSodaController : BaseSisiController
 
         string user = CamSodaTo.SafeUser(uri);
 
+        if (!string.IsNullOrWhiteSpace(uri) && user == null)
+            return Json(new { items = new object[0], groups = new object[0] });
+
         if (user != null)
         {
             var cache = await InvokeCacheResult<CamSodaTo.RoomInfo>($"camsoda:room:{user}", 180, async e =>
@@ -173,7 +225,7 @@ public class CamSodaController : BaseSisiController
                     title = "Liên quan",
                     items = new object[]
                     {
-                        new { title = "Phòng cùng thẻ", url = $"{host}/camsoda?c={cache.Value.tags[0].slug}" }
+                        new { title = "Phòng cùng thẻ", url = $"{host}/camsoda?rel={user}", plain = true }
                     }
                 });
             }
