@@ -41,6 +41,66 @@ public static class CamSodaTo
         ("vr-sex","VR"),("white","Da trắng"),("yoga","Yoga"),("young-adult","Trẻ")
     };
 
+    static readonly Regex rxFilterItem = new("<a class=\"filter-module__sectionItem[^>]*\" href=\"([^\"]+)\">([^<]+)</a>", RegexOptions.Compiled);
+    static readonly Regex rxSection = new("<strong class=\"filter-module__sectionTitle[^>]*>([^<]+)</strong>|<a class=\"filter-module__sectionItem[^>]*\" href=\"([^\"]+)\">([^<]+)</a>", RegexOptions.Compiled);
+
+    static readonly Regex rxAllowPath = new("^/(girls|language|region|couples|trans)(/[a-z0-9/_-]*)?$", RegexOptions.Compiled);
+
+    public static string SafePath(string path)
+    {
+        string p = (path ?? "").Trim().ToLowerInvariant();
+        return rxAllowPath.IsMatch(p) ? p : null;
+    }
+
+    // Panel Filters cua /girls: nhom -> [{label, href}] (bo "My Pages" vi can dang nhap)
+    public static List<(string title, List<(string label, string href)> items)> Filters(string html)
+    {
+        var res = new List<(string, List<(string, string)>)>();
+        if (string.IsNullOrEmpty(html))
+            return res;
+
+        int at = html.IndexOf("filter-module__labelWrapper");
+        if (at < 0)
+            return res;
+
+        int end = html.IndexOf("</aside>", at);
+        if (end < 0) end = Math.Min(html.Length, at + 60000);
+        string seg = html.Substring(at, end - at);
+
+        string cur = null;
+        var items = new List<(string, string)>();
+
+        foreach (Match m in rxSection.Matches(seg))
+        {
+            string title = m.Groups[1].Value;
+            string href = m.Groups[2].Value;
+            string label = m.Groups[3].Value;
+
+            if (!string.IsNullOrEmpty(title))
+            {
+                if (cur != null && items.Count > 0 && cur != "My Pages")
+                    res.Add((cur, items));
+                cur = title.Trim();
+                items = new List<(string, string)>();
+                continue;
+            }
+
+            if (cur == null || string.IsNullOrWhiteSpace(href))
+                continue;
+
+            href = href.Trim();
+            if (!rxAllowPath.IsMatch(href))
+                continue;
+
+            items.Add((System.Web.HttpUtility.HtmlDecode(label).Trim(), href));
+        }
+
+        if (cur != null && items.Count > 0 && cur != "My Pages")
+            res.Add((cur, items));
+
+        return res;
+    }
+
     public static string ClampGender(string s)
         => Genders.Any(x => x.slug == (s ?? "")) ? (s ?? "girls") : "girls";
 

@@ -27,7 +27,7 @@ public class CamSodaController : BaseSisiController
 
     [HttpGet, Staticache]
     [Route("camsoda")]
-    async public Task<ActionResult> Index(string sort, string c, string sort2, int pg = 1)
+    async public Task<ActionResult> Index(string sort, string c, string sort2, string path, int pg = 1)
     {
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
@@ -35,21 +35,29 @@ public class CamSodaController : BaseSisiController
         string gender = CamSodaTo.ClampGender(sort);
         string cat = CamSodaTo.ClampCat(c);
         string srt = CamSodaTo.ClampSort(sort2);
+        string safePath = CamSodaTo.SafePath(path);
 
         if (pg < 1) pg = 1;
 
     rhubFallback:
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            $"camsoda:list:{gender}:{cat}:{srt}:{pg}", 5, async e =>
+            $"camsoda:list:{gender}:{cat}:{srt}:{safePath}:{pg}", 5, async e =>
         {
             List<PlaylistItem> playlists = null;
             int total = 0;
 
-            string url = CamSodaTo.ListUrl(init.host, gender, cat, srt, pg);
-            await httpHydra.GetSpan(url, span =>
+            string url = safePath != null ? init.host + safePath : CamSodaTo.ListUrl(init.host, gender, cat, srt, pg);
+
+            string html = null;
+            await httpHydra.GetSpan(url, span => html = span.ToString());
+
+            if (html != null)
             {
-                playlists = CamSodaTo.Playlist("camsoda/vidosik", span.ToString(), host, out total);
-            });
+                if (safePath == null)
+                    hybridCache.Set("camsoda:filters", CamSodaTo.Filters(html), cacheTime(180));
+
+                playlists = CamSodaTo.Playlist("camsoda/vidosik", html, host, out total);
+            }
 
             if (playlists == null || playlists.Count == 0)
                 return pg > 1 ? e.Success((new List<PlaylistItem>(), 1)) : e.Fail("playlists", refresh_proxy: true);
@@ -82,6 +90,25 @@ public class CamSodaController : BaseSisiController
         foreach (var x in CamSodaTo.Cats)
             catMenu.Add(new MenuItem(x.label, $"{host}/camsoda?sort={gender}&c={x.slug}"));
         menu.Add(new MenuItem(cat == null ? "Danh mục" : "Danh mục: " + CamSodaTo.Cats.First(x => x.slug == cat).label, "submenu") { submenu = catMenu });
+
+        List<(string title, List<(string label, string href)> items)> filters = null;
+        if (!hybridCache.TryGetValue("camsoda:filters", out filters) || filters == null || filters.Count == 0)
+        {
+            if (hybridCache.TryGetValue("camsoda:filters", out List<(string, List<(string, string)>)> hit) && hit != null)
+                filters = hit;
+        }
+
+        if (filters != null)
+        {
+            foreach (var f in filters)
+            {
+                var sub = new List<MenuItem>(f.items.Count);
+                foreach (var it in f.items)
+                    sub.Add(new MenuItem(it.label, $"{host}/camsoda?path={Uri.EscapeDataString(it.href)}"));
+
+                menu.Add(new MenuItem(f.title, "submenu") { submenu = sub });
+            }
+        }
 
         return menu;
     }
