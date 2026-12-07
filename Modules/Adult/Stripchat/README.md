@@ -121,9 +121,14 @@ Kết quả segment đã kiểm: **GET 200** (1.4 MB), không còn 404.
 
 ## Popup + model liên quan (2026-12-06)
 
-- `/strip/genres?uri=<username>`: Giới tính · **Thẻ thật của phòng**
-  (`GET /api/front/models/<id>/tags` — bỏ tag ghép `a-b` và tag chung `girls/mobile`) ·
-  "Model liên quan".
+- `/strip/genres?uri=<username>~<modelId>`: Giới tính · **tag thật của phòng** theo nhóm
+  của API (`specifics` Đặc điểm, `publicActivities` Hoạt động công khai,
+  `privateActivities` Hoạt động riêng tư, `mixedTags` Danh mục hỗn hợp — tag ghép `a-b`,
+  lọc AND 2 tag) · "Model liên quan". Bỏ tag chung `girls/mobile`.
+  (Đo 2026-12-06: mixedTags **khác nhau từng phòng** và ghép từ tag của chính phòng → giữ.)
+- `uri` mang sẵn `~modelId` nên popup không phụ thuộc cache list; nếu thiếu thì đọc
+  `"modelId"` trong HTML trang room. Route card là `/strip/vidosik?...uri=` (alias của
+  `/strip/potok`) vì plugin SISI chỉ parse popup từ URL `vidosik`.
 - id/gender của username lấy từ map cache khi list được nạp (`stripchat:ids`, 15 phút);
   related: `GET /api/front/models/<id>/related?limit=60&primaryTag=<girls|men|couples|trans>`.
 - `/strip?rel=<username>` trả list model liên quan (1 trang).

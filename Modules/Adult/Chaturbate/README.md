@@ -49,6 +49,18 @@ Giữ tag của nhóm khác khi bấm chip mới (multi-tag AND), tối đa 5 ta
   **false-negative của script** (fetch qua proxy pool nên lệch phiên), không phải lỗi module.
 - `check.sh` 0 error, đã deploy + `nrestart`.
 
+
+## Chuẩn cam (2026-12-06)
+
+- Card: `time = "LIVE"`, `model`, `bookmark(site=chaturbate)` → plugin SISI hiện
+  "Thêm vào model yêu thích"; item vào row `/sisi/models`.
+- Video URL: `chu/potok?uri=<user>&baba=<user>` (có `uri=` để plugin gọi popup).
+- `/chu/genres?uri=<user>`: **Giới tính** (Tất cả/Nữ/Cặp đôi/Nam/Chuyển giới) +
+  **Liên quan → "Phòng cùng thẻ"** = `/chu?tags=a,b,c` (hashtag thật của phòng).
+  Hashtag lấy từ field `tags` của room-list JSON (cache theo username khi list nạp);
+  fallback đọc og:description. Site **không có** tag/attribute phòng khác → không bịa.
+- `?tags=` gửi **lặp param `hashtags=`** = OR (đo: OR 120 phòng, AND 1 phòng).
+
 ## Files
 
 `ModInit.cs`, `Controller.cs`, `Service.cs`, `manifest.json`.
