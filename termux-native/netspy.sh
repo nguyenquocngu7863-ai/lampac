@@ -1,7 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # netspy.sh <url> [giây] — mở bằng Chrome headful, ghi mọi request ra JSON
+#   NETSPY_CLICK="css1||css2"        bấm theo selector rồi chụp tiếp (sort/filter)
+#   NETSPY_CLICK_TEXT="Sắp xếp||Bộ lọc"  bấm theo chữ trên trang
+#   NETSPY_BODY_MAX / NETSPY_TOTAL_MAX  giới hạn body lưu ra *.d/
 set -uo pipefail
-N="${HOME}/lampac-native"
+H="${HOME}"
+[ -f "$H/lampac-run/init.conf" ] || H="/data/data/com.termux/files/home"
+N="${H}/lampac-native"
 R=/data/data/com.termux/files/usr/var/lib/proot-distro/containers/ubuntu/rootfs
 up() { (exec 3<>/dev/tcp/127.0.0.1/6001) 2>/dev/null; }
 if ! up; then
@@ -15,5 +20,9 @@ export LD_PRELOAD="${N}/libseccomp-shim.so"
 export TMPDIR="${N}/tmp"; export TMP="$TMPDIR"; export TEMP="$TMPDIR"
 export FONTCONFIG_FILE="${N}/fonts.conf"
 export PLAYWRIGHT_BROWSERS_PATH="$R/root/.cache/ms-playwright"
-export NODE_PATH="${HOME}/lampac-run/.playwright/package"
+export NODE_PATH="${H}/lampac-run/.playwright/package"
+# HOME có thể bị harness đổi -> chỉ rõ cho netspy.js (nó đọc process.env.HOME)
+export NETSPY_PW_PKG="${H}/lampac-run/.playwright/package"
+export NETSPY_CHROME="${N}/chrome/chrome-run.sh"
+export NETSPY_PROFILE="${N}/netspy-profile"
 exec "${N}/node-bin/node" "${N}/netspy.js" "$@"

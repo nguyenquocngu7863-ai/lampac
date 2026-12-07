@@ -21,6 +21,8 @@ const BODY_MAX = Number(process.env.NETSPY_BODY_MAX || 250000);   // 1 body toi 
 const TOTAL_MAX = Number(process.env.NETSPY_TOTAL_MAX || 12000000); // tong body luu ra
 const BODY_DIR = OUT + '.d';
 
+// Bấm thêm để lộ endpoint sort/filter: NETSPY_CLICK="css1||css2"
+// hoặc NETSPY_CLICK_TEXT="Sắp xếp||Bộ lọc" (bấm theo chữ nhìn thấy).
 const URL_ARG = process.argv[2];
 const WAIT = Math.max(5, Number(process.argv[3] || 20));
 
@@ -128,6 +130,28 @@ const log = (...a) => console.error('[netspy]', ...a);
     } catch { }
   }
   await page.waitForTimeout(WAIT * 1000);
+
+  const clicks = (process.env.NETSPY_CLICK || '').split('||').map(x => x.trim()).filter(Boolean);
+  const clickTexts = (process.env.NETSPY_CLICK_TEXT || '').split('||').map(x => x.trim()).filter(Boolean);
+
+  for (const sel of clicks) {
+    try {
+      const el = page.locator(sel).first();
+      if (await el.count()) { await el.click({ timeout: 2500, force: true }); log('click(sel)', sel); await page.waitForTimeout(2500); }
+      else log('click(sel) miss', sel);
+    } catch (e) { log('click(sel) fail', sel, e.message); }
+  }
+
+  for (const txt of clickTexts) {
+    try {
+      const el = page.getByText(txt, { exact: false }).first();
+      if (await el.count()) { await el.click({ timeout: 2500, force: true }); log('click(text)', txt); await page.waitForTimeout(2500); }
+      else log('click(text) miss', txt);
+    } catch (e) { log('click(text) fail', txt, e.message); }
+  }
+
+  if (clicks.length || clickTexts.length)
+    await page.waitForTimeout(3000);
 
   log('docHtml len =', docHtml.length, '| video_url:', docHtml.includes('video_url'),
       '| acctoken:', docHtml.includes('acctoken'), '| no-player:', docHtml.includes('no-player'));
