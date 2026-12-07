@@ -1,0 +1,9 @@
+{
+  "name": "BeeG",
+  "description": "Beeg - Video HD (externulls API)",
+  "version": "1.0.0",
+  "author": "Lampac",
+  "site": "https://beeg.com",
+  "enable": true,
+  "dynamic": true
+}

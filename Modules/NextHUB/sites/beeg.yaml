@@ -1,4 +1,4 @@
-enable: true
+enable: false # đã port sang module standalone Modules/Adult/BeeG (2026-12-07)
 stream_access: apk
 streamproxy: true
 displayindex: 30
