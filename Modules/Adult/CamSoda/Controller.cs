@@ -161,12 +161,19 @@ public class CamSodaController : BaseSisiController
             if (user == null)
                 return e.Fail("uri");
 
-            string html = await GetRoom(user);
-            var room = CamSodaTo.Room(html);
+            var room = CamSodaTo.Room(await GetRoom(user));
             if (room == null)
                 return e.Fail("room", refresh_proxy: true);
 
-            string master = CamSodaTo.Edge(room.streamName) + Uri.EscapeDataString(room.token ?? "");
+            var (edge, sname) = CamSodaTo.CachedStream(user);
+
+            if (edge == null || sname == null)
+            {
+                edge = "edge1-cod.livemediahost.com";
+                sname = room.streamName;
+            }
+
+            string master = CamSodaTo.Edge(edge, sname) + Uri.EscapeDataString(room.token ?? "");
 
             var qualitys = new Dictionary<string, string>() { ["auto"] = master };
 

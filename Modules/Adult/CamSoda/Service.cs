@@ -137,6 +137,8 @@ public static class CamSodaTo
             if (status != null && !string.Equals(status, "online", StringComparison.OrdinalIgnoreCase) && !available)
                 continue;
 
+            SaveStream(user, m.Value<string>("streamEdgeUrl"), m.Value<string>("streamName"));
+
             string href = $"{host}/{user}";
 
             list.Add(new PlaylistItem()
@@ -281,6 +283,29 @@ public static class CamSodaTo
         catch { return null; }
     }
 
-    public static string Edge(string streamName)
-        => "https://edge1-cod.livemediahost.com/" + streamName + "_v1/index.ll.m3u8?token=";
+    // username -> (edge, stream_name) tu list JSON: moi phong co edge rieng
+    static readonly Dictionary<string, (string edge, string name)> StreamCache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly object StreamLock = new();
+
+    public static (string edge, string name) CachedStream(string user)
+    {
+        lock (StreamLock)
+            return StreamCache.TryGetValue(user ?? "", out var v) ? v : (null, null);
+    }
+
+    static void SaveStream(string user, string edge, string name)
+    {
+        if (string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(edge) || string.IsNullOrWhiteSpace(name))
+            return;
+
+        lock (StreamLock)
+        {
+            if (StreamCache.Count > 4000)
+                StreamCache.Clear();
+            StreamCache[user] = (edge, name);
+        }
+    }
+
+    public static string Edge(string edge, string streamName)
+        => "https://" + edge.TrimEnd('/') + "/" + streamName + "_v1/index.ll.m3u8?token=";
 }
