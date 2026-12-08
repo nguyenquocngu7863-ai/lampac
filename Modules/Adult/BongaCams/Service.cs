@@ -13,7 +13,34 @@ public static class BongaCamsTo
 {
     public static string Uri(string host, string sort, int pg)
     {
-        return $"{host}/tools/listing_v3.php?livetab={sort ?? "all"}&offset={(pg > 1 ? ((pg - 1) * 72) : 0)}&limit=72";
+        // livetab = gender tab (all|female|couples|male|transsexual|new).
+        // "female/tags/<tag>"  = freeform room tag (popup chips, ?rel=) -> ?tag=
+        // "female/cat/<code>"  = site category (headerCategories code) -> ?category=
+        // Sai mã danh mục thì site không báo lỗi mà trả cả tab "Nữ" -> phải dùng đúng code.
+        string livetab = "all", filter = null;
+
+        if (!string.IsNullOrWhiteSpace(sort))
+        {
+            const string tagPrefix = "female/tags/";
+            const string catPrefix = "female/cat/";
+
+            if (sort.StartsWith(tagPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                livetab = "female";
+                filter = $"&tag={System.Uri.EscapeDataString(sort[tagPrefix.Length..])}";
+            }
+            else if (sort.StartsWith(catPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                livetab = "female";
+                filter = $"&category={System.Uri.EscapeDataString(sort[catPrefix.Length..])}";
+            }
+            else
+            {
+                livetab = sort;
+            }
+        }
+
+        return $"{host}/tools/listing_v3.php?livetab={livetab}&offset={(pg > 1 ? ((pg - 1) * 72) : 0)}&limit=72{filter}";
     }
 
     public static List<PlaylistItem> Playlist(string host, string route, ReadOnlySpan<char> html, out int total_pages, Func<PlaylistItem, PlaylistItem> onplaylist = null)
@@ -199,44 +226,49 @@ public static class BongaCamsTo
                 new("Chuyển giới", ListUrl(host, route, "transsexual"))
             };
 
-            // The live providers use a female/tags/<tag> listing for their
-            // category pages. Keep the tags in one place so both cam sources have
-            // the same useful browsing experience as Chaturbate.
-            var categoryMenu = new List<MenuItem>(34)
+            // Danh mục lấy đúng theo headerCategories của site (37 mục, thứ tự như
+            // dropdown "Kategooriad" trên web). Lọc bằng ?category=<code>; mã cũ
+            // (japanese/korean/milf/bigtits...) không tồn tại nên site trả cả tab Nữ.
+            var categoryMenu = new List<MenuItem>(38)
             {
                 new("Tất cả", CategoryAllUrl(host, route, sort)),
-                new("Á châu", TagUrl(host, route, "asian")),
-                new("Nhật Bản", TagUrl(host, route, "japanese")),
-                new("Hàn Quốc", TagUrl(host, route, "korean")),
-                new("Ấn Độ", TagUrl(host, route, "indian")),
-                new("Ả Rập", TagUrl(host, route, "arab")),
-                new("Nga", TagUrl(host, route, "russian")),
-                new("Latinh", TagUrl(host, route, "latina")),
-                new("Da đen", TagUrl(host, route, "ebony")),
-                new("Da trắng", TagUrl(host, route, "white")),
-                new("Tóc vàng", TagUrl(host, route, "blonde")),
-                new("Tóc nâu", TagUrl(host, route, "brunette")),
-                new("Tóc đỏ", TagUrl(host, route, "redhead")),
-                new("MILF", TagUrl(host, route, "milf")),
-                new("Trưởng thành", TagUrl(host, route, "mature")),
-                new("Nhỏ nhắn", TagUrl(host, route, "petite")),
-                new("Ngực lớn", TagUrl(host, route, "bigtits")),
-                new("Mông lớn", TagUrl(host, route, "bigass")),
-                new("Mới lên sóng", TagUrl(host, route, "new")),
-                new("Lovense", TagUrl(host, route, "lovense")),
-                new("Tương tác", TagUrl(host, route, "interactive")),
-                new("Anal", TagUrl(host, route, "anal")),
-                new("Squirt", TagUrl(host, route, "squirt")),
-                new("Lesbian", TagUrl(host, route, "lesbian")),
-                new("Tự sướng", TagUrl(host, route, "masturbation")),
-                new("Đồ chơi", TagUrl(host, route, "toys")),
-                new("Ngoài trời", TagUrl(host, route, "outdoor")),
-                new("Xăm", TagUrl(host, route, "tattoo")),
-                new("Hút thuốc", TagUrl(host, route, "smoking")),
-                new("Chân", TagUrl(host, route, "feet")),
-                new("BDSM", TagUrl(host, route, "bdsm")),
-                new("Có lông", TagUrl(host, route, "hairy")),
-                new("Cạo", TagUrl(host, route, "shaven"))
+                new("Anal", CatUrl(host, route, "anal")),
+                new("Gái xinh", CatUrl(host, route, "babes")),
+                new("Ngực lớn", CatUrl(host, route, "big-tits")),
+                new("Tóc vàng", CatUrl(host, route, "blonde")),
+                new("Tóc nâu", CatUrl(host, route, "brunette")),
+                new("Nữ sinh", CatUrl(host, route, "college-girls")),
+                new("Lông rậm", CatUrl(host, route, "hairy-pussy")),
+                new("Trưởng thành", CatUrl(host, route, "mature")),
+                new("Ngực vừa", CatUrl(host, route, "medium-tits")),
+                new("Tóc đỏ", CatUrl(host, route, "redhead")),
+                new("Cạo lông", CatUrl(host, route, "shaved-pussy")),
+                new("Squirt", CatUrl(host, route, "squirt")),
+                new("Ngực nhỏ", CatUrl(host, route, "small-tits")),
+                new("Teen 18+", CatUrl(host, route, "teens-18")),
+                new("Đồ chơi", CatUrl(host, route, "toys")),
+                new("BBW", CatUrl(host, route, "bbw")),
+                new("Mông lớn", CatUrl(host, route, "big-ass")),
+                new("Châu Á", CatUrl(host, route, "asian")),
+                new("Da đen", CatUrl(host, route, "ebony")),
+                new("Da trắng", CatUrl(host, route, "white-girls")),
+                new("Latinh", CatUrl(host, route, "latina")),
+                new("Đầy đặn", CatUrl(host, route, "curvy")),
+                new("Nhỏ nhắn", CatUrl(host, route, "petite")),
+                new("Cơ bắp", CatUrl(host, route, "muscle")),
+                new("Granny", CatUrl(host, route, "granny")),
+                new("Lesbian", CatUrl(host, route, "lesbian")),
+                new("Fetish", CatUrl(host, route, "fetish")),
+                new("Hút thuốc", CatUrl(host, route, "smoking")),
+                new("Nhóm", CatUrl(host, route, "group-sex")),
+                new("Ngực khủng", CatUrl(host, route, "huge-tits")),
+                new("Nội trợ", CatUrl(host, route, "housewives")),
+                new("Pornstar", CatUrl(host, route, "pornstar")),
+                new("Mang bầu", CatUrl(host, route, "pregnant")),
+                new("Trói buộc", CatUrl(host, route, "bondage")),
+                new("Ả Rập", CatUrl(host, route, "arab")),
+                new("Ấn Độ", CatUrl(host, route, "indian")),
+                new("Private tốt nhất", CatUrl(host, route, "best-for-privates"))
             };
 
             string genderTitle = GenderTitle(sort);
@@ -271,13 +303,17 @@ public static class BongaCamsTo
                 : $"{host}/{route}?sort={sort}";
         }
 
-        static string TagUrl(string host, string route, string tag)
-            => ListUrl(host, route, $"female/tags/{tag}");
+        static string CatUrl(string host, string route, string code)
+            => ListUrl(host, route, $"female/cat/{code}");
 
         static string CategoryAllUrl(string host, string route, string sort)
         {
-            if (!string.IsNullOrWhiteSpace(sort) && sort.StartsWith("female/tags/", StringComparison.OrdinalIgnoreCase))
-                sort = "female";
+            if (!string.IsNullOrWhiteSpace(sort))
+            {
+                if (sort.StartsWith("female/cat/", StringComparison.OrdinalIgnoreCase) ||
+                    sort.StartsWith("female/tags/", StringComparison.OrdinalIgnoreCase))
+                    sort = "female";
+            }
 
             return ListUrl(host, route, sort);
         }
@@ -287,7 +323,8 @@ public static class BongaCamsTo
             if (string.IsNullOrWhiteSpace(sort))
                 return "Tốt nhất";
 
-            if (sort.StartsWith("female/tags/", StringComparison.OrdinalIgnoreCase))
+            if (sort.StartsWith("female/tags/", StringComparison.OrdinalIgnoreCase) ||
+                sort.StartsWith("female/cat/", StringComparison.OrdinalIgnoreCase))
                 return "Nữ";
 
             return sort switch
@@ -303,7 +340,7 @@ public static class BongaCamsTo
 
         static string CategoryTitle(string sort, List<MenuItem> categoryMenu)
         {
-            const string prefix = "female/tags/";
+            const string prefix = "female/cat/";
             if (string.IsNullOrWhiteSpace(sort) || !sort.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 return "tất cả";
 
