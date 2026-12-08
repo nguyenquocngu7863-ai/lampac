@@ -57,6 +57,7 @@ public static class BongaCamsTo
                 time = "LIVE",
                 video = $"{route}/vidosik?uri={baba}~{esid}&id={System.Uri.EscapeDataString(esid)}&baba={System.Uri.EscapeDataString(baba)}",
                 picture = pic,
+                json = true,
                 model = new ModelItem(title, href),
                 bookmark = new Bookmark() { site = "bgs", href = href, image = pic }
             };
