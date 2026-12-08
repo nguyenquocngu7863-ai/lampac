@@ -25,3 +25,19 @@
 ## Файлы
 
 **`ModInit.cs`**, **`Controller.cs`**.
+
+## Chuẩn cam (2026-12-08)
+
+- Card: `time = "LIVE"`, `quality = "LIVE"`, `model` + `bookmark(site = "bgs")`;
+  video = `bgs/vidosik?uri=<user>~<esid>&id=<esid>&baba=<user>` (giữ `id` để khỏi hỏi lại API room).
+- Stream: `/bgs/vidosik` dựng thẳng master `https://<esid>.bcvcdn.com/hls/stream_<user>/playlist.m3u8`
+  rồi trả `qualitys` — `OnResult` tự bọc `HostStreamProxy` vì `init.streamproxy = true`.
+- Popup `/bgs/genres?uri=<user>~<esid>`:
+  - **Giới tính**: Tất cả / Nữ / Cặp đôi / Nam / Chuyển giới.
+  - **Thẻ của phòng**: tag thật từ `GET /get-member-chat-data?username=<user>&withMiniProfile=1`
+    (`miniProfile.tags.tags[].link.url` → `/female/tags/<slug>`), nhãn VN có bảng `TagVi`, fallback slug EN.
+  - **Liên quan**: "Phòng cùng thẻ" `?rel=<user>` plain:true — list theo thẻ đầu tiên, `total_pages = 1`.
+  - Attribute hồ sơ (tuổi/ngực/mông/lông) **bỏ**: site không có link lọc theo attribute, dữ liệu chỉ là text localized.
+- Bẫy: API `chat-data`/listing trả HTML age-wall nếu không có session → đi Playwright như list;
+  cache room 6h; `chatting+dancing` là trang chỉ mục tag (0 card), không phải lọc AND.
+- Verify 2026-12-08: `popup.sh bgs` **PASS** (rel tp=1, uri rác → rỗng), `splay bgs` **DECODE ĐƯỢC**.
