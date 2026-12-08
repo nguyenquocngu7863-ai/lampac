@@ -5,6 +5,7 @@ using Shared.Services.Hybrid;
 using Shared.Services.RxEnumerate;
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 
 namespace Runetki;
 
@@ -15,7 +16,7 @@ public static class RunetkiTo
         return $"{host}/tools/listing_v3.php?livetab={sort ?? "all"}&offset={(pg > 1 ? ((pg - 1) * 72) : 0)}&limit=72";
     }
 
-    public static List<PlaylistItem> Playlist(ReadOnlySpan<char> html, out int total_pages, Func<PlaylistItem, PlaylistItem> onplaylist = null)
+    public static List<PlaylistItem> Playlist(string host, string route, ReadOnlySpan<char> html, out int total_pages, Func<PlaylistItem, PlaylistItem> onplaylist = null)
     {
         total_pages = 0;
 
@@ -47,13 +48,18 @@ public static class RunetkiTo
                 title = baba;
 
             string cleanImg = img.Replace("\\", "").Replace("{ext}", "jpg");
+            string pic = cleanImg.StartsWith("http") ? cleanImg : $"https:{cleanImg}";
+            string href = $"{host}/{baba.ToLowerInvariant()}";
 
             var pl = new PlaylistItem()
             {
                 name = title,
-                quality = row.Match("\"vq\":\"([^\"]+)\""),
-                video = $"https://{esid}.bcvcdn.com/hls/stream_{baba}/playlist.m3u8",
-                picture = cleanImg.StartsWith("http") ? cleanImg : $"https:{cleanImg}"
+                quality = "LIVE",
+                time = "LIVE",
+                video = $"{route}/vidosik?uri={baba}~{esid}&id={System.Uri.EscapeDataString(esid)}&baba={System.Uri.EscapeDataString(baba)}",
+                picture = pic,
+                model = new ModelItem(title, href),
+                bookmark = new Bookmark() { site = "runetki", href = href, image = pic }
             };
 
             if (onplaylist != null)
@@ -73,6 +79,100 @@ public static class RunetkiTo
 
         return playlists;
     }
+
+    #region Room (popup)
+
+    public sealed class RoomInfo
+    {
+        public List<(string path, string title)> tags { get; } = new();
+    }
+
+    public static string RoomUri(string host, string username)
+        => $"{host}/get-member-chat-data?username={System.Uri.EscapeDataString(username)}&withMiniProfile=1";
+
+    public static string RoomUriAlt(string host, string username)
+        => host.Contains("runetki5", StringComparison.OrdinalIgnoreCase)
+            ? $"https://rt.runetki5.com/get-member-chat-data?username={System.Uri.EscapeDataString(username)}&withMiniProfile=1"
+            : null;
+
+    public static RoomInfo Room(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("result", out var root) ||
+                !root.TryGetProperty("miniProfile", out var mini))
+                return null;
+
+            var room = new RoomInfo();
+
+            if (mini.TryGetProperty("tags", out var tagBox) &&
+                tagBox.TryGetProperty("tags", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var row in arr.EnumerateArray())
+                {
+                    if (!row.TryGetProperty("link", out var link) ||
+                        !link.TryGetProperty("url", out var u) || u.ValueKind != JsonValueKind.String)
+                        continue;
+
+                    string path = (u.GetString() ?? "").TrimStart('/');
+                    int idx = path.LastIndexOf("/tags/", StringComparison.Ordinal);
+                    if (idx < 0)
+                        continue;
+
+                    string slug = path[(idx + 6)..].Trim();
+                    if (slug.Length == 0 || slug.Contains('/'))
+                        continue;
+
+                    room.tags.Add((path, TagLabel(slug)));
+                }
+            }
+
+            return room;
+        }
+        catch { return null; }
+    }
+
+    static readonly Dictionary<string, string> TagVi = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["anal-fisting"] = "Anal fisting",
+        ["stripping"] = "Thoát y",
+        ["masturbation"] = "Tự sướng",
+        ["dancing"] = "Nhảy múa",
+        ["female-domination"] = "Nữ thống trị",
+        ["fisting"] = "Fisting",
+        ["chatting"] = "Trò chuyện",
+        ["lovense"] = "Lovense",
+        ["anal"] = "Anal",
+        ["asian"] = "Châu Á",
+        ["latina"] = "Latinh",
+        ["ebony"] = "Da đen",
+        ["blonde"] = "Tóc vàng",
+        ["brunette"] = "Tóc nâu",
+        ["redhead"] = "Tóc đỏ",
+        ["milf"] = "MILF",
+        ["mature"] = "Trưởng thành",
+        ["petite"] = "Nhỏ nhắn",
+        ["squirt"] = "Squirt",
+        ["lesbian"] = "Lesbian",
+        ["toys"] = "Đồ chơi",
+        ["outdoor"] = "Ngoài trời",
+        ["tattoo"] = "Xăm",
+        ["feet"] = "Chân",
+        ["bdsm"] = "BDSM",
+        ["hairy"] = "Có lông",
+        ["shaven"] = "Cạo",
+        ["bigtits"] = "Ngực lớn",
+        ["bigass"] = "Mông lớn"
+    };
+
+    static string TagLabel(string slug)
+        => TagVi.TryGetValue(slug, out string vi) ? vi : slug.Replace('-', ' ');
+
+    #endregion
 
     public static List<MenuItem> Menu(string host, string sort)
         => LiveCamMenu.Build(host, "runetki", sort);

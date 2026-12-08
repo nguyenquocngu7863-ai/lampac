@@ -25,3 +25,17 @@
 ## Файлы
 
 **`ModInit.cs`**, **`Controller.cs`**.
+
+## Chuẩn cam (2026-12-08)
+
+- Card: `time = "LIVE"`, `quality = "LIVE"`, `model` + `bookmark(site = "runetki")`;
+  video = `runetki/vidosik?uri=<user>~<esid>&id=<esid>&baba=<user>`.
+- Stream: `/runetki/vidosik` dựng master `https://<esid>.bcvcdn.com/hls/stream_<user>/playlist.m3u8`
+  → `OnResult` bọc proxy (`streamproxy = true`).
+- Popup `/runetki/genres?uri=<user>~<esid>`:
+  - **Giới tính**: Tất cả / Nữ / Cặp đôi / Nam / Chuyển giới.
+  - **Thẻ của phòng**: tag thật từ `GET /get-member-chat-data?username=&withMiniProfile=1`
+    (host `rus.runetki5.com`, fallback `rt.runetki5.com`), nhãn `TagVi` + slug EN.
+  - **Liên quan**: "Phòng cùng thẻ" `?rel=<user>` plain:true (1 trang).
+- SISI plugin: thêm `runetki` vào danh sách site cam (nhãn "Thêm vào model yêu thích").
+- Verify: `check.sh` 0 error · `popup.sh runetki` **PASS** · `splay runetki` **DECODE ĐƯỢC**.

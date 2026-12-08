@@ -290,7 +290,7 @@
     if (!card_data.bookmark) return;
 
     // Site cam: dung chung kho bookmark nhung hien thi/nhóm la "model yeu thich"
-    var isCam = card_data.time === 'LIVE' || /^(cam4|stripchat|sinparty|chu|bgs)$/.test(card_data.bookmark.site || '');
+    var isCam = card_data.time === 'LIVE' || /^(cam4|stripchat|sinparty|chu|bgs|runetki)$/.test(card_data.bookmark.site || '');
 
     function build(genres, loading) {
       var cm = [{
