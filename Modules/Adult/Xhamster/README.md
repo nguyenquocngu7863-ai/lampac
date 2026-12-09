@@ -51,3 +51,16 @@
   (11 item), loại chính nó; `?rel=` trả `total_pages:1`, `pg=2` rỗng.
 - Route `/genres` có cho cả 3 plugin. `check.sh` 0 error · `popup.sh xmr` **PASS**
   (3 nhóm/20 chip, rel 11/tp=1) · `xmrgay` 4+1/thẻ, `xmrsml` 8+1+22 chip.
+
+## 2026-12-09 — sửa nhiễm chéo section (cookie `_cfg`)
+
+- Triệu chứng: `/xmr` trả video **shemale**, `/xmr?pg=2` trả lại đúng trang 1.
+- Nguyên nhân: xhstream nhớ "section" trong cookie `_cfg`; sau khi mở `/shemale`,
+  **mọi** request tiếp theo (kể cả `/xmr`) đều trả nội dung shemale.
+  `HttpClient` dùng chung (`http2Client` đăng ký static) giữ `CookieContainer`
+  nên cookie bị dùng lại giữa các route.
+- Fix: `FetchTextAsync` truyền `CookieContainer` riêng cho mỗi request, kèm cookie mốc
+  `xmr_iso=1` vì `FriendlyHttp.MessageClient` chỉ dùng container riêng khi `Count > 0`
+  (rỗng thì rơi về `HttpClientFactory` dùng chung cookie).
+- Đo: `/xmr` vs `/xmrsml` = **0 trùng** (46/47 item), `pg=1..4` **0 trùng** giữa các trang,
+  `popup.sh xmr` PASS.
