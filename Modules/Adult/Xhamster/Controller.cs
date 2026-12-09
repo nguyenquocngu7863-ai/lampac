@@ -12,6 +12,7 @@ using Shared.Services.Hybrid;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -337,11 +338,26 @@ public class XhamsterController : BaseSisiController
         if (string.IsNullOrEmpty(url))
             return null;
 
+        // xhstream nhớ "section" trong cookie _cfg: sau khi mở /shemale, MỌI request tiếp theo
+        // (kể cả /xmr) trả về nội dung shemale. HttpClient dùng chung giữ CookieContainer
+        // -> truyền container riêng cho từng request để cô lập phiên.
+        CookieContainer cookieJar = new CookieContainer();
+
+        // FriendlyHttp chi dung container rieng khi Count > 0 (neu rong thi roi ve
+        // HttpClientFactory dung chung cookie). Them 1 cookie moc de co lap phien.
+        try
+        {
+            var u = new Uri(url);
+            cookieJar.Add(new System.Net.Cookie("xmr_iso", "1") { Domain = u.Host });
+        }
+        catch { }
+
         string html = null;
         try
         {
             await httpHydra.GetSpan(url, span => { html = span.ToString(); },
-                newheaders: HeadersModel.Init(("Accept-Language", "en-US,en;q=0.9")));
+                newheaders: HeadersModel.Init(("Accept-Language", "en-US,en;q=0.9")),
+                cookieContainer: cookieJar);
         }
         catch { }
 
