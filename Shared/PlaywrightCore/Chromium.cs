@@ -50,8 +50,15 @@ public class Chromium : PlaywrightBase, IDisposable
 
     public static int ContextsCount => browser?.Contexts?.Count ?? 0;
 
+    static readonly SemaphoreSlim _createLock = new SemaphoreSlim(1, 1);
+
     async public static Task CreateAsync()
     {
+        // Nhieu module goi CreateAsync() truc tiep (khong qua TryRelaunchAsync).
+        // Khong co lock => 2 thread cung thay browser==null roi cung launch,
+        // 1 driver + 1 browser bi ghi de => driver mo coi moi lan dua.
+        await _createLock.WaitAsync().ConfigureAwait(false);
+
         try
         {
             var init = CoreInit.conf.chromium;
@@ -70,7 +77,8 @@ public class Chromium : PlaywrightBase, IDisposable
                 // đổi chế độ -> đóng browser cũ rồi launch lại
                 try
                 {
-                    browser.CloseAsync().GetAwaiter().GetResult();
+                    await browser.CloseAsync().ConfigureAwait(false);
+                    await browser.DisposeAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -81,6 +89,12 @@ public class Chromium : PlaywrightBase, IDisposable
                 keepopen_context = null;
                 pages_keepopen.Clear();
                 Status = PlaywrightStatus.disabled;
+
+                // Driver node (cli.js run-driver) chi chet khi IPlaywright duoc Dispose.
+                // Truoc day khoi swap chi CloseAsync browser roi ghi de `playwright` o duoi
+                // => moi lan doi headless<->headful ro ri 1 driver ~100MB (mo coi).
+                try { playwright?.Dispose(); } catch (Exception ex) { Log.Error(ex, "CatchId={CatchId}", "id_pw_swap_01"); }
+                playwright = null;
             }
 
             string executablePath = init.executablePath;
@@ -202,6 +216,21 @@ public class Chromium : PlaywrightBase, IDisposable
             Serilog.Log.Error(ex, "CatchId={CatchId}", "id_63f456ad");
             Status = PlaywrightStatus.disabled;
             Console.WriteLine($"Chromium: {ex.Message}");
+
+            // Launch loi sau khi driver da chay => phai Dispose. Neu khong,
+            // driver node song tiep va lan CreateAsync sau lai tao driver moi.
+            if (browser != null)
+            {
+                try { await browser.DisposeAsync().ConfigureAwait(false); } catch { }
+            }
+            browser = null;
+
+            try { playwright?.Dispose(); } catch { }
+            playwright = null;
+        }
+        finally
+        {
+            _createLock.Release();
         }
     }
     #endregion
@@ -646,6 +675,10 @@ public class Chromium : PlaywrightBase, IDisposable
                 {
                     stats_newcontext++;
                     var kpc = await browser.NewContextAsync(baseContextOptions).ConfigureAwait(false);
+                    // Giu reference de Dispose() dong context. Truoc day context tao o
+                    // day khong duoc luu => chi page bi dong, context + renderer song
+                    // mai trong browser (~vai chuc MB moi request khi keepopen=false).
+                    context = kpc;
                     page = await kpc.NewPageAsync().ConfigureAwait(false);
                 }
                 #endregion
@@ -738,28 +771,33 @@ public class Chromium : PlaywrightBase, IDisposable
 
     public void Dispose()
     {
-        if (browser == null || page == null || CoreInit.conf.chromium.DEV)
+        if (browser == null || (page == null && context == null) || CoreInit.conf.chromium.DEV)
             return;
 
         try
         {
-            page.RequestFailed -= Page_RequestFailed;
-            page.Popup -= Page_Popup;
-            page.Download -= Page_Download;
+            if (page != null)
+            {
+                page.RequestFailed -= Page_RequestFailed;
+                page.Popup -= Page_Popup;
+                page.Download -= Page_Download;
+            }
 
             void close()
             {
                 if (keepopen_page != null)
                 {
-                    page.CloseAsync().ConfigureAwait(false);
+                    page?.CloseAsync().ConfigureAwait(false);
                 }
                 else if (context != null)
                 {
+                    // context rieng cua request nay => phai dong ca context, khong
+                    // chi page, neu khong renderer song mai trong browser.
                     context.CloseAsync().ConfigureAwait(false);
                 }
                 else
                 {
-                    page.CloseAsync().ConfigureAwait(false);
+                    page?.CloseAsync().ConfigureAwait(false);
                 }
             }
 
