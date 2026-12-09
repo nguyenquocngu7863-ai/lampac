@@ -97,17 +97,28 @@ public static class PornoneTo
                 name = name,
                 picture = poster,
                 time = duration,
-                json = true
+                json = true,
+                // Thiếu bookmark => sisi.js menu() return sớm (if (!card_data.bookmark) return)
+                // => popup long-press KHÔNG hiện. Bắt buộc phải có.
+                bookmark = new Bookmark()
+                {
+                    site = "pornone",
+                    href = href,
+                    image = poster
+                }
             });
         }
         return list;
     }
 
-    // Phân trang: trang 1 chỉ in <link rel="next"> (không có dãy số) => trả 1.
-    public static int Pages(string html)
+    // Phân trang: site KHÔNG có nút "last"/tổng số trang, chỉ có <link rel="next">
+    // trỏ trang kế. Trả pg+1 khi còn next để SISI load tiếp; hết next thì trả pg
+    // (trang thực sự cuối). Trước đây hardcode 1/2 nên mọi row dừng sau ~2 trang.
+    public static int Pages(string html, int pg)
     {
-        if (string.IsNullOrEmpty(html)) return 1;
-        return Regex.IsMatch(html, @"rel=""next""", RegexOptions.IgnoreCase) ? 2 : 1;
+        if (string.IsNullOrEmpty(html))
+            return pg;
+        return Regex.IsMatch(html, @"rel=""next""", RegexOptions.IgnoreCase) ? pg + 1 : pg;
     }
 
     // /categories/ — mỗi mục: <a href="/slug/" class="popbop relative ..."> ... <p ...>Name</p>

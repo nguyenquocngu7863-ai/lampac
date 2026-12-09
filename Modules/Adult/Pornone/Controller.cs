@@ -30,7 +30,7 @@ public class PornoneController : BaseSisiController
         if (pg < 1) pg = 1;
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            ipkey($"pornone:v8:{search}:{c}:{pg}"), 10, async e =>
+            ipkey($"pornone:v9:{search}:{c}:{pg}"), 10, async e =>
         {
             string target = PornoneTo.Uri(init.host, search, c, pg);
             string html = await FetchHtmlAsync(target);
@@ -41,7 +41,7 @@ public class PornoneController : BaseSisiController
                     return e.Success((new List<PlaylistItem>(), 0));
                 return e.Fail("playlists", refresh_proxy: true);
             }
-            return e.Success((list, PornoneTo.Pages(html)));
+            return e.Success((list, PornoneTo.Pages(html, pg)));
         });
 
         if (rch?.enable == true)
