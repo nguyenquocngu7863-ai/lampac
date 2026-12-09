@@ -30,7 +30,7 @@ public class PornoneController : BaseSisiController
         if (pg < 1) pg = 1;
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            ipkey($"pornone:v7:{search}:{c}:{pg}"), 10, async e =>
+            ipkey($"pornone:v8:{search}:{c}:{pg}"), 10, async e =>
         {
             string target = PornoneTo.Uri(init.host, search, c, pg);
             string html = await FetchHtmlAsync(target);
@@ -201,6 +201,10 @@ public class PornoneController : BaseSisiController
         string url = uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)
             ? uri
             : PornoneTo.SiteHost + "/" + uri.TrimStart('/');
+        // Bỏ fragment `#r163` (card category hay dính) — nếu giữ, client decode `%23`
+        // thành `#` và cắt mất `&q=` của video.mp4 => 503 stream_links.
+        int hash = url.IndexOf('#');
+        if (hash >= 0) url = url.Substring(0, hash);
         if (!System.Uri.TryCreate(url, UriKind.Absolute, out var parsed))
             return null;
         if (!parsed.Host.Equals("pornone.com", StringComparison.OrdinalIgnoreCase)
@@ -225,7 +229,10 @@ public class PornoneController : BaseSisiController
 
         string html = await FetchHtmlAsync(page);
         var chips = PornoneTo.Chips(html ?? "");
-        hybridCache.Set(cacheKey, chips, cacheTime(360));
+        // Chỉ cache khi parse được chip: body rỗng ~75% request (edge flaky) => nếu cache
+        // rỗng thì popup hỏng suốt 6 phút. Rỗng thì trả luôn, lần sau fetch lại.
+        if (chips.Count > 0)
+            hybridCache.Set(cacheKey, chips, cacheTime(360));
         return InfoResult(chips, page);
     }
 

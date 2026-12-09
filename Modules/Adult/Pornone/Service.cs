@@ -58,7 +58,12 @@ public static class PornoneTo
         for (int i = 0; i < cards.Count; i++)
         {
             var card = cards[i];
+            // Đo 2026-12-09: card category hay dính fragment xem-tiếp `#r163` / `#t1`.
+            // Nếu để nguyên, client decode `%23` -> `#` thành fragment của URL video.mp4
+            // => cắt mất `&q=...` => server nhận q rỗng => 503 "stream_links" (category không phát).
             string href = card.Groups[1].Value;
+            int hash = href.IndexOf('#');
+            if (hash >= 0) href = href.Substring(0, hash);
             if (!seen.Add(href)) continue;
             if (href.Contains("/shorts/", StringComparison.OrdinalIgnoreCase)) continue;
 
