@@ -410,3 +410,10 @@ ogcode.json
 /_c*.list
 *.swp
 /.commandcode/
+
+# ── Lampac: rác cục bộ (thêm 2026-12-09) ─────────────────────────────
+# thư mục làm việc tạm của agent (backups, shots, ảnh chụp)
+/tmp/
+# bản nén sinh ra khi chạy app (Core tự tạo, không phải source)
+*.br
+*.gz

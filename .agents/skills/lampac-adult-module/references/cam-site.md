@@ -104,3 +104,41 @@ Phần bắt buộc ở mọi site cam chỉ là **"Thêm vào model yêu thích
 
 Bài học 2026-12-07: agent làm CamSoda bằng list tĩnh 55 tag, bỏ sót panel Filters 9 nhóm và
 sai param phân trang (`?page=` thay vì `?p=`) → user phải nhắc 2 lần. Không lặp lại.
+
+## Họ BongaCams (BongaCams / Runetki) — tag & danh mục (đo 2026-12-09)
+
+Cùng API `tools/listing_v3.php` + `bcvcdn` + `get-member-chat-data`, nhưng **category khác tag**:
+
+| Loại | Param đúng | Ghi chú |
+|---|---|---|
+| Tab giới tính | `livetab=all\|female\|male\|couples\|transsexual\|new` | `new` = mới lên sóng |
+| **Danh mục (BongaCams)** | `livetab=female&category=<code>` | code lấy từ `headerCategories` của trang chủ (37 mục) |
+| **Danh mục/thẻ (Runetki)** | `livetab=<tab>&tag=<slug>` | slug lấy từ miniProfile |
+
+**Bẫy 1 — `livetab` gộp path:** gửi `livetab=female/tags/masturbation` → site **không báo lỗi**,
+trả nguyên danh sách tab (mọi "danh mục" ra cùng list). Phải tách thành `livetab=female&tag=masturbation`.
+
+**Bẫy 2 — slug sai cũng không báo lỗi:** `&tag=<slug-không-tồn-tại>` → 200 + trả nguyên tab.
+Xác thực bằng `total_count` so với baseline của tab đó (bằng nhau = slug bị bỏ qua):
+
+```sh
+# baseline
+curl_cffi GET "$HOST/tools/listing_v3.php?livetab=female&offset=0&limit=1"        # vd 1314
+curl_cffi GET "$HOST/tools/listing_v3.php?livetab=female&tag=masturbation&offset=0&limit=1"  # 1001 -> OK
+curl_cffi GET "$HOST/tools/listing_v3.php?livetab=female&tag=milf&offset=0&limit=1"          # 1316 -> slug sai
+```
+
+**Bẫy 3 — `/female/tags/<x>` không phải listing phòng:** đó là trang **index thẻ theo chữ cái**
+(`data-url="/api/get-tags-data?livetab=female&letter=<x>"`, ~128 KB, 0 card). Trang thẻ **thật**
+(vd `/female/tags/masturbation/`, ~328 KB) có `script#listingConfiguration` JSON:
+`{"initData":{"livetab":"female","tag":"masturbation","tagTitles":…}}` → đọc đây để lấy cặp param
+đúng và nhãn localized, không đoán.
+
+**Nguồn slug thật cho menu:** `GET /get-member-chat-data?username=<u>&withMiniProfile=1` →
+`result.miniProfile.tags.tags[].link.url` = `/female/tags/<slug>`; gom từ 5–10 phòng live rồi
+xác thực bằng `total_count` trước khi đưa vào menu. Slug bịa (`japanese`, `milf`, `bigtits`,
+`tattoo`, `toys`, `outdoor`…) → no-op, đừng đưa vào.
+
+**Tab-aware:** đang ở `male/couples/transsexual` thì category phải lọc trong chính tab đó
+(`?sort=<tab>/tags/<slug>` → `livetab=<tab>&tag=<slug>`); tag cùng slug hoạt động cho mọi tab
+(đo: `male&tag=chatting` = 11625, `all&tag=chatting` = 1123).

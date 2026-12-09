@@ -72,6 +72,10 @@ Poster = `thumbs.externulls.com/videos/<id>/<fc_thumbs[cuối]>.webp?size=320x18
 
 ## Giới hạn
 
+- **Row Diễn viên (100 mục `recommends?type=person`)**: cố tình KHÔNG đưa vào menu theo yêu
+  cầu user 2026-12-07; chip diễn viên trong popup vẫn mở tag thường.
+- **Live cams strip trên trang chủ beeg** (`go.stripchat.beeg.com/api/models`): promo nhúng
+  của Stripchat, không phải tag/filter của beeg → không port (module Stripchat đã có sẵn).
 - Search là tag-match (site thật cũng chỉ suggest tag qua WebSocket
   `wss://search.externulls.com` rồi nhảy trang tag) — không phải full-text.
 - `limit` tối thiểu 10; response list không có total.

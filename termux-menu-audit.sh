@@ -29,6 +29,21 @@ PY
 TOTAL=$(wc -l < "$TMPDIR_M/urls.txt")
 echo "module $ALIAS — $TOTAL mục menu"
 
+# SISI 9c: moi muc ROOT phai co submenu hoac search_on, neu khong bam khong dieu huong.
+ROOTBAD=$(python3 - "$TMPDIR_M/menu.json" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+bad=[x.get('title') for x in (d.get('menu') or []) if not x.get('submenu') and not x.get('search_on')]
+print(" | ".join(bad))
+PY
+)
+if [ -n "$ROOTBAD" ]; then
+  echo "ROOT ITEM CHET (9c): $ROOTBAD"
+  FAIL=1
+else
+  echo "ROOT: ok (moi muc deu co submenu hoac search_on)"
+fi
+
 i=0
 while IFS=$'\t' read -r depth title url; do
   i=$((i+1))

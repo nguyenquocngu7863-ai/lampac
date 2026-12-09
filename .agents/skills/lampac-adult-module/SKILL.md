@@ -56,6 +56,21 @@ viết dòng code module đầu tiên**, phải trả lời được và ghi l�
 Chỉ khi 4 câu trên có bằng chứng (URL + số đo) mới được viết module. Trong README phải có mục
 "SORT / FILTER / PAGINATION" ghi đúng các URL và giới hạn đã đo. Thiếu mục này = module chưa xong.
 
+### LUẬT 1b — CAPTURE KHÔNG SÓT + KHÔNG BỎ ROW FILTER NÀO (user chốt 2026-12-07)
+
+- **Lần soi site đầu tiên phải vét SẠCH mọi row/section của UI**: mọi row chip/tag/filter/tab
+  trên trang chủ + trang tag + trang detail đều phải xuất hiện trong bảng đo. Bằng chứng =
+  request log của Chrome thật (`x.sh`) + soi bundle: mỗi row phải tìm ra API trả nó. Nếu không
+  chắc còn thiếu → mở thêm 1 trang bất kỳ bằng Chrome và chụp lại request, KHÔNG được tự
+  kết luận "đủ" từ 1 lần lướt.
+- **Module cũng vậy**: giao module = đủ mọi row user nhìn thấy trên web. Player có thể lỗi
+  vì agent không test trực tiếp được (chờ user test là chuyện bình thường) — nhưng **BỎ QUATA
+  bất cứ row tag/filter nào là lỗi quy trình**, không phải "để lần sau". Bài học thực tế:
+  BeeG lần đầu chỉ lấy row Hãng phim (tĩnh từ yaml) mà bỏ row Thể loại + cơ chế ghép tag
+  `A+B` → user phải nhắc.
+- Nếu 1 row là promo của service khác (vd stripchat embed trên beeg) thì phải **ghi rõ trong
+  README** "cố tình không port vì X", không được bỏ im lặng.
+
 ## LUẬT 60 GIÂY (chốt 2026-11-30)
 
 Wifi giờ nhanh: **mọi test/verify/đo phải xong trong ≤ 60 giây**. Quá 60 s mà chưa ra kết
