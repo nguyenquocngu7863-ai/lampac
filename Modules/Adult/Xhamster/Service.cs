@@ -80,6 +80,42 @@ public static class XhamsterTo
 
         return url.ToString();
     }
+
+    /// <summary>
+    /// URL trang list theo loại chip. Đo 2026-12-09: creator chỉ nhận ?page=N
+    /// (/creators/x/2 = 404), còn categories/tags/channels nhận cả /N lẫn ?page=N.
+    /// Dùng ?page=N cho tất cả để một đường.
+    /// </summary>
+    public static string ChipUri(string host, string plugin, string kind, string slug, int pg = 1)
+    {
+        var url = StringBuilderPool.ThreadInstance;
+
+        url.Append(host);
+
+        if (!string.IsNullOrEmpty(plugin) && plugin != "xmr")
+        {
+            url.Append("/");
+            url.Append(plugin == "xmrsml" ? "shemale" : "gay");
+        }
+
+        url.Append(kind switch
+        {
+            "model" => "/creators/",
+            "channel" => "/channels/",
+            "cat" => "/categories/",
+            _ => "/tags/"
+        });
+
+        url.Append(HttpUtility.UrlEncode(slug));
+
+        if (pg > 1)
+        {
+            url.Append("?page=");
+            url.Append(pg);
+        }
+
+        return url.ToString();
+    }
     #endregion
 
     #region Playlist
@@ -441,6 +477,122 @@ public static class XhamsterTo
             },
             recomends = Playlist(route, html)
         };
+    }
+    #endregion
+
+    #region Chips (Popup)
+    public static List<(string kind, string slug, string name)> Chips(string html)
+    {
+        var list = new List<(string, string, string)>();
+        if (string.IsNullOrEmpty(html))
+            return list;
+
+        RootTag root = null;
+
+        try
+        {
+            ReadOnlySpan<char> json = Rx.Slice(html, "window.initials=", ";</script>");
+            if (json.IsEmpty)
+                return list;
+
+            root = JsonSerializer.Deserialize<RootTag>(json, new JsonSerializerOptions
+            {
+                AllowTrailingCommas = true
+            });
+        }
+        catch { }
+
+        var tags = root?.videoTagsComponent?.tags;
+        if (tags == null || tags.Count == 0)
+            return list;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var tag in tags)
+        {
+            if (string.IsNullOrWhiteSpace(tag?.slug) || string.IsNullOrWhiteSpace(tag.name))
+                continue;
+
+            string kind =
+                tag.isChannel ? "channel" :
+                (tag.isPornstar || tag.isCreator) ? "model" :
+                tag.isCategory ? "cat" :
+                tag.isTag ? "tag" : "tag";
+
+            if (!seen.Add(kind + "/" + tag.slug))
+                continue;
+
+            list.Add((kind, tag.slug.Trim(), HttpUtility.HtmlDecode(tag.name).Trim()));
+        }
+
+        return list;
+    }
+    #endregion
+
+    #region PlaylistRelated
+    /// <summary>
+    /// Video liên quan: lấy từ block JSON "relatedVideosComponent" của trang detail
+    /// (cùng khối window.initials đầu trang).
+    /// </summary>
+    public static List<PlaylistItem> PlaylistRelated(string route, ReadOnlySpan<char> html, string self)
+    {
+        var empty = new List<PlaylistItem>();
+        if (html.IsEmpty)
+            return empty;
+
+        RootTag root = null;
+
+        try
+        {
+            ReadOnlySpan<char> json = Rx.Slice(html, "window.initials=", ";</script>");
+            if (json.IsEmpty)
+                return empty;
+
+            root = JsonSerializer.Deserialize<RootTag>(json, new JsonSerializerOptions
+            {
+                AllowTrailingCommas = true
+            });
+        }
+        catch { }
+
+        var videos = root?.relatedVideosComponent?.videoTabInitialData?.videoListProps?.videoThumbProps;
+        if (videos == null || videos.Count == 0)
+            return empty;
+
+        var rel = new List<PlaylistItem>(videos.Count);
+
+        foreach (var video in videos)
+        {
+            if (string.IsNullOrEmpty(video.title) || string.IsNullOrWhiteSpace(video.pageURL))
+                continue;
+
+            string href = video.pageURL;
+            if (!string.IsNullOrEmpty(self) &&
+                string.Equals(href.TrimEnd('/'), self.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            int duration = video.duration > 60 ? (video.duration / 60) : 0;
+
+            rel.Add(new PlaylistItem()
+            {
+                name = video.title,
+                video = $"{route}?uri={HttpUtility.UrlEncode(Regex.Replace(href, "^https?://[^/]+/", ""))}",
+                picture = video.thumbURL,
+                quality = video.isUHD ? "HD" : null,
+                preview = video.trailerURL ?? video.trailerFallbackUrl,
+                time = duration > 0 ? $"{duration}m" : null,
+                json = true,
+                related = true,
+                bookmark = new Bookmark()
+                {
+                    site = "xmr",
+                    href = href,
+                    image = video.thumbURL
+                }
+            });
+        }
+
+        return rel;
     }
     #endregion
 }

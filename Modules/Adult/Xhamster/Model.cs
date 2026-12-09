@@ -39,3 +39,46 @@ public class VideoThumbProps
 
     public bool isUHD { get; set; }
 }
+
+// ---- popup (detail page) ----
+
+public class RootTag
+{
+    public VideoTagsComponent videoTagsComponent { get; set; }
+
+    public RelatedVideosComponent relatedVideosComponent { get; set; }
+}
+
+public class VideoTagsComponent
+{
+    public List<VideoTag> tags { get; set; }
+}
+
+public class VideoTag
+{
+    public string name { get; set; }
+
+    public string slug { get; set; }
+
+    public string url { get; set; }
+
+    public bool isChannel { get; set; }
+
+    public bool isCategory { get; set; }
+
+    public bool isTag { get; set; }
+
+    public bool isPornstar { get; set; }
+
+    public bool isCreator { get; set; }
+}
+
+public class RelatedVideosComponent
+{
+    public RelatedTabData videoTabInitialData { get; set; }
+}
+
+public class RelatedTabData
+{
+    public VideoListProps videoListProps { get; set; }
+}

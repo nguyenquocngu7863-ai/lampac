@@ -11,15 +11,20 @@ using Shared.Services.HTTP;
 using Shared.Services.Hybrid;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Web;
 
 namespace Xhamster;
 
 public class XhamsterController : BaseSisiController
 {
     static readonly HttpClient http2Client = FriendlyHttp.CreateHttp2Client();
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<
+        string, (DateTime at, List<(string kind, string slug, string name)> chips)> _chips = new();
 
     public XhamsterController() : base(ModInit.conf)
     {
@@ -33,16 +38,40 @@ public class XhamsterController : BaseSisiController
     [HttpGet]
     [Staticache(11)]
     [Route("xmr"), Route("xmrgay"), Route("xmrsml")]
-    async public Task<ActionResult> Index(string search, string c, string q, string sort = "newest", int pg = 1)
+    async public Task<ActionResult> Index(string search, string c, string kind, string rel, string q, string sort = "newest", int pg = 1)
     {
         if (await IsRequestBlocked(rch: true, rch_keepalive: -1))
             return badInitMsg;
+
+        // ===== mục "Liên quan": video cùng trang detail =====
+        if (!string.IsNullOrWhiteSpace(rel))
+        {
+            if (!IsDetailUri(rel) || pg > 1)
+                return EmptyJson();
+
+            var relList = await InvokeCacheResult($"xhamster:rel:{rel}", 360,
+                jsonContext.ListPlaylistItem, async e =>
+            {
+                string relHtml = await FetchTextAsync(XhamsterTo.StreamLinksUri(init.host, rel));
+                var list = XhamsterTo.PlaylistRelated("xmr/vidosik", relHtml, rel);
+
+                if (list == null || list.Count == 0)
+                    return e.Fail("empty");
+
+                return e.Success(list);
+            });
+
+            if (relList.Value == null || relList.Value.Count == 0)
+                return EmptyJson();
+
+            return PlaylistResult(relList.Value, false, null, total_pages: 1);
+        }
 
         pg++;
         string plugin = Regex.Match(HttpContext.Request.Path.Value, "^/([a-z]+)").Groups[1].Value;
 
         SemaphorManager semaphore = null;
-        string semaphoreKey = $"{plugin}:{search}:{sort}:{c}:{q}:{pg}";
+        string semaphoreKey = $"{plugin}:{search}:{sort}:{c}:{kind}:{q}:{pg}";
 
         List<PlaylistItem> playlists = null;
         HybridCacheEntry<List<PlaylistItem>> entryCache;
@@ -78,7 +107,9 @@ public class XhamsterController : BaseSisiController
                 if (next)
                 {
                     string listHtml = await FetchTextAsync(
-                        XhamsterTo.Uri(init.host, plugin, search, c, q, sort, pg));
+                        !string.IsNullOrEmpty(kind)
+                            ? XhamsterTo.ChipUri(init.host, plugin, kind, c, pg)
+                            : XhamsterTo.Uri(init.host, plugin, search, c, q, sort, pg));
                     if (!string.IsNullOrEmpty(listHtml))
                         playlists = XhamsterTo.Playlist("xmr/vidosik", listHtml);
 
@@ -156,6 +187,148 @@ public class XhamsterController : BaseSisiController
 
         return OnResult(cache);
     }
+
+    [HttpGet]
+    [Staticache(manually: true)]
+    [Route("xmr/genres"), Route("xmrgay/genres"), Route("xmrsml/genres")]
+    async public Task<ActionResult> Genres(string uri, string rel, string kind, int pg = 1)
+    {
+        if (string.IsNullOrWhiteSpace(uri))
+            return EmptyPopup();
+
+        if (!IsDetailUri(uri))
+            return EmptyPopup();
+
+        // ===== mục "Liên quan": list video cùng trang detail =====
+        if (!string.IsNullOrEmpty(rel))
+        {
+            if (pg > 1)
+                return EmptyJson();
+
+            if (!IsDetailUri(uri))
+                return EmptyJson();
+
+            var relatedVideos = await InvokeCacheResult($"xhamster:rel:{uri}", 360,
+                jsonContext.ListPlaylistItem, async e =>
+            {
+                string relHtml = await FetchTextAsync(XhamsterTo.StreamLinksUri(init.host, uri));
+                var list = XhamsterTo.PlaylistRelated("xmr/vidosik", relHtml, uri);
+
+                if (list == null || list.Count == 0)
+                    return e.Fail("empty");
+
+                return e.Success(list);
+            });
+
+            if (relatedVideos.Value == null || relatedVideos.Value.Count == 0)
+                return EmptyJson();
+
+            return PlaylistResult(relatedVideos.Value, false, null, total_pages: 1);
+        }
+
+        // ===== mục chip của trang detail (cache RAM 6h theo uri) =====
+        if (!_chips.TryGetValue(uri, out var hit)
+            || DateTime.UtcNow - hit.at > TimeSpan.FromMinutes(360)
+            || hit.chips.Count == 0)
+        {
+            List<(string kind, string slug, string name)> list = null;
+
+            try
+            {
+                string html = await FetchTextAsync(XhamsterTo.StreamLinksUri(init.host, uri));
+                list = XhamsterTo.Chips(html);
+            }
+            catch { }
+
+            if (list == null || list.Count == 0)
+                return EmptyPopup();
+
+            _chips[uri] = (DateTime.UtcNow, list);
+            hit = (DateTime.UtcNow, list);
+        }
+
+        var chips = hit.chips;
+
+        if (chips == null || chips.Count == 0)
+            return EmptyPopup();
+
+        return GenresResult(chips, uri, kind);
+
+    }
+
+    ActionResult GenresResult(List<(string kind, string slug, string name)> chips, string uri, string kind)
+    {
+        string plugin = Regex.Match(HttpContext.Request.Path.Value, "^/([a-z]+)").Groups[1].Value;
+
+        // đang lọc theo 1 chip -> ẩn nhóm đó cho đỡ nhiễu
+        var groups = new List<object>(4);
+
+        foreach (var def in new[]
+        {
+            ("cat", "Thể loại"),
+            ("model", "Diễn viên"),
+            ("channel", "Kênh"),
+            ("tag", "Thẻ")
+        })
+        {
+            if (def.Item1 == kind)
+                continue;
+
+            var items = chips.Where(x => x.kind == def.Item1).Select(x => new
+            {
+                title = x.name,
+                url = $"{host}/{plugin}?c={HttpUtility.UrlEncode(x.slug)}&kind={x.kind}"
+            }).ToList();
+
+            if (items.Count == 0)
+                continue;
+
+            groups.Add(new { title = def.Item2, items });
+        }
+
+        groups.Add(new
+        {
+            title = "Liên quan",
+            items = new[]
+            {
+                new
+                {
+                    title = "Video liên quan",
+                    plain = true,
+                    url = $"{host}/{plugin}?rel={HttpUtility.UrlEncode(uri)}"
+                }
+            }
+        });
+
+        return Json(new { items = new object[0], groups });
+    }
+
+    /// <summary>
+    /// uri popup là path tương đối của trang detail (vd "videos/slug-id") hoặc URL tuyệt đối
+    /// cùng host. Chặn SSRF: chỉ nhận path nội bộ hoặc host của site.
+    /// </summary>
+    bool IsDetailUri(string uri)
+    {
+        if (string.IsNullOrWhiteSpace(uri))
+            return false;
+
+        if (!uri.Contains("://", StringComparison.Ordinal))
+            return !uri.StartsWith("//", StringComparison.Ordinal)
+                && !uri.StartsWith("/", StringComparison.Ordinal);
+
+        return System.Uri.TryCreate(uri, UriKind.Absolute, out var u)
+            && init.host.Contains(u.Host, StringComparison.OrdinalIgnoreCase);
+    }
+
+    ActionResult EmptyPopup() => Json(new { items = new object[0], groups = new object[0] });
+
+    ActionResult EmptyJson()
+    {
+        Response.Headers.CacheControl = "no-cache";
+        return Content("{\"count\":0,\"total_pages\":1,\"menu\":[],\"list\":[]}",
+            "application/json; charset=utf-8");
+    }
+
 
     // ================= HTTP =================
     // lay bang Chromium cua Lampac khi HTTP khong ra HTML.

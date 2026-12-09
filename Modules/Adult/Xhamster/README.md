@@ -21,8 +21,9 @@
 
 | Маршрут | Назначение |
 |---------|------------|
-| **`xmr`**, **`xmrgay`**, **`xmrsml`** | Списки и разделы. |
+| **`xmr`**, **`xmrgay`**, **`xmrsml`** | Списки и разделы (`?rel=<uri>` — похожие видео). |
 | **`xmr/vidosik`** | Карточка видео. |
+| **`xmr/genres`** (+`xmrgay/`, `xmrsml/`) | Popup long-press: chip thể loại/diễn viên/kênh/thẻ + «Liên quan» (`?rel=`). |
 
 ## Файлы
 
@@ -37,3 +38,16 @@
 - Đã đổi `host` trong `ModInit` + `~/lampac-run/current.conf`; gỡ toàn bộ relay của module.
 - Localhost đo được: `/xmr` 200 · 46 item; `/xmr/vidosik` 200 (`qualitys.auto` = m3u8 trực tiếp,
   trước đó là `503 stream_links`). Tiêu đề card là tiếng Việt do mirror `vi.`.
+
+## 2026-12-09 — popup (long-press) + «Liên quan»
+
+- Chip lấy từ JSON `window.initials` → `videoTagsComponent.tags` (regex HTML cũ cần 300 ký tự
+  nên trượt: avatar markup dài hơn). Loại chip theo cờ thật: `isChannel`→Kênh,
+  `isPornstar|isCreator`→Diễn viên, `isCategory`→Thể loại, `isTag`→Thẻ.
+- URL chip đi qua route module `/{plugin}?c=<slug>&kind=<kind>`; `Service.ChipUri` dựng
+  `/creators|/channels|/categories|/tags/<slug>?page=N` (đo: creator chỉ nhận `?page=`,
+  `/creators/x/2` = 404; cat/tag/channel nhận cả hai).
+- «Liên quan» lấy `relatedVideosComponent.videoTabInitialData.videoListProps.videoThumbProps`
+  (11 item), loại chính nó; `?rel=` trả `total_pages:1`, `pg=2` rỗng.
+- Route `/genres` có cho cả 3 plugin. `check.sh` 0 error · `popup.sh xmr` **PASS**
+  (3 nhóm/20 chip, rel 11/tp=1) · `xmrgay` 4+1/thẻ, `xmrsml` 8+1+22 chip.
