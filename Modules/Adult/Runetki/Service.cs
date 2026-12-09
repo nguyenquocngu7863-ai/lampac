@@ -13,7 +13,33 @@ public static class RunetkiTo
 {
     public static string Uri(string host, string sort, int pg)
     {
-        return $"{host}/tools/listing_v3.php?livetab={sort ?? "all"}&offset={(pg > 1 ? ((pg - 1) * 72) : 0)}&limit=72";
+        int offset = pg > 1 ? ((pg - 1) * 72) : 0;
+        string tab = "all";
+        string tag = null;
+
+        if (!string.IsNullOrWhiteSpace(sort))
+        {
+            // "<tab>/tags/<slug>" -> livetab=<tab>&tag=<slug>
+            // (site KHONG hieu livetab=.../tags/...) — đo 2026-12-08.
+            const string marker = "/tags/";
+            int idx = sort.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx > 0)
+            {
+                tab = sort[..idx];
+                tag = sort[(idx + marker.Length)..].Trim().Trim('/');
+            }
+            else
+            {
+                tab = sort;
+            }
+        }
+
+        string url = $"{host}/tools/listing_v3.php?livetab={tab}&offset={offset}&limit=72";
+
+        if (!string.IsNullOrWhiteSpace(tag))
+            url += $"&tag={System.Uri.EscapeDataString(tag)}";
+
+        return url;
     }
 
     public static List<PlaylistItem> Playlist(string host, string route, ReadOnlySpan<char> html, out int total_pages, Func<PlaylistItem, PlaylistItem> onplaylist = null)
@@ -189,6 +215,9 @@ public static class RunetkiTo
             if (memoryCache.TryGetValue(menuKey, out List<MenuItem> menu))
                 return menu;
 
+            // tab hiện tại (female/male/couples/transsexual/all) để danh mục lọc đúng tab
+            string tab = CurrentTab(sort);
+
             var genderMenu = new List<MenuItem>(6)
             {
                 new("Tốt nhất", ListUrl(host, route, null)),
@@ -202,41 +231,37 @@ public static class RunetkiTo
             // The live providers use a female/tags/<tag> listing for their
             // category pages. Keep the tags in one place so both cam sources have
             // the same useful browsing experience as Chaturbate.
-            var categoryMenu = new List<MenuItem>(34)
+            // Chỉ những slug có thật trên site (đo 2026-12-08 bằng total_count của listing_v3);
+            // slug sai bị site bỏ qua và trả nguyên danh sách tab.
+            var categoryMenu = new List<MenuItem>(26)
             {
-                new("Tất cả", CategoryAllUrl(host, route, sort)),
-                new("Á châu", TagUrl(host, route, "asian")),
-                new("Nhật Bản", TagUrl(host, route, "japanese")),
-                new("Hàn Quốc", TagUrl(host, route, "korean")),
-                new("Ấn Độ", TagUrl(host, route, "indian")),
-                new("Ả Rập", TagUrl(host, route, "arab")),
-                new("Nga", TagUrl(host, route, "russian")),
-                new("Latinh", TagUrl(host, route, "latina")),
-                new("Da đen", TagUrl(host, route, "ebony")),
-                new("Da trắng", TagUrl(host, route, "white")),
-                new("Tóc vàng", TagUrl(host, route, "blonde")),
-                new("Tóc nâu", TagUrl(host, route, "brunette")),
-                new("Tóc đỏ", TagUrl(host, route, "redhead")),
-                new("MILF", TagUrl(host, route, "milf")),
-                new("Trưởng thành", TagUrl(host, route, "mature")),
-                new("Nhỏ nhắn", TagUrl(host, route, "petite")),
-                new("Ngực lớn", TagUrl(host, route, "bigtits")),
-                new("Mông lớn", TagUrl(host, route, "bigass")),
-                new("Mới lên sóng", TagUrl(host, route, "new")),
-                new("Lovense", TagUrl(host, route, "lovense")),
-                new("Tương tác", TagUrl(host, route, "interactive")),
-                new("Anal", TagUrl(host, route, "anal")),
-                new("Squirt", TagUrl(host, route, "squirt")),
-                new("Lesbian", TagUrl(host, route, "lesbian")),
-                new("Tự sướng", TagUrl(host, route, "masturbation")),
-                new("Đồ chơi", TagUrl(host, route, "toys")),
-                new("Ngoài trời", TagUrl(host, route, "outdoor")),
-                new("Xăm", TagUrl(host, route, "tattoo")),
-                new("Hút thuốc", TagUrl(host, route, "smoking")),
-                new("Chân", TagUrl(host, route, "feet")),
-                new("BDSM", TagUrl(host, route, "bdsm")),
-                new("Có lông", TagUrl(host, route, "hairy")),
-                new("Cạo", TagUrl(host, route, "shaven"))
+                new("Tất cả", CategoryAllUrl(host, route, tab)),
+                new("Trò chuyện", TagUrl(host, route, tab, "chatting")),
+                new("Nhảy múa", TagUrl(host, route, tab, "dancing")),
+                new("Tự sướng", TagUrl(host, route, tab, "masturbation")),
+                new("Đồ chơi", TagUrl(host, route, tab, "dildo-play")),
+                new("Lovense", TagUrl(host, route, tab, "lovense")),
+                new("Bú cu", TagUrl(host, route, tab, "blowjob")),
+                new("Bàn chân", TagUrl(host, route, tab, "foot-fetish")),
+                new("Dùng ngón", TagUrl(host, route, tab, "fingering")),
+                new("Nuốt sâu", TagUrl(host, route, tab, "deepthroat")),
+                new("Show cam", TagUrl(host, route, tab, "camshow")),
+                new("Chơi hậu", TagUrl(host, route, tab, "anal-play")),
+                new("Khoe hàng", TagUrl(host, route, tab, "flashing")),
+                new("Squirt", TagUrl(host, route, tab, "squirt")),
+                new("Nói bẩn", TagUrl(host, route, tab, "dirty-talk")),
+                new("Đụ mông", TagUrl(host, route, tab, "ass-fucking")),
+                new("Xuất tinh", TagUrl(host, route, tab, "cumming")),
+                new("Nữ thống trị", TagUrl(host, route, tab, "female-domination")),
+                new("Đụ", TagUrl(host, route, tab, "fucking")),
+                new("Đụ 2 lỗ", TagUrl(host, route, tab, "double-penetration")),
+                new("Ngồi mặt", TagUrl(host, route, tab, "facesitting")),
+                new("Creampie", TagUrl(host, route, tab, "creampie")),
+                new("Bắn mặt", TagUrl(host, route, tab, "facial")),
+                new("Fisting", TagUrl(host, route, tab, "fisting")),
+                new("Nga", TagUrl(host, route, tab, "russian")),
+                new("Hút thuốc", TagUrl(host, route, tab, "smoking")),
+                new("BDSM", TagUrl(host, route, tab, "bdsm"))
             };
 
             string genderTitle = GenderTitle(sort);
@@ -271,15 +296,30 @@ public static class RunetkiTo
                 : $"{host}/{route}?sort={sort}";
         }
 
-        static string TagUrl(string host, string route, string tag)
-            => ListUrl(host, route, $"female/tags/{tag}");
+        static string TagUrl(string host, string route, string tab, string tag)
+            => ListUrl(host, route, $"{tab}/tags/{tag}");
 
-        static string CategoryAllUrl(string host, string route, string sort)
+        static string CategoryAllUrl(string host, string route, string tab)
+            => ListUrl(host, route, tab == "all" ? null : tab);
+
+        static string CurrentTab(string sort)
         {
-            if (!string.IsNullOrWhiteSpace(sort) && sort.StartsWith("female/tags/", StringComparison.OrdinalIgnoreCase))
-                sort = "female";
+            if (string.IsNullOrWhiteSpace(sort))
+                return "all";
 
-            return ListUrl(host, route, sort);
+            const string marker = "/tags/";
+            int idx = sort.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx > 0)
+                return sort[..idx];
+
+            return sort switch
+            {
+                "female" => "female",
+                "male" => "male",
+                "couples" => "couples",
+                "transsexual" => "transsexual",
+                _ => "all"
+            };
         }
 
         static string GenderTitle(string sort)
@@ -287,8 +327,8 @@ public static class RunetkiTo
             if (string.IsNullOrWhiteSpace(sort))
                 return "Tốt nhất";
 
-            if (sort.StartsWith("female/tags/", StringComparison.OrdinalIgnoreCase))
-                return "Nữ";
+            if (sort.Contains("/tags/", StringComparison.OrdinalIgnoreCase))
+                return GenderTitle(sort[..sort.LastIndexOf("/tags/", StringComparison.OrdinalIgnoreCase)]);
 
             return sort switch
             {
@@ -303,18 +343,18 @@ public static class RunetkiTo
 
         static string CategoryTitle(string sort, List<MenuItem> categoryMenu)
         {
-            const string prefix = "female/tags/";
-            if (string.IsNullOrWhiteSpace(sort) || !sort.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            const string marker = "/tags/";
+            int idx = string.IsNullOrWhiteSpace(sort) ? -1 : sort.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx <= 0)
                 return "tất cả";
 
-            string tag = sort[prefix.Length..];
             foreach (var item in categoryMenu)
             {
                 if (item.playlist_url.EndsWith($"sort={sort}", StringComparison.OrdinalIgnoreCase))
                     return item.title;
             }
 
-            return tag;
+            return sort[(idx + marker.Length)..];
         }
     }
 }

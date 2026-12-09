@@ -37,5 +37,10 @@
   - **Thẻ của phòng**: tag thật từ `GET /get-member-chat-data?username=&withMiniProfile=1`
     (host `rus.runetki5.com`, fallback `rt.runetki5.com`), nhãn `TagVi` + slug EN.
   - **Liên quan**: "Phòng cùng thẻ" `?rel=<user>` plain:true (1 trang).
+- Danh mục (dòng 2 menu): `?sort=<tab>/tags/<slug>` → `livetab=<tab>&tag=<slug>`.
+  Site **không** hiểu `livetab=female/tags/<slug>` (trả nguyên tab) — đo 2026-12-08.
+  Menu chỉ giữ slug có thật (chatting, dancing, masturbation, dildo-play, blowjob, ...);
+  slug sai → site trả nguyên danh sách tab nên đã bỏ khỏi menu. Tab-aware:
+  đang ở Nữ/Nam/Cặp đôi/Chuyển giới thì danh mục lọc trong chính tab đó.
 - SISI plugin: thêm `runetki` vào danh sách site cam (nhãn "Thêm vào model yêu thích").
 - Verify: `check.sh` 0 error · `popup.sh runetki` **PASS** · `splay runetki` **DECODE ĐƯỢC**.
