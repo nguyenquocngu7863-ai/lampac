@@ -30,7 +30,7 @@ public class PornhatController : BaseSisiController
         if (pg < 1) pg = 1;
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
-            ipkey($"pornhat:v2:{search}:{c}:{pg}"), 10, async e =>
+            ipkey($"pornhat:v3:{search}:{c}:{pg}"), 10, async e =>
         {
             string target = PornhatTo.Uri(init.host, search, c, pg);
             string html = await FetchHtmlAsync(target);
@@ -90,7 +90,7 @@ public class PornhatController : BaseSisiController
         var sub = trends.Select(x => new MenuItem(x.Item1, root + (string.IsNullOrEmpty(x.Item2) ? "" : "?c=" + x.Item2))).ToList();
         menu.Add(new MenuItem { title = "Danh sách", playlist_url = "submenu", submenu = sub });
 
-        string menuKey = ipkey("pornhat:v2:tags-menu");
+        string menuKey = ipkey("pornhat:v3:tags-menu");
         if (!hybridCache.TryGetValue(menuKey, out List<(string slug, string name)> cachedTags))
             cachedTags = null;
         if (cachedTags == null || cachedTags.Count == 0)

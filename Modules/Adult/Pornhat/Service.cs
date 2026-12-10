@@ -91,7 +91,15 @@ public static class PornhatTo
                 name = name,
                 picture = poster,
                 time = duration,
-                json = true
+                json = true,
+                // Popup long-press cua SISI (sisi.js:290) thoat ngay khi item khong co
+                // bookmark -> module thieu field nay thi menu giu cam lang du /genres OK.
+                bookmark = new Bookmark()
+                {
+                    site = "pornhat",
+                    href = SiteHost + href,
+                    image = poster
+                }
             });
         }
         return list;
@@ -118,9 +126,16 @@ public static class PornhatTo
             RegexOptions.IgnoreCase | RegexOptions.Singleline))
         {
             string slug = m.Groups[1].Value.Trim('/');
+            // Trang /tags/ chứa cả đoạn template JS:
+            //   $html += '<a class="item" href="/tags/'+ tag.dir +'/">'+ tag.title +' ('+ tag.total_videos +')</a>';
+            // regex ăn trúng nó và sinh nhóm rác "Thẻ '" + item "'+ tag.title +'". Chỉ nhận slug thật.
+            if (!Regex.IsMatch(slug, @"^tags/[a-z0-9\-]+$", RegexOptions.IgnoreCase))
+                continue;
             string name = Decode(Regex.Replace(m.Groups[2].Value, @"<[^>]+>", " "));
             name = Regex.Replace(name, @"\s*\(\s*[0-9,.]+\s*\)\s*$", "").Trim();
             name = Regex.Replace(name, @"\s+", " ");
+            if (string.IsNullOrEmpty(name) || name.Contains("'+") || name.Contains("+'"))
+                continue;
             if (!IsAllowedLabel(name) || !seen.Add(slug)) continue;
             tags.Add((slug, name));
         }
