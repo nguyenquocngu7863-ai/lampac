@@ -197,7 +197,17 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
         `popup.sh` PASS · `splay` giải mã được (`rs=4`, `t=7.1s`, `d=932`). Bug đã sửa:
         sort phải dùng `/{sort}/all_time/{pg}/` (dạng `/{sort}/{pg}/` ra bộ lọc khác, `tp` sai);
         `video_url` + `video_alt_url` 302 → `streamproxy=true`.
-- [x] Batch 6: `watchporn` ✅ 2026-12-07 (`Modules/Adult/Watchporn`, commit ngay sau) · còn `xozilla`, `xxxperevod`, `youjizz`, `24video`
+- [x] Batch 6: `watchporn` ✅ 2026-12-07 (`Modules/Adult/Watchporn`, commit ngay sau) · còn `xozilla`, `xxxperevod`, `24video`
+- [x] **YouJizz** (`www.youjizz.com`) — xong 2026-12-10: home 24/`tp=193828` · pg2 24 (0 trùng) ·
+      `c=categories/japanese` 24/`tp=6` (pg2 24) · `c=tags/ai generated` 24/`tp=67` ·
+      `search=milf` 24/`tp=417` · `sort=most-popular` 24/`tp=2000` (7 sort path home: newest-clips,
+      most-popular, top-rated-week, trending, top-rated, top-rated-month, highdefinition) ·
+      menu Thể loại 49 (footer nav; `/categories` 404) + Thẻ 12.070 cắt bucket 300 → 41 mục ·
+      vidosik 3 quality (360p/1080p/Auto, `streamproxy=true` + Referer) + 11 recommends ·
+      genres 2 nhóm (Thẻ 23 + Liên quan), rel 11 `tp=1`, `rel&pg=2` rỗng, uri rác 200 rỗng ·
+      `popup.sh` PASS · `splay` PLAYER DECODE DUOC · NextHUB `youjizz.yaml` đặt `enable:false`.
+      Ghi chú: card `name/time/quality` lấy đúng markup; related card dùng class
+      `agego-content-title related-thumb` (regex phải cho hậu tố).
 
 ### Phase 2 — Nhóm B iframe/API/bindingToIP
 

@@ -1,0 +1,9 @@
+{
+  "name": "YouJizz",
+  "description": "YouJizz - HD tube (HTML + dataEncodings MP4/HLS)",
+  "version": "1.0.0",
+  "author": "Lampac",
+  "site": "https://www.youjizz.com",
+  "enable": true,
+  "dynamic": true
+}
