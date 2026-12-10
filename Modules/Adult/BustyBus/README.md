@@ -19,8 +19,9 @@ Tube HTML server-side (không cần Chrome). Host: `https://bustybus.com`, alias
 - **SORT** chỉ ở trang chủ, mỗi kiểu là **path riêng**: `/new-videos/{pg}/`,
   `/best-videos/{pg}/`, `/hot/{pg}/` (trang 1 của `hot` là `/`). `/random/` bỏ vì không phân trang.
 - **FILTER**: thể loại `/videos/<slug>/{pg}/` (284 mục, lấy từ `/videos-by-categories/`),
-  diễn viên `/pornstar/<slug>/{pg}/` (500 mục trang 1, lấy từ `/videos-by-pornstars/`),
   kênh `/channels/<slug>/{pg}/` (107 mục, lấy từ `/channels/`).
+  (Diễn viên `/pornstar/<slug>/` bỏ 2026-12-10 theo yêu cầu — site có 500+ nên menu phải cắt
+  bucket 2 tầng, dài dòng; đã xoá parser + nhánh `ps:` + mục menu.)
 - **PAGINATION**: `.../<pg>/` (trang 1 không có số). Site **không in tổng số trang**, chỉ có nút
   `Next` (`li.b-pagination__next`) → `Pages()` trả `pg+1` khi còn Next, hết Next trả `pg`.
 - **SEARCH**: `/search/<slug>/{pg}/`, slug lowercase nối bằng `-` (`big ass` → `/search/big-ass/`).
@@ -48,8 +49,7 @@ không có `href="/video?play=<số>"`.
 1. `Tìm kiếm`
 2. `Sắp xếp: <đang mở>` — chỉ khi không search/không `c` (3 kiểu ở trên)
 3. `Thể loại (284)`
-4. `Diễn viên 1-300` + `Diễn viên 301-500` (bucket ≤300 vì SISI chỉ hiện 1 tầng submenu)
-5. `Kênh (107)`
+4. `Kênh (107)`
 
 Menu 100% tiếng Việt/Anh (tên riêng site giữ nguyên), 0 CJK/Cyrillic.
 
@@ -63,8 +63,14 @@ tiêu đề card liên quan) → không bịa chip. `uri` rác/host lạ → `{"
 
 - `check.sh`: 0 error · `loaded module: BustyBus`
 - home 108 item (`tp=2`) · `pg=2` 108 item khác trang 1 · `sort=new-videos` khác thứ tự home
-- `c=cat:big-tits` 108 (`tp=2`) · `c=ps:aaliyah-jolie` 1 (`tp=1`) · `c=ch:brazzers` 108 (`tp=2`)
+- `c=cat:big-tits` 108 (`tp=2`) · `c=ch:brazzers` 108 (`tp=2`)
 - `search=teen` 108 (`tp=2`) · `search=big ass` 108
 - `vidosik`: 1 quality `Auto` + 54 recommends
 - `genres`: 2 nhóm (Thể loại 5 chip + Liên quan) · `rel` 54 item `tp=1`
 - `popup.sh bustybus` **PASS** · `splay bustybus` **PLAYER DECODE DUOC** (`rs=4`, `t=7.8`, `d=718`, `err=null`)
+
+## Thay đổi 2026-12-10 (sau khi user test)
+
+- Bỏ mục menu `Diễn viên` (kèm parser `Pornstars()`, nhánh `c=ps:`, helper `Buckets()`).
+  Menu còn: Tìm kiếm · Sắp xếp · Thể loại (284) · Kênh (107). `check.sh` 0 error,
+  home 108/tp=2, `popup.sh` vẫn PASS.

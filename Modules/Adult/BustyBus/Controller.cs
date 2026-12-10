@@ -92,9 +92,8 @@ public class BustyBusController : BaseSisiController
     async Task<List<MenuItem>> MenuBaseAsync()
     {
         var categories = await CategoriesAsync();
-        var pornstars = await PornstarsAsync();
         var channels = await ChannelsAsync();
-        return BustyBusTo.Menu(host, categories, pornstars, channels);
+        return BustyBusTo.Menu(host, categories, channels);
     }
 
     async Task<List<(string name, string slug)>> CategoriesAsync()
@@ -112,23 +111,6 @@ public class BustyBusController : BaseSisiController
         }
 
         return categories ?? new List<(string name, string slug)>();
-    }
-
-    async Task<List<(string name, string slug)>> PornstarsAsync()
-    {
-        string key = ipkey("bustybus:taxonomy:ps");
-
-        if (!hybridCache.TryGetValue(key, out List<(string name, string slug)> pornstars)
-            || pornstars == null || pornstars.Count == 0)
-        {
-            string html = await FetchHtmlAsync(BustyBusTo.SiteHost + "/videos-by-pornstars/");
-            pornstars = BustyBusTo.Pornstars(html ?? "");
-
-            if (pornstars.Count > 0)
-                hybridCache.Set(key, pornstars, cacheTime(720));
-        }
-
-        return pornstars ?? new List<(string name, string slug)>();
     }
 
     async Task<List<(string name, string slug)>> ChannelsAsync()

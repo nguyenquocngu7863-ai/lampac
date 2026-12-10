@@ -48,7 +48,6 @@ public static class BustyBusTo
     // ===== URL =====
     // search   /search/<kw>/<pg>/
     // category /videos/<slug>/<pg>/
-    // pornstar /pornstar/<slug>/<pg>/
     // channel  /channels/<slug>/<pg>/
     // home     /<sort>/<pg>/
     public static string ListUrl(string host, string search, string c, string sort, int pg)
@@ -67,12 +66,7 @@ public static class BustyBusTo
             string cc = c.Trim();
             string path = "/videos/";
 
-            if (cc.StartsWith("ps:", StringComparison.OrdinalIgnoreCase))
-            {
-                path = "/pornstar/";
-                cc = cc.Substring(3);
-            }
-            else if (cc.StartsWith("ch:", StringComparison.OrdinalIgnoreCase))
+            if (cc.StartsWith("ch:", StringComparison.OrdinalIgnoreCase))
             {
                 path = "/channels/";
                 cc = cc.Substring(3);
@@ -211,27 +205,6 @@ public static class BustyBusTo
         return res;
     }
 
-    // /videos-by-pornstars/ : <li><a href="/pornstar/<slug>/">Ten</a></li>
-    public static List<(string name, string slug)> Pornstars(string html)
-    {
-        var res = new List<(string, string)>();
-        if (string.IsNullOrEmpty(html))
-            return res;
-
-        var seen = new HashSet<string>();
-        foreach (Match m in Regex.Matches(html, "<a href=\"/pornstar/([^\"'/]+)/\"[^>]*>([^<]{1,80})</a>"))
-        {
-            string slug = m.Groups[1].Value;
-            string name = HttpUtility.HtmlDecode(m.Groups[2].Value).Trim();
-            if (slug.Length == 0 || name.Length == 0 || !seen.Add(slug))
-                continue;
-
-            res.Add((name, slug));
-        }
-
-        return res;
-    }
-
     // /channels/ : <a class="js-channel-stats" title="Ten" href="/channels/<slug>/">
     public static List<(string name, string slug)> Channels(string html)
     {
@@ -349,7 +322,7 @@ public static class BustyBusTo
     }
 
     public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories,
-        List<(string name, string slug)> pornstars, List<(string name, string slug)> channels)
+        List<(string name, string slug)> channels)
     {
         host = host.TrimEnd('/');
         var res = new List<MenuItem>();
@@ -368,9 +341,6 @@ public static class BustyBusTo
             });
         }
 
-        if (pornstars != null && pornstars.Count > 0)
-            res.AddRange(Buckets(host, pornstars, "ps:", "Diễn viên"));
-
         if (channels != null && channels.Count > 0)
         {
             var sub = new List<MenuItem>(channels.Count);
@@ -380,49 +350,6 @@ public static class BustyBusTo
             res.Add(new MenuItem()
             {
                 title = $"Kênh ({channels.Count:N0})",
-                playlist_url = "submenu",
-                submenu = sub
-            });
-        }
-
-        return res;
-    }
-
-    // SISI chi hien 1 tang submenu -> cat danh sach dai thanh cac muc <=300
-    static List<MenuItem> Buckets(string host, List<(string name, string slug)> list, string prefix, string label)
-    {
-        var res = new List<MenuItem>();
-        if (list == null || list.Count == 0)
-            return res;
-
-        if (list.Count <= 300)
-        {
-            var sub = new List<MenuItem>(list.Count);
-            foreach (var x in list)
-                sub.Add(new MenuItem(x.name, host + "/bustybus?c=" + HttpUtility.UrlEncode(prefix + x.slug)));
-
-            res.Add(new MenuItem()
-            {
-                title = $"{label} ({list.Count:N0})",
-                playlist_url = "submenu",
-                submenu = sub
-            });
-            return res;
-        }
-
-        int buckets = (list.Count + 299) / 300;
-        for (int b = 0; b < buckets; b++)
-        {
-            int start = b * 300;
-            int count = Math.Min(300, list.Count - start);
-            var sub = new List<MenuItem>(count);
-
-            for (int i = start; i < start + count; i++)
-                sub.Add(new MenuItem(list[i].name, host + "/bustybus?c=" + HttpUtility.UrlEncode(prefix + list[i].slug)));
-
-            res.Add(new MenuItem()
-            {
-                title = $"{label} {start + 1}-{start + count}",
                 playlist_url = "submenu",
                 submenu = sub
             });

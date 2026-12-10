@@ -1,5 +1,9 @@
 # YouJizz
 
+> **ĐÃ TẮT 2026-12-10** — `manifest.json` đặt `"enable": false` (repo + runtime) vì
+> www.youjizz.com chặn/tarpit IP máy (TCP+TLS OK nhưng server không trả HTTP). Bật lại:
+> đổi `enable` → `true` rồi `lampac nrestart`. Code giữ nguyên, không xoá.
+
 Tube HTML server-side (không cần Chrome). Host: `https://www.youjizz.com`, alias SISI `youjizz`,
 `displayindex = 200`.
 
@@ -39,6 +43,12 @@ preview `a.frame.video[data-clip]`. Không bịa nhãn.
 `var dataEncodings = [...]` trong trang detail:
 - `.mp4` (`//cdne-mobile.youjizz.com/...`) → quality theo `name` (360p/1080p…)
 - `.m3u8` với `name=Auto` (`//abre-videos.youjizz.com/...`) → key `Auto`
+
+**Ưu tiên HLS (fix 2026-12-10):** CDN mp4 `cdne-mobile.youjizz.com` **treo** khi nhận
+`Range: bytes=0-` (đúng kiểu request của `<video>` trong browser) hoặc không Range — trình
+duyệt báo *"no supported source was found"*. Chỉ range đóng (`bytes=0-1023`) mới trả 206.
+HLS (abre-videos) không bị lỗi này → `Qualities()` trả HLS làm nguồn chính (240p…720p + Auto),
+chỉ fallback sang mp4 khi trang không có m3u8 nào.
 
 `streamproxy = true` + header `Referer: https://www.youjizz.com/` (CDN mp4 trả full file 259MB
 nếu không Range; HLS master 200). Test: `splay YouJizz` → `PLAYER DECODE DUOC`.
