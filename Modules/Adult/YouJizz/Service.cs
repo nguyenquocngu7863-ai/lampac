@@ -297,6 +297,7 @@ public static class YouJizzTo
                 return res;
 
             string auto = null;
+            var hls = new List<(string name, string url)>();
             var mp4 = new List<(string name, string url)>();
 
             foreach (var e in doc.RootElement.EnumerateArray())
@@ -313,6 +314,8 @@ public static class YouJizzTo
                 {
                     if (string.Equals(name, "Auto", StringComparison.OrdinalIgnoreCase))
                         auto = url;
+                    else if (!string.IsNullOrEmpty(name))
+                        hls.Add((name, url));
                     continue;
                 }
 
@@ -320,7 +323,10 @@ public static class YouJizzTo
                     mp4.Add((name, url));
             }
 
-            foreach (var (name, url) in mp4)
+            // CDN mp4 (cdne-mobile.youjizz.com) treo khi request "Range: bytes=0-" hoac khong Range
+            // -> trinh phat browser bao "no supported source". HLS (abre-videos) khong bi loi nay
+            // nen uu tien HLS; chi khi site khong co HLS moi dung mp4.
+            foreach (var (name, url) in hls.Count > 0 ? hls : mp4)
             {
                 string key = name;
                 int n = 2;
