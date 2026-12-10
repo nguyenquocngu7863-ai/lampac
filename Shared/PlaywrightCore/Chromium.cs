@@ -31,6 +31,14 @@ public class Chromium : PlaywrightBase, IDisposable
 
     public static long stats_newcontext { get; set; }
 
+    // So page dang mo (keepopen=false). Ve 0 + het idle => dong han browser +
+    // driver, tra lai ~700MB RAM thay vi om Chrome suot ngay.
+    static int _activePages = 0;
+    static long _lastActivityUtcTicks = 0;
+
+    // Giay idle truoc khi dong browser (timer quet moi phut).
+    const int IdleCloseSeconds = 25;
+
     public static (DateTime time, int status, string ex) stats_ping { get; set; }
 
 
@@ -201,6 +209,7 @@ public class Chromium : PlaywrightBase, IDisposable
             Console.WriteLine("Chromium: LaunchAsync");
 
             Status = wantHeadless ? PlaywrightStatus.headless : PlaywrightStatus.NoHeadless;
+            Interlocked.Exchange(ref _lastActivityUtcTicks, DateTime.UtcNow.Ticks);
             Console.WriteLine($"Chromium: v{browser.Version} / {Status.ToString()} / {browser.IsConnected}");
 
             if (CoreInit.conf.chromium.context.keepopen)
@@ -260,7 +269,22 @@ public class Chromium : PlaywrightBase, IDisposable
         {
             var init = CoreInit.conf.chromium;
             if (!init.context.keepopen || 0 >= init.context.keepalive)
+            {
+                // keepopen=false: khong om browser. Het viec (khong con page nao
+                // mo) qua IdleCloseSeconds thi Dispose ca browser + driver.
+                if (Volatile.Read(ref _activePages) == 0 && IsBrowserAlive())
+                {
+                    long lastTicks = Interlocked.Read(ref _lastActivityUtcTicks);
+                    if (lastTicks > 0 &&
+                        (DateTime.UtcNow - new DateTime(lastTicks, DateTimeKind.Utc)).TotalSeconds >= IdleCloseSeconds)
+                    {
+                        Console.WriteLine("Chromium: idle close browser");
+                        TryDisposeStale();
+                    }
+                }
+
                 return;
+            }
 
             if (DateTime.Now.AddMinutes(-init.context.keepalive) > create_keepopen_context)
             {
@@ -436,6 +460,15 @@ public class Chromium : PlaywrightBase, IDisposable
     bool imitationHuman { get; set; }
 
     bool deferredDispose { get; set; }
+
+    int _countedPage = 0;
+
+    // Dem page cua instance nay 1 lan; Dispose se tra lai counter.
+    void TrackPage()
+    {
+        if (Interlocked.Exchange(ref _countedPage, 1) == 0)
+            Interlocked.Increment(ref _activePages);
+    }
 
     #region TryDisposeStale
     // Bo handle Playwright cu da chet. Khong await vi browser da chet thi
@@ -648,18 +681,28 @@ public class Chromium : PlaywrightBase, IDisposable
                     await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false); // что бы devtools успел открыться
 
                 if (!keepopen || keepopen_page != null || !CoreInit.conf.chromium.context.keepopen || pages_keepopen.Count >= CoreInit.conf.chromium.context.max)
+                {
+                    TrackPage();
                     return page;
+                }
 
                 await context.NewPageAsync().ConfigureAwait(false); // что-бы context не закрывался с последней закрытой вкладкой
                 if (pages_keepopen.Count >= CoreInit.conf.chromium.context.max)
+                {
+                    TrackPage();
                     return page;
+                }
 
                 // один из контекстов уже использует этот прокси
                 if (proxy != default && pages_keepopen.Keys.FirstOrDefault(i => i.proxy.ip == proxy.ip && i.proxy.username == proxy.username && i.proxy.password == proxy.password)?.proxy != default)
+                {
+                    TrackPage();
                     return page;
+                }
 
                 keepopen_page = new KeepopenPage() { context = context, plugin = plugin, proxy = proxy };
                 pages_keepopen.TryAdd(keepopen_page, 0);
+                TrackPage();
                 return page;
             }
             else
@@ -693,6 +736,7 @@ public class Chromium : PlaywrightBase, IDisposable
                 if (CoreInit.conf.chromium.Devtools)
                     await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(false); // что бы devtools успел открыться
 
+                TrackPage();
                 return page;
             }
         }
@@ -771,6 +815,14 @@ public class Chromium : PlaywrightBase, IDisposable
 
     public void Dispose()
     {
+        // Tra counter truoc moi duong return: page da scrape xong, hen gio dong
+        // ca browser neu khong con request nao khac.
+        if (Interlocked.Exchange(ref _countedPage, 0) == 1)
+        {
+            Interlocked.Decrement(ref _activePages);
+            Interlocked.Exchange(ref _lastActivityUtcTicks, DateTime.UtcNow.Ticks);
+        }
+
         if (browser == null || (page == null && context == null) || CoreInit.conf.chromium.DEV)
             return;
 
