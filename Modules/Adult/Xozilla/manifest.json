@@ -1,0 +1,9 @@
+{
+  "name": "Xozilla",
+  "description": "Xozilla - tube HD (KVS, HTML server-side, MP4 signed)",
+  "version": "1.0.0",
+  "author": "Lampac",
+  "site": "https://www.xozilla.com",
+  "enable": true,
+  "dynamic": true
+}
