@@ -1,4 +1,4 @@
-enable: true
+enable: false # đã port sang module standalone Modules/Adult/Xozilla (2026-12-11)
 displayindex: 401
 displayname: Xozilla
 rch_access: apk,cors

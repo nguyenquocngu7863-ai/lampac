@@ -3,6 +3,10 @@
 Tube HTML server-side (KVS, không cần Chrome). Host: `https://www.xozilla.com`,
 alias SISI `xozilla`, `displayindex = 215`.
 
+Bản NextHUB `Modules/NextHUB/sites/xozilla.yaml` đã **tắt** (`enable: false`) để SISI chỉ còn
+một mục Xozilla (module này); runtime `~/lampac-run/module/NextHUB/sites/xozilla.yaml` phải
+copy cùng nội dung khi deploy.
+
 ## Route
 
 | route | việc |
