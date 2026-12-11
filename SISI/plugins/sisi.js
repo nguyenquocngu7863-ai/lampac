@@ -1165,6 +1165,46 @@
       '  font-weight: 900;',
       '  text-transform: uppercase;',
       '}',
+      '/* ── quick scroll bar (hộp chọn nguồn) ── */',
+      '.sisi-qb-host {',
+      '  position: relative !important;',
+      '}',
+      '.sisi-qb {',
+      '  position: absolute;',
+      '  right: 0;',
+      '  top: 0;',
+      '  bottom: 0;',
+      '  width: 2.6em !important;',
+      '  z-index: 6;',
+      '  touch-action: none;',
+      '}',
+      '.sisi-qb__track {',
+      '  position: absolute;',
+      '  top: .5em;',
+      '  bottom: .5em;',
+      '  right: .26em;',
+      '  width: .16em;',
+      '  border-radius: .08em;',
+      '  background: rgba(255,255,255,.16);',
+      '}',
+      '.sisi-qb__thumb {',
+      '  position: absolute;',
+      '  right: .14em;',
+      '  width: .4em;',
+      '  min-height: 1.8em;',
+      '  border-radius: .2em;',
+      '  background: rgba(255,255,255,.45);',
+      '  pointer-events: none;',
+      '  -webkit-transition: width .14s ease-out, background .14s;',
+      '  transition: width .14s ease-out, background .14s;',
+      '}',
+      '.sisi-qb.on .sisi-qb__thumb {',
+      '  width: .85em;',
+      '  background: rgba(255,255,255,.78);',
+      '}',
+      '.sisi-qb-host .selectbox-item {',
+      '  padding-right: 2.8em;',
+      '}',
       '</style>'
     ].join('\n');
   }
@@ -1342,18 +1382,194 @@
       }
     }
 
-    function askSourceFilter(current) {
-      Lampa.Input.edit({
-        title: 'Lọc tên site',
-        value: current || '',
-        free: true,
-        nosave: true
-      }, function(value) {
-        openSources((value || '').trim());
+    // ── thanh kéo nhanh cho hộp chọn nguồn (hàng trăm site) ──
+    var qbCleanup = null;
+
+    function removeQuickBar() {
+      if (qbCleanup) {
+        try { qbCleanup(); } catch (e) {}
+        qbCleanup = null;
+      }
+      var old = document.querySelector('.sisi-qb');
+      if (old) old.remove();
+      var host = document.querySelector('.sisi-qb-host');
+      if (host) host.classList.remove('sisi-qb-host');
+    }
+
+    function watchQuickBarClose() {
+      if (window.sisi_qb_watch) return;
+      window.sisi_qb_watch = new MutationObserver(function() {
+        if (!document.body.classList.contains('selectbox--open')) removeQuickBar();
       });
+      window.sisi_qb_watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    function mountQuickBar(box) {
+      try {
+        if (!box) return;
+        removeQuickBar();
+
+        var body = box.querySelector('.selectbox__body');
+        var scroll = body && body.querySelector('.scroll');
+        if (!body || !scroll) return;
+
+        var items = Array.prototype.slice.call(body.querySelectorAll('.selectbox-item'));
+        if (items.length < 25) return;
+
+        var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var opt = ctrl ? { signal: ctrl.signal } : false;
+
+        body.classList.add('sisi-qb-host');
+
+        var bar = document.createElement('div');
+        bar.className = 'sisi-qb';
+        var track = document.createElement('div');
+        track.className = 'sisi-qb__track';
+        var thumb = document.createElement('div');
+        thumb.className = 'sisi-qb__thumb';
+        bar.appendChild(track);
+        bar.appendChild(thumb);
+
+        var isTv = false;
+        try { isTv = Lampa.Platform.screen('tv'); } catch (e) {}
+        var bodyEl = scroll.querySelector('.scroll__body') || scroll;
+        var padTop = 0;
+        try {
+          padTop = parseInt(window.getComputedStyle(scroll.querySelector('.scroll__content') || bodyEl).paddingTop, 10) || 0;
+        } catch (e) {}
+
+        // Do layout 1 lan moi dot tuong tac va cache lai; khong poll lien tuc
+        // (poll 200ms + doc layout lien tuc truoc day bop FPS cua app xuong 60).
+        var cachedClientH = 0, cachedContent = 0;
+        function measure() {
+          cachedClientH = scroll.clientHeight;
+          cachedContent = Math.max(bodyEl.offsetHeight + padTop * 2, cachedClientH);
+        }
+        function contentSize() {
+          return cachedContent > 0 ? cachedContent : scroll.clientHeight;
+        }
+        function maxScroll() {
+          return Math.max(1, contentSize() - cachedClientH);
+        }
+
+        function scrollPos() {
+          if (!isTv) return scroll.scrollTop;
+          var m = window.getComputedStyle(bodyEl).transform;
+          if (!m || m === 'none') return 0;
+          var mm = m.match(/matrix\(([^)]+)\)/);
+          if (!mm) return 0;
+          var p = mm[1].split(',');
+          return Math.max(0, -(parseFloat(p[5]) || 0));
+        }
+
+        var curPos = 0, lastTop = '', lastH = '';
+        function refresh() {
+          if (!cachedContent) measure();
+          curPos = scrollPos();
+          var m = maxScroll();
+          var h = Math.max(0.1, Math.min(1, cachedClientH / Math.max(1, cachedContent)));
+          var hPct = (Math.round(h * 10000) / 10000) + '%';
+          var tPct = (Math.round((m > 0 ? curPos / m : 0) * (1 - h) * 100 * 100) / 100) + '%';
+          if (hPct !== lastH) { thumb.style.height = hPct; lastH = hPct; }
+          if (tPct !== lastTop) { thumb.style.top = tPct; lastTop = tPct; }
+        }
+
+        var rafPending = false;
+        function scheduleRefresh() {
+          if (rafPending) return;
+          rafPending = true;
+          requestAnimationFrame(function() { rafPending = false; refresh(); });
+        }
+
+        // Poll ngan han: chi chay trong luc keo/dieu huong, dung ngay khi vi tri on dinh.
+        var pollActive = false, pollLastPos = -1, pollStable = 0, pollRaf = 0;
+        function pollLoop() {
+          pollRaf = 0;
+          if (!pollActive) return;
+          refresh();
+          if (!dragging && Math.abs(curPos - pollLastPos) < 1) {
+            if (++pollStable >= 2) { pollActive = false; return; }
+          } else {
+            pollStable = 0;
+            pollLastPos = curPos;
+          }
+          pollRaf = requestAnimationFrame(pollLoop);
+        }
+        function startPoll() {
+          if (pollActive) return;
+          measure();
+          pollActive = true;
+          pollStable = 0;
+          pollLastPos = -1;
+          if (!pollRaf) pollRaf = requestAnimationFrame(pollLoop);
+        }
+
+        function jumpIndex(i) {
+          var el = items[Math.max(0, Math.min(items.length - 1, i))];
+          if (!el) return;
+          // Dung dung duong cuon cua Lampa: Select bind hover:focus -> Scroll.update(el, true).
+          // Chay duoc ca screen tv (transform) lan browser (scrollTop).
+          try { $(el).trigger('hover:focus'); } catch (e) {}
+          startPoll();
+        }
+
+        var dragging = false;
+        var lastDragIndex = -1;
+
+        function scrub(e) {
+          var r = bar.getBoundingClientRect();
+          var ratio = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+          var i = Math.round(ratio * Math.max(0, items.length - 1));
+          bar.classList.add('on');
+          if (i !== lastDragIndex) {
+            lastDragIndex = i;
+            jumpIndex(i);
+          }
+        }
+
+        bar.addEventListener('pointerdown', function(e) {
+          if (e.button && e.button !== 0) return;
+          e.preventDefault();
+          try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+          dragging = true;
+          scrub(e);
+        }, opt);
+
+        bar.addEventListener('pointermove', function(e) {
+          if (!dragging) return;
+          e.preventDefault();
+          scrub(e);
+        }, opt);
+
+        function stopDrag() {
+          dragging = false;
+          lastDragIndex = -1;
+          startPoll();
+          bar.classList.remove('on');
+        }
+        bar.addEventListener('pointerup', stopDrag, opt);
+        bar.addEventListener('pointercancel', stopDrag, opt);
+        bar.addEventListener('lostpointercapture', stopDrag, opt);
+
+        scroll.addEventListener('scroll', scheduleRefresh, ctrl ? { passive: true, signal: ctrl.signal } : { passive: true });
+
+        body.appendChild(bar);
+        measure();
+        refresh();
+        requestAnimationFrame(scheduleRefresh);
+
+        qbCleanup = function() {
+          pollActive = false;
+          if (pollRaf) cancelAnimationFrame(pollRaf);
+          if (ctrl) ctrl.abort();
+          if (bar.parentNode) bar.parentNode.removeChild(bar);
+          body.classList.remove('sisi-qb-host');
+        };
+      } catch (e) {}
     }
 
     function openSources(filter) {
+      removeQuickBar();
       Api.menu(function(data) {
         data.forEach(function(a) {
           a.title = Utils.sourceTitle(a.title);
@@ -1362,28 +1578,56 @@
         var query = (filter || '').toLowerCase();
         var list = query ? data.filter(function(a) {
           return (a.title || '').toLowerCase().indexOf(query) !== -1;
-        }) : data;
+        }) : data.slice();
+        // Sắp xếp A-Z; Bookmark + Lich su duoc ghim len dau ben duoi.
+        list.sort(function(a, b) {
+          try {
+            return (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base' });
+          } catch (e) {
+            return (a.title || '').localeCompare(b.title || '');
+          }
+        });
 
         var last = Lampa.Storage.get(SISI_LAST_SOURCE, '');
         var items = [];
 
-        if ({push_all} && (Defined.use_api !== 'pwa' || Lampa.Platform.is('android'))) {
-          items.push({ title: 'Tất cả', sisi_all: true });
+        function askSourceFilter(current) {
+          Lampa.Input.edit({
+            title: 'Loc ten site',
+            value: current || '',
+            free: true,
+            nosave: true
+          }, function(value) {
+            openSources((value || '').trim());
+          });
         }
 
-        items.push({ title: '🔍 Tìm site...', sisi_search: true });
+        // Ghim Bookmark + Lich su len dau (khong sap theo A-Z).
+        // Hang "Tim site" giu chuc nang loc, chi bo bieu tuong kinh lup.
+        // Hang "Tat ca" da xoa theo yeu cau.
+        ['bookmark', 'lich su'].forEach(function(key) {
+          var pinned = list.filter(function(a) {
+            var t = (a.title || '').toLowerCase();
+            return key === 'bookmark' ? t.indexOf('bookmark') === 0 : t.indexOf('lịch sử') === 0;
+          })[0];
+          if (pinned) items.push(pinned);
+        });
+        var pinnedUrls = items.map(function(a) { return a.playlist_url; });
+
+        items.push({ title: 'Tim site', sisi_search: true });
 
         if (query) {
-          items.push({ title: '✖ Bỏ lọc: ' + filter, sisi_clear: true });
+          items.push({ title: 'Bo loc: ' + filter, sisi_clear: true });
         }
 
         list.forEach(function(a) {
+          if (pinnedUrls.indexOf(a.playlist_url) !== -1) return;
           if (last && a.playlist_url === last) a.selected = true;
           items.push(a);
         });
 
         if (!list.length) {
-          items.push({ title: 'Không có site khớp "' + filter + '"' });
+          items.push({ title: 'Khong co site phu hop' });
         }
 
         Lampa.Select.show({
@@ -1400,16 +1644,16 @@
               openSources('');
               return;
             }
-            if (a.sisi_all) {
-              Lampa.Select.close();
-              pushSource(a);
-              return;
-            }
             if (!a.playlist_url) return;
             Lampa.Select.close();
             pushSource(a);
           }
         });
+
+        watchQuickBarClose();
+        setTimeout(function() {
+          mountQuickBar(Lampa.Select.render(true));
+        }, 60);
 
         // Khôi phục vị trí đã chọn lần trước: gắn .selected rồi focus lại
         var lastTitle = Lampa.Storage.get(SISI_LAST_TITLE, '');
