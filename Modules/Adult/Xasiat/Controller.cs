@@ -15,7 +15,7 @@ namespace Xasiat;
 
 public class XasiatController : BaseSisiController
 {
-    static readonly HttpClient httpClient = FriendlyHttp.CreateHttpClient();
+    static readonly HttpClient httpClient = FriendlyHttp.CreateHttp2Client();
 
     public XasiatController() : base(ModInit.conf) { }
 
@@ -31,16 +31,17 @@ public class XasiatController : BaseSisiController
 
         var cache = await InvokeCacheResult(ipkey($"xasiat:{search}:{sort}:{c}:{pg}"), 10, jsonContext.ListPlaylistItem, async e =>
         {
-            if (init.httpversion == 1)
-                httpHydra.RegisterHttp(httpClient);
+            // Luon gan client HTTP/2: worker relay tra challenge 403 khi request
+            // la HTTP/1.1 (do 2026-12-11). Truoc day RegisterHttp chi chay khi
+            // httpversion==1 -> bo qua client http2 da tao o tren.
+            httpHydra.RegisterHttp(httpClient);
 
             List<PlaylistItem> playlists = null;
 
-            await httpHydra.GetSpan(XasiatTo.Relay(XasiatTo.Uri(init.host, search, sort, c, pg)), span =>
-            {
-                playlists = XasiatTo.Playlist("xas/vidosik", span);
-            });
-
+            string dbgUrl = XasiatTo.Relay(XasiatTo.Uri(init.host, search, sort, c, pg));
+            string xhtml = await FetchHtmlAsync2(dbgUrl);
+            if (!string.IsNullOrEmpty(xhtml))
+                playlists = XasiatTo.Playlist("xas/vidosik", xhtml.AsSpan());
             if (playlists == null || playlists.Count == 0)
                 return e.Fail("playlists", refresh_proxy: string.IsNullOrEmpty(search));
 
@@ -76,11 +77,7 @@ public class XasiatController : BaseSisiController
             return InfoResult(hit.chips, hit.rel, uri);
         }
 
-        string html = null;
-        await httpHydra.GetSpan(XasiatTo.Relay(pageUrl), span =>
-        {
-            html = span.ToString();
-        });
+        string html = await FetchHtmlAsync2(XasiatTo.Relay(pageUrl));
 
         if (string.IsNullOrEmpty(html))
             return EmptyPopup();
@@ -153,11 +150,7 @@ public class XasiatController : BaseSisiController
 
         if (playlists == null)
         {
-            string html = null;
-            await httpHydra.GetSpan(XasiatTo.Relay(pageUrl), span =>
-            {
-                html = span.ToString();
-            });
+            string html = await FetchHtmlAsync2(XasiatTo.Relay(pageUrl));
 
             if (string.IsNullOrEmpty(html))
                 return EmptyJson();
@@ -169,6 +162,59 @@ public class XasiatController : BaseSisiController
             return EmptyJson();
 
         return PlaylistResult(playlists, false, null, total_pages: 1);
+    }
+
+    // Relay tra challenge theo luong .NET (TLS/HTTP2 fingerprint) nhung Chrome
+    // that thi 200 (do 2026-12-11). HTTP truoc, HTTP loi thi browser (nhu Analdin).
+    // Closure catch de tranh bien cuc bo bi capture qua async lambda.
+    static async Task<string> FetchHtmlBrowserAsync(string url)
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+            Environment.SetEnvironmentVariable("DISPLAY", "127.0.0.1:1");
+        Shared.PlaywrightCore.Chromium.HeadlessOverride = false;
+        try
+        {
+            await Shared.PlaywrightCore.Chromium.CreateAsync();
+            using var browser = new Shared.PlaywrightCore.PlaywrightBrowser();
+            Microsoft.Playwright.IPage page = null;
+            for (int i = 0; i < 2 && page == null; i++)
+            {
+                page = await browser.NewPageAsync(default, null, default, keepopen: false);
+                if (page == null)
+                    await Task.Delay(800);
+            }
+            if (page == null)
+                return null;
+            await page.GotoAsync(url, new Microsoft.Playwright.PageGotoOptions()
+            {
+                Timeout = 20000,
+                WaitUntil = Microsoft.Playwright.WaitUntilState.DOMContentLoaded
+            });
+            try { await page.WaitForSelectorAsync("body", new Microsoft.Playwright.PageWaitForSelectorOptions() { Timeout = 8000 }); } catch { }
+            return await page.ContentAsync();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    async Task<string> FetchHtmlAsync2(string url)
+    {
+        string html = null;
+        try
+        {
+            await httpHydra.GetSpan(url, span =>
+            {
+                html = span.ToString();
+            });
+            if (!string.IsNullOrEmpty(html) && html.Length > 3000
+                && !html.Contains("Just a moment")
+                && (html.Contains("class=\"item") || html.Contains("id=\"player\"") || html.Contains("flashvars")))
+                return html;
+        }
+        catch { }
+        return await FetchHtmlBrowserAsync(url);
     }
 
     ActionResult EmptyJson()
@@ -196,11 +242,7 @@ public class XasiatController : BaseSisiController
 
         if (!hybridCache.TryGetValue(memKey, out (Dictionary<string, string> links, List<PlaylistItem> recomends) cache))
         {
-            string html = null;
-            await httpHydra.GetSpan(XasiatTo.Relay(pageUrl), span =>
-            {
-                html = span.ToString();
-            });
+            string html = await FetchHtmlAsync2(XasiatTo.Relay(pageUrl));
 
             if (string.IsNullOrEmpty(html))
                 return OnError("html", refresh_proxy: true);

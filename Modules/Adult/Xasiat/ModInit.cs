@@ -38,6 +38,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
         {
             displayindex = 45,
             streamproxy = true,
+            httpversion = 2,
             rch_access = "apk,cors",
             stream_access = "apk,cors,web",
             headers_stream = HeadersModel.Init(
