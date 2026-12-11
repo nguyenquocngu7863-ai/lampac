@@ -61,6 +61,13 @@ Skill môi trường / công cụ:
 
 ## LUẬT CỨNG
 
+- **XONG VIỆC LÀ DỪNG** (chốt 2026-12-11, sau sự cố commit `3d0f9237`): khi task đã hoàn thành,
+  trả lời kết quả ngắn rồi **dừng**. KHÔNG tự mở task khác, KHÔNG tự "quay lại" một việc cũ trong
+  `todo.md`/memory/ngữ cảnh mà user không nhắc ở lượt này, KHÔNG tự sửa chỗ không được yêu cầu.
+  Sự cố thật: user nói "commit di" → agent commit xong rồi tự tuyên bố *"Quay lại đúng việc:
+  SunPorno proxy 302"* → user phải quát 2 lần. Provider free (FreePi/WorkBuddy) chèn nội dung
+  chen ngang làm drift nặng hơn. Đổi việc CHỈ khi user nói rõ. Plugin `focus-anchor` nhắc luật
+  này mỗi 6 lượt nếu đã đặt mục tiêu bằng tool `focus`.
 - **Xong việc là ghi luôn, không đợi user nhắc**: mỗi task (sửa module, popup, đổi host, fix
   player…) kết thúc bằng (1) thêm dòng vào `todo.md` — làm gì, số đo/verify, commit; (2) tick
   `- [ ]` → `- [x]` mục tương ứng trong checklist; (3) cập nhật `README.md` của module nếu
