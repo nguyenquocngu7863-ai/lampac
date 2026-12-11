@@ -55,11 +55,24 @@ def say(*a):
     print("[sdbg]", *a, flush=True)
 
 
+DATA_URI = re.compile(r"""data:image/[a-z+.-]+;base64,[A-Za-z0-9+/=]+""", re.I)
+
+
+def strip_data_uris(s: str) -> str:
+    """Thay data-URI ảnh bằng <IMG_STRIPPED>.
+
+    opencode v2 tự biến mọi chuỗi `data:image/...;base64,...` trong output tool
+    thành image part. Placeholder lazy-load của web thường bị CỤT (không có
+    IEND/EOI) -> provider 400 (FreePi: image_unscreenable). Strip tại nguồn.
+    """
+    return DATA_URI.sub("<IMG_STRIPPED>", s) if "data:image" in s else s
+
+
 def read_text(p: pathlib.Path, limit: int | None = None) -> str:
     b = p.read_bytes()
     if limit:
         b = b[:limit]
-    return b.decode("utf-8", "replace")
+    return strip_data_uris(b.decode("utf-8", "replace"))
 
 
 def status_of(p: pathlib.Path) -> str:
