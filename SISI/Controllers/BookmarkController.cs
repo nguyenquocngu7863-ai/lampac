@@ -42,6 +42,10 @@ public class BookmarkController : BaseController
                 .AsNoTracking()
                 .Where(i => i.user == md5user);
 
+            // Model yeu thich (cam live) cung dung bang bookmarks nhung co row
+            // rieng /sisi/models -> loai khoi Bookmarks de khong trung lap.
+            bookmarksQuery = bookmarksQuery.Where(i => !(i.model != null && i.json.Contains("\"time\":\"LIVE\"")));
+
             #region Модель
             var menu_models = new MenuItem()
             {
