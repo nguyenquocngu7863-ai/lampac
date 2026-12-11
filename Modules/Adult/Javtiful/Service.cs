@@ -199,9 +199,11 @@ public static class JavtifulTo
         return urls;
     }
 
-    // ===== player moi (2026-10): trang KHONG con <source> =====
+    // ===== player moi (2026-10): trang khong con <source> =====
     // Trang chi co JSON config:
-    //   "playback":{"endpoint":"/vn/video/{id}/playback","ticket":"p1.114252.0.1792592631.<hex>.<hex>"}
+    //   "playback":{"endpoint":"/vn/video/{id}/playback","ticket":"p1..."}
+    // Tu 2026-12-11 config chi con "ticket" (thieu "endpoint") -> dung endpoint
+    // tu videoId trong cung config: /vi/video/{id}/playback (do van 200).
     // Client /assets/front/js/watch-player.js lam dung 1 buoc:
     //   POST {endpoint}   body: ticket=<urlencode>
     //   headers: X-Requested-With: XMLHttpRequest, Accept: application/json,
@@ -217,10 +219,19 @@ public static class JavtifulTo
         if (!cfg.Success)
             return (null, null);
 
-        var ep = Regex.Match(cfg.Groups[1].Value, @"""endpoint""\s*:\s*""([^""]+)""");
         var tk = Regex.Match(cfg.Groups[1].Value, @"""ticket""\s*:\s*""([^""]+)""");
-        if (!ep.Success || !tk.Success)
+        if (!tk.Success)
             return (null, null);
+
+        var ep = Regex.Match(cfg.Groups[1].Value, @"""endpoint""\s*:\s*""([^""]+)""");
+        if (!ep.Success)
+        {
+            var vid = Regex.Match(html, @"""videoId""\s*:\s*(\d+)");
+            if (!vid.Success)
+                return (null, null);
+            return ("/vi/video/" + vid.Groups[1].Value + "/playback",
+                HttpUtility.HtmlDecode(tk.Groups[1].Value));
+        }
 
         return (HttpUtility.HtmlDecode(ep.Groups[1].Value), HttpUtility.HtmlDecode(tk.Groups[1].Value));
     }

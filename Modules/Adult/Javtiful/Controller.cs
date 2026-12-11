@@ -301,12 +301,20 @@ public class JavtifulController : BaseSisiController
         if (links == null || !links.TryGetValue(q, out string link) || string.IsNullOrEmpty(link))
             return OnError("stream_links", refresh_proxy: true);
 
+        // Stream token phai di qua relay kem Origin + Referer dung trang detail.
+        // Trang detail theo thu tu: uri tuyet doi > /... > slug. Do truc tiep /
+        // thieu Origin deu bi 403 (do 2026-12-11 qua worker relay).
+        string detailPage = uri;
+        if (detailPage.StartsWith("/"))
+            detailPage = "https://javtiful.com" + detailPage;
+        if (!detailPage.StartsWith("http"))
+            detailPage = "https://javtiful.com/" + detailPage.TrimStart('/');
         var headers = httpHeaders(init, HeadersModel.Init(
             ("User-Agent", JavtifulTo.ChromeUA),
-            ("Referer", "https://javtiful.com/"),
+            ("Referer", detailPage),
             ("Origin", "https://javtiful.com")
         ));
-        return Redirect(HostStreamProxy(link, headers));
+        return Redirect(HostStreamProxy(JavtifulTo.Relay(link), headers));
     }
 
     #region info (long-press popup menu)
