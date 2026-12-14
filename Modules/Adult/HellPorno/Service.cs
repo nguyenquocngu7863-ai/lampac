@@ -337,9 +337,27 @@ public static class HellPornoTo
         return res;
     }
 
+    // Nhan dong 1 phu thuoc `c` -> khong cache nguyen List<MenuItem> (nhan se
+    // dong bang "Tất cả" mai mai). Cache taxonomy, dung menu moi request.
+    static string CatLabel(List<(string name, string slug)> list, string c)
+    {
+        c = ClampC(c);
+        if (string.IsNullOrEmpty(c) || list == null)
+            return "Tất cả";
+
+        foreach (var x in list)
+        {
+            if (string.Equals(x.slug, c, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        }
+
+        return "Tất cả";
+    }
+
     public static List<MenuItem> Menu(
         string host,
-        List<(string name, string slug)> categories)
+        List<(string name, string slug)> categories,
+        string c = null)
     {
         host = host.TrimEnd('/');
 
@@ -351,7 +369,7 @@ public static class HellPornoTo
                 sub.Add(new MenuItem(x.name, host + "/hellporno?c=" + HttpUtility.UrlEncode(x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(categories, c),
                 playlist_url = "submenu",
                 submenu = sub
             });

@@ -727,10 +727,138 @@ Nguồn: `~/.config/opencode/skills/lampac-adult-module/references/card-thumbnai
 
 ---
 
+## NHÁNH — Chuẩn hoá dòng 2 menu "đang chọn" (2026-12-14)
+
+Mục tiêu: mọi module in được **cái đang chọn** trên dòng 2 menu SISI, thay vì nhãn tĩnh
+`Thể loại` / `Danh sách` / `Sắp xếp`. Chuẩn tham chiếu: `Youx` (đã đúng).
+
+### Kiểu hiển thị (chốt: 1–3, tức là cả 3 dạng đều dùng được)
+
+| trạng thái | ví dụ |
+|---|---|
+| chưa chọn | `Thể loại: Tất cả` |
+| đã chọn | `Thể loại: Lesbian` |
+
+Quy tắc:
+- Chưa chọn → hiện **Tất cả** (không để trơ nhãn, không để slug).
+- Đã chọn → hiện **tên người đọc được**, KHÔNG hiện slug (`ai-beautiful-girl` ✗).
+- Dòng sort đã có sẵn `Sắp xếp: <đang mở>` — giữ nguyên, chỉ kiểm tra chạy đúng.
+- Chỉ sửa **nhãn** dòng 2. Không đổi `playlist_url`, không đổi submenu, không đổi shape JSON.
+
+### Công thức chung (làm mỗi module)
+
+1. Tìm hàm `Menu(...)` trong `Service.cs`.
+2. Thêm tham số trạng thái đang chọn (`c`, `t`, `tag`, `cat`… — đúng tên query module dùng).
+3. Trong block `playlist_url = "submenu"`: `title = "X: " + TenDangChon` với fallback `"Tất cả"`.
+4. Truyền trạng thái từ `Controller.Index` xuống tất cả chỗ gọi `Menu(...)`.
+5. Chỗ map slug→tên: nếu submenu đã dựng từ danh sách `(slug,name)` thì tra trong chính
+   list đó, đừng gọi HTTP thêm.
+
+### Checklist xác nhận mỗi module
+
+- [ ] `check.sh <Module>` → **0 error**
+- [ ] `curl /<mod>` → dòng thẻ ghi `... : Tất cả`
+- [ ] `curl /<mod>?c=<slug>` → dòng thẻ ghi **tên thật**, không phải slug
+- [ ] `splay <alias>` vẫn phát được (không hồi quy)
+- [ ] deploy `nreload <Module>`
+- [ ] module không có sort thật → **không** thêm dòng sort (luật lampac-sort)
+
+### Danh sách 38 module (quét 2026-12-14; nhóm A=95 module đã có nhãn động, không đụng)
+
+- [x] Gapedk — `Thể loại` (code xong, **verify runtime bị chặn**: `init.conf` → `"Gapedk": {"enable": false}`, `/gapedk` trả `accsdb/disable`; KHÔNG tự bật lại)
+- [x] HellPorno — `Thể loại` (đo 2026-12-14: 60 item, `Thể loại: Tất cả` / đã chọn ra tên thật)
+- [x] HeoVl — `Thể loại` (đo 2026-12-14: 44 item)
+- [x] JAVSnap — `Danh sách`, `t` (code xong; `manifest.enable:false` là chủ đích của user, không bật)
+- [x] JavCc — `Thể loại`, `Thẻ` (đo 2026-12-14: 19 item; kèm fix player multi-host + `MasterFromEmbed` host-agnostic)
+- [x] JavMoi — `Sắp xếp`, `Thể loại` (đo 2026-12-14: 24 item, `Sắp xếp: Mới nhất`)
+- [x] JavSub — `Thể loại`, `Tag` (đo 2026-12-14: 24 item; cache taxonomy thay vì `ValueTuple` vì hybridCache không serialize được)
+- [x] JavhdVn — `Thể loại`, `Thẻ phổ biến` (đo 2026-12-14: 24 item / pg2 18 overlap 0 / nhãn `Có che`, `vietsub` / `splay` rs=4 t=8.6 / segment h264 854x480)
+- [x] Youx — chuẩn tham chiếu, không đụng
+- [ ] KawaiJAV
+- [ ] KissJav
+- [ ] Lenkino
+- [ ] Lenporno
+- [ ] Lon69
+- [ ] Manko
+- [ ] Mbbg
+- [ ] NoodleMagazine
+- [ ] P123Porno
+- [ ] PerfektDamen
+- [ ] Phe69
+- [ ] PhimSexVi
+- [ ] Porn4Days
+- [ ] Pornk
+- [ ] Porno365
+- [ ] Porno666
+- [ ] PornoAkt
+- [ ] Pornobolt
+- [ ] Pornobriz
+- [ ] Pornokaef
+- [ ] Pornve
+- [ ] PubJav
+- [ ] RusPornoNet
+- [ ] Rusvideos
+- [ ] SexDep
+- [ ] SexHihi
+- [ ] SexNetVc
+- [ ] SexPhim
+- [ ] SexVietDam
+- [ ] SexVietTuyChon
+
+### Nhóm C — KHÔNG có submenu (để sau, khảo sát site trước)
+
+- [ ] CamSoda
+- [ ] Tizam
+- [ ] Xnxx
+
+Nhóm cam (`BongaCams`, `Cam4`, `Chaturbate`, `Runetki`, `Stripchat`, `SinParty`) —
+**từ từ, user chưa cho làm**. Không đụng.
+
+---
+
+## NHÁNH — Việc đã xong 2026-12-14/15 (đẩy lên remote)
+
+Nhánh làm việc: `arena/01a0673e-lampac`. Tóm tắt các việc **đã code + verify + deploy** trong đợt này.
+
+### 1. Nhãn động dòng 2 menu SISI (batch 1, 8 module) — ✅ xong
+
+- Công thức: `Menu(..., c)` + helper `CatLabel`/`TagLabel` + `MenuAsync(string c)` truyền từ `Index`.
+- Đo runtime: HellPorno 60, HeoVl 44, JavCc 19, JavMoi 24, JavSub 24, JavhdVn 24 item.
+- Gapedk: code xong, runtime **bị tắt** trong `init.conf` (`enable:false`) → `/gapedk` = `accsdb/disable`; không tự bật.
+- JAVSnap: code xong, `manifest.enable:false` là chủ đích của user.
+- Chi tiết từng module: xem checklist `### Danh sách 38 module` (đã tick) + `## Log tiến độ`.
+
+### 2. JavhdVn — domain drift `javhdz.sh` → `javhdz.to` — ✅ xong
+
+- Gộp host về `Service.SiteHost` + thêm `SiteDomain => new Uri(SiteHost).Host`; `ModInit`/`manifest`/`README` lấy từ đó.
+- Đo: home 24 / pg2 18 overlap 0; nhãn `Có che` / `vietsub`; m3u8 302→proxy→4 variant→segment 1.35MB (h264 854x480); `splay javhdvn` rs=4 t=8.6.
+- Skill mới: `.agents/skills/lampac-domain-drift/SKILL.md` (quy trình chung, không ghi tên site).
+
+### 3. TellyHD — fix player + lý do "hay hỏng" — ✅ xong
+
+- Root cause: `tellyhd.at` → 301 `hk` → `ch` → `eat` → `cl` → **`tellyhd.in`**; `SiteHost` kẹt `.at`, `PageUrl()` chỉ nhận `.at`/`.ch` → mọi `vidosik` **503 `stream_links`**.
+- Sửa: `SiteHost` → `.in`; thêm `IsSiteHost(host)` nhận mọi TLD của brand (at/ch/in/hk/cl/eat + subdomain); `PageUrl` dùng nó; bỏ literal `.at` ở `Controller.cs:374`.
+- Đo sau fix: home 30; pg1/pg2 30/30 overlap 0; `?c=genre/jav` 30; `rel` 12 tp=1; `vidosik` 200 (2 server); Ultra Stream → h264 1280x720 6s; DoodStream → h264 1920x1080+aac; `splay tellyhd` `rs=4 t=3.2 err=null` → decode được.
+- Lý do mong manh: 5 cơ chế player khác nhau (telly.xin JWT, DoodStream `/pass_md5`, gateway P.A.C.K.E.R, tnmr.org đã chết, Vidara `/api/stream`), mỗi nhánh mỗi UA/header/httpversion, token TTL 1–3h, `cacheTime(5)` = 5 phút, `SiteHost` nhúng 20+ chỗ.
+
+### 4. Skill + memory
+
+- `.agents/skills/lampac-domain-drift/SKILL.md` + symlink `~/.config/opencode/skills/lampac-domain-drift`.
+- Memory maki: `javhdvn-notes.md`, `tellyhd-notes.md`, `lampac-todo-sync.md`.
+
+### Việc chưa làm (giữ nguyên trong checklist)
+
+- Nhóm B còn 30 module (KawaiJAV → SexVietTuyChon), Nhóm C (CamSoda/Tizam/Xnxx), Nhóm cam (user chưa cho làm).
+- Gapedk: đang bị `init.conf` tắt — chờ user quyết có bật lại hay không.
+
+---
+
 ## Log tiến độ
 
 | ngày | module | việc | ghi chú |
 |---|---|---|---|
+| 2026-12-14 | **Nhánh dòng 2 (batch 1)** | **8 module xong nhãn "đang chọn"** — Gapedk, HellPorno, HeoVl, JAVSnap, JavCc, JavMoi, JavSub, JavhdVn | Công thức chung: `Menu(..., c)` + helper `CatLabel/TagLabel` + `MenuAsync(string c)` truyền từ `Index`. Đo runtime: HellPorno 60, HeoVl 44, JavCc 19, JavMoi 24, JavSub 24, JavhdVn 24 item. Gapedk code xong nhưng `init.conf` **tắt** (`enable:false`) → `/gapedk` = `accsdb/disable`, không tự bật. JAVSnap `manifest.enable:false` là chủ đích. JavhdVn: `splay` rs=4 t=8.6, segment h264 854x480. |
+| 2026-12-14 | **JavhdVn** | **domain drift `javhdz.sh` → `javhdz.to`** + skill mới `lampac-domain-drift` | `.sh` chết TLS; `.to` fingerprint khớp (`movie-item m-block`, 24 card, `/slug-4122.html`). Gộp host về `Service.SiteHost` + thêm `SiteDomain => new Uri(SiteHost).Host` để validate host trong `Controller` tự theo; `ModInit`/`manifest`/`README` lấy từ đó. Đo: pg2 18 item overlap 0, nhãn `Có che`/`vietsub` đúng, m3u8 302→proxy→4 variant→segment 1.35MB. |
 | 2026-12-11 | tooling/see-image | **Fix bền lỗi `image_unscreenable` / `image input is not available`** (3 tầng) | (1) `patch_db.py` v2: check EOF (`IEND`/`FFD9`/`;`) **và** loại ảnh <100 B (spacer 1x1 78 B) — vá 12 rồi 40 ảnh, `integrity_check ok`, `broken_remaining: 0`. (2) `see-image/index.ts`: `stripDataUris()` áp cho mọi text part trong `context` hook **trước** khi xét model; `alwaysProviders` → `["freepi","freepi-cli","freepi2","workbuddy","workbuddy2"]` (trước chỉ `"freepi"` nên không khớp tên thật). (3) `sdbg.py` `read_text()` strip `data:image` tại nguồn. **Lưu ý: plugin chỉ có hiệu lực sau restart opencode**; DB phải vá lại định kỳ vì ảnh vẫn ghi vào `session_part` trước khi gửi |
 | 2026-11-06 | VietSexBlog | fix domain `x.vietsex.blog` → `vietsexhd.blog` + popup (Thể loại/Từ khóa + Liên quan) | regex card đổi sang host-linh hoạt |
 | 2026-11-06 | XHeoVL | popup (Thể loại/Tag + Liên quan) | rel parse card `vb-mini` |

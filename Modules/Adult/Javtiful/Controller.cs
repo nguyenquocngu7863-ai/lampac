@@ -91,13 +91,13 @@ public class JavtifulController : BaseSisiController
             }
             : JavtifulTo.MenuHead(host, search, sort, c);
 
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
     // Menu "Kenh" boc tu /vn/channels (24 kenh/trang, 13 trang).
     // Fetch cac trang con SONG SONG roi gom trung ten, cache 6 gio RAM.
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
         string key = ipkey("javtiful:channels");
 
@@ -143,7 +143,7 @@ public class JavtifulController : BaseSisiController
                 + pages + " n=" + chans.Count);
         }
 
-        return JavtifulTo.Menu(host, chans);
+        return JavtifulTo.Menu(host, chans, c);
     }
 
     async Task<Dictionary<string, string>> ResolveLinksAsync(string uri)

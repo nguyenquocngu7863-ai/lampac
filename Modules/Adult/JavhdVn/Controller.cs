@@ -52,10 +52,10 @@ public class JavhdVnController : BaseSisiController
                 return e.Success(playlists);
             });
 
-        return PlaylistResult(cache, await MenuAsync());
+        return PlaylistResult(cache, await MenuAsync(c));
     }
 
-    async Task<List<MenuItem>> MenuAsync()
+    async Task<List<MenuItem>> MenuAsync(string c)
     {
         string key = ipkey("javhdvn:tags");
         if (!hybridCache.TryGetValue(key, out List<(string name, string slug)> tags)
@@ -80,7 +80,7 @@ public class JavhdVnController : BaseSisiController
             }
         };
 
-        res.AddRange(JavhdVnTo.Menu(host, tags));
+        res.AddRange(JavhdVnTo.Menu(host, tags, c));
         return res;
     }
 
@@ -114,7 +114,7 @@ public class JavhdVnController : BaseSisiController
 
         if (!Uri.TryCreate(rel.StartsWith("/") ? JavhdVnTo.SiteHost + rel : rel,
             UriKind.Absolute, out var u)
-            || !u.Host.EndsWith("javhdz.sh", StringComparison.OrdinalIgnoreCase))
+            || !u.Host.Equals(JavhdVnTo.SiteDomain, StringComparison.OrdinalIgnoreCase))
             return Content("{\"count\":0,\"total_pages\":1,\"menu\":[],\"list\":[]}",
                 "application/json; charset=utf-8");
 
@@ -137,7 +137,7 @@ public class JavhdVnController : BaseSisiController
 
         if (string.IsNullOrWhiteSpace(uri)
             || !Uri.TryCreate(uri.StartsWith("/") ? JavhdVnTo.SiteHost + uri : uri, UriKind.Absolute, out var u)
-            || !u.Host.EndsWith("javhdz.sh", StringComparison.OrdinalIgnoreCase))
+            || !u.Host.Equals(JavhdVnTo.SiteDomain, StringComparison.OrdinalIgnoreCase))
             return Json(new { items = new object[0], groups = new object[0] });
 
         string html = await DetailHtmlAsync(u.ToString());

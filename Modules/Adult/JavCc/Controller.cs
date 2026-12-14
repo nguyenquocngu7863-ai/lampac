@@ -47,10 +47,14 @@ public class JavCcController : BaseSisiController
         if (rch?.enable == true)
             StatiCacheDisabled = true;
 
-        return PlaylistResult(cache, await MenuAsync());
+        return PlaylistResult(cache, await MenuAsync(c));
     }
 
-    async Task<string> FetchHtmlAsync(string url, string referer = null)
+    // `noRef` = KHONG gui Referer. Trang embed videplay chon bien the
+    // theo Referer: do 2026-12-14, khong Referer 4/4 co v-master, co
+    // Referer chi 1/0/1/0 -> phai bo duoc header nay moi retry co y nghia.
+    async Task<string> FetchHtmlAsync(string url, string referer = null,
+        bool noRef = false)
     {
         try
         {
@@ -58,10 +62,12 @@ public class JavCcController : BaseSisiController
             await httpHydra.GetSpan(url, span =>
             {
                 html = span.ToString();
-            }, addheaders: HeadersModel.Init(
-                ("User-Agent", JavCcTo.ChromeUA),
-                ("Referer", referer ?? JavCcTo.SiteHost + "/")
-            ));
+            }, addheaders: noRef
+                ? HeadersModel.Init(("User-Agent", JavCcTo.ChromeUA))
+                : HeadersModel.Init(
+                    ("User-Agent", JavCcTo.ChromeUA),
+                    ("Referer", referer ?? JavCcTo.SiteHost + "/")
+                ));
 
             return html;
         }
@@ -72,36 +78,64 @@ public class JavCcController : BaseSisiController
     }
 
     // ===== menu =====
-    async Task<List<MenuItem>> MenuAsync()
+    // Cache giu TAXONOMY (cats/tags) chu KHONG giu san list MenuItem: nhan
+    // dong 2 phu thuoc `c` nen phai dung lai moi request. ValueTuple khong
+    // serialize duoc qua hybridCache -> giu bang RAM tinh (nhu JavMoi).
+    static readonly object _taxLock = new object();
+    static (List<(string name, string slug, int count)> cats,
+            List<(string name, string slug, int count)> tags,
+            DateTime at) _tax;
+    static readonly TimeSpan TaxTtl = TimeSpan.FromHours(6);
+
+    static (List<(string, string, int)> cats, List<(string, string, int)> tags) TaxCache()
     {
-        const string key = "javcc:taxonomy:v1";
-        if (hybridCache.TryGetValue(key, out List<MenuItem> cached) && cached != null && cached.Count > 1)
-            return cached;
+        lock (_taxLock)
+        {
+            if (_tax.cats != null && DateTime.UtcNow - _tax.at < TaxTtl)
+                return (_tax.cats, _tax.tags);
+        }
+
+        return (null, null);
+    }
+
+    static void TaxStore(List<(string name, string slug, int count)> cats,
+        List<(string name, string slug, int count)> tags)
+    {
+        lock (_taxLock)
+            _tax = (cats, tags, DateTime.UtcNow);
+    }
+
+    async Task<List<MenuItem>> MenuAsync(string c)
+    {
+        var (cats, tags) = TaxCache();
+        if (cats != null)
+            return JavCcTo.Menu(host, cats, tags, c);
 
         if (!await menuLock.WaitAsync(8000))
-            return JavCcTo.Menu(host);
+            return JavCcTo.Menu(host, null, null, c);
 
         try
         {
-            if (hybridCache.TryGetValue(key, out List<MenuItem> hit) && hit != null && hit.Count > 1)
-                return hit;
+            (cats, tags) = TaxCache();
+            if (cats != null)
+                return JavCcTo.Menu(host, cats, tags, c);
 
             var catsTask = FetchHtmlAsync(JavCcTo.SiteHost + "/wp-json/wp/v2/categories?per_page=100");
             var tagsTask = FetchHtmlAsync(JavCcTo.SiteHost + "/wp-json/wp/v2/tags?per_page=100&orderby=count&order=desc");
             var load = Task.WhenAll(catsTask, tagsTask);
             if (load != await Task.WhenAny(load, Task.Delay(10000)))
-                return JavCcTo.Menu(host);
+                return JavCcTo.Menu(host, null, null, c);
 
-            var menu = JavCcTo.Menu(host,
-                JavCcTo.Taxonomy(catsTask.Result),
-                JavCcTo.Taxonomy(tagsTask.Result));
-            if (menu.Count > 1)
-                hybridCache.Set(key, menu, cacheTime(360));
-            return menu;
+            var catList = JavCcTo.Taxonomy(catsTask.Result);
+            var tagList = JavCcTo.Taxonomy(tagsTask.Result);
+            if (catList.Count > 0 || tagList.Count > 0)
+                TaxStore(catList, tagList);
+
+            return JavCcTo.Menu(host, catList, tagList, c);
         }
         catch
         {
-            return JavCcTo.Menu(host);
+            return JavCcTo.Menu(host, null, null, c);
         }
         finally
         {
@@ -129,8 +163,30 @@ public class JavCcController : BaseSisiController
         if (!string.IsNullOrEmpty(embedUrl))
         {
             // 2) trang embed -> master m3u8
-            string embedHtml = await FetchHtmlAsync(embedUrl, pageUrl);
-            string master = JavCcTo.MasterFromEmbed(embedHtml);
+            // Trang embed xoay vong 2 bien the (do 2026-12-14: cung URL, cung
+            // header, 3 vong cho ra HIT, miss, HIT...). Ban "miss" khong co
+            // chuoi v-master nen thu 1 lan la mat link -> player rs=0.
+            // Thu lai vai lan kem cache-buster truoc khi chiu thua.
+            string master = null;
+
+            // Moi lan fetch la doc lap: do 2026-12-14 ty le trung ~40%, nen
+            // 4 lan chi duoc ~87% va van con video hong. 6 lan + xen ke
+            // co/khong Referer -> >95%. Cache-buster de khong dinh cache.
+            for (int i = 0; i < 6 && string.IsNullOrEmpty(master); i++)
+            {
+                string url = i == 0
+                    ? embedUrl
+                    : embedUrl + (embedUrl.Contains('?') ? "&" : "?")
+                        + "_r=" + DateTime.UtcNow.Ticks + i;
+
+                string embedHtml = await FetchHtmlAsync(url, pageUrl,
+                    noRef: i % 2 == 1);
+                master = JavCcTo.MasterFromEmbed(embedHtml);
+            }
+
+            // Du phong: doi khi master nam ngay trang detail.
+            if (string.IsNullOrEmpty(master))
+                master = JavCcTo.MasterFromEmbed(pageHtml);
 
             if (!string.IsNullOrEmpty(master))
                 links["HLS"] = master;
@@ -141,7 +197,12 @@ public class JavCcController : BaseSisiController
         if (links.Count == 0)
             return null;
 
-        hybridCache.Set(memKey, links, cacheTime(20));
+        // Chi cache khi co HLS. Nhanh "Embed" la THAT BAI lay master (trang
+        // embed xoay bien the) — cache no 20s bien loi tam thoi thanh loi
+        // on dinh, vi moi request sau deu nhan lai ket qua cu.
+        if (links.ContainsKey("HLS"))
+            hybridCache.Set(memKey, links, cacheTime(20));
+
         return links;
     }
 
@@ -155,6 +216,12 @@ public class JavCcController : BaseSisiController
         var links = await ResolveLinksAsync(uri);
         if (links == null || links.Count == 0)
             return OnError("stream_links", refresh_proxy: true);
+
+        // Chi co "Embed" = chua lay duoc master (trang embed xoay bien the).
+        // Action nay co Staticache(manually) nen ket qua se bi nho lai o lop
+        // response — tat cache de lan bam sau con co hoi resolve lai.
+        if (!links.ContainsKey("HLS"))
+            StatiCacheDisabled = true;
 
         var recomends = await RecomendsAsync(uri);
         if (related)
@@ -350,7 +417,7 @@ public class JavCcController : BaseSisiController
             return OnError(cache.ErrorMsg);
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            await MenuAsync(), total_pages: 1);
+            await MenuAsync(null), total_pages: 1);
     }
     #endregion
 }

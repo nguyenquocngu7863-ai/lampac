@@ -70,47 +70,74 @@ public class JavSubController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var menu = JavSubTo.MenuHead(host, search, sort, c);
-        var baseGroups = await MenuBaseAsync();
+        var baseGroups = await MenuBaseAsync(c);
         if (baseGroups != null && baseGroups.Count > 0)
             menu.AddRange(baseGroups);
         return menu;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    // Cache giu TAXONOMY (cats) chu KHONG giu san List<MenuItem>: nhan dong 2
+    // phu thuoc `c` nen phai dung lai moi request. List<(string,string)> khong
+    // serialize duoc qua hybridCache -> giu bang RAM tinh (nhu JavCc).
+    static readonly object _catLock = new object();
+    static List<(string slug, string name)> _cats;
+    static DateTime _catsAt = DateTime.MinValue;
+    static readonly TimeSpan CatsTtl = TimeSpan.FromHours(12);
+
+    List<(string slug, string name)> CatsCached()
     {
-        string memKey = ipkey("javsub:menu:v2");
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
-        string hostLocal = host;
-        if (!await menuLock.WaitAsync(2000))
-            return JavSubTo.Menu(hostLocal, null);
-        try
+        lock (_catLock)
         {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) && hit2 != null && hit2.Count > 0)
-                return hit2;
-            var build = BuildMenuAsync(hostLocal, memKey);
-            if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return JavSubTo.Menu(hostLocal, null);
-            return await build;
+            if (_cats != null && DateTime.UtcNow - _catsAt < CatsTtl)
+                return _cats;
         }
-        finally { menuLock.Release(); }
+        return null;
     }
 
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
+    {
+        var cached = CatsCached();
+        if (cached != null)
+            return JavSubTo.Menu(host, cached, c);
+
+        string hostLocal = host;
+        if (!await menuLock.WaitAsync(2000))
+            return JavSubTo.Menu(hostLocal, null, c);
+        try
+        {
+            cached = CatsCached();
+            if (cached != null)
+                return JavSubTo.Menu(hostLocal, cached, c);
+
+            var build = BuildCatsAsync();
+            if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
+                return JavSubTo.Menu(hostLocal, null, c);
+
+            var cats = await build;
+            if (cats != null && cats.Count > 0)
+            {
+                lock (_catLock)
+                {
+                    _cats = cats;
+                    _catsAt = DateTime.UtcNow;
+                }
+                return JavSubTo.Menu(hostLocal, cats, c);
+            }
+        }
+        finally { menuLock.Release(); }
+
+        return JavSubTo.Menu(hostLocal, null, c);
+    }
+
+    async Task<List<(string slug, string name)>> BuildCatsAsync()
     {
         try
         {
             string html = await GetPageAsync(JavSubTo.SiteHost + "/?view=the-loai");
-            var cats = JavSubTo.Taxonomies(html ?? "");
-            if (cats.Count > 0)
-            {
-                var menu = JavSubTo.Menu(hostLocal, cats);
-                hybridCache.Set(memKey, menu, cacheTime(720), true);
-                return menu;
-            }
+            return JavSubTo.Taxonomies(html ?? "");
         }
         catch { }
-        return JavSubTo.Menu(hostLocal, null);
+        return null;
     }
 
     async Task<string> GetPageAsync(string url)

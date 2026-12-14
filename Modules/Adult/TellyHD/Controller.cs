@@ -371,7 +371,7 @@ public class TellyHDController : BaseSisiController
             // Token cua cac CDN (tnmr.org) gan chat voi header cua request embed:
             // fetch embed bang header toi thieu -> token sinh ra chi hop voi
             // header do, mang di phat lai 403. Phai dung full browser header.
-            var headers = BrowserHeaders(HdTo.SiteHost + "/", "https://tellyhd.at");
+            var headers = BrowserHeaders(HdTo.SiteHost + "/", HdTo.SiteHost);
 
             string html = await HydraGet(embed, headers, cookies);
 

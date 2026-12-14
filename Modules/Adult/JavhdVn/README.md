@@ -1,14 +1,14 @@
-# JavhdVn — JAV HD Vietsub (javhdz.sh)
+# JavhdVn — JAV HD Vietsub (javhdz.to)
 
-Module SISI cho **javhdz.sh** (thương hiệu JavHD VN; `javhd.pro` đăng ký 2016 → 301 sang
-`javhdz.sh`). Giao diện + tiêu đề tiếng Việt, HLS 480/720/1080p tự giải mã, HTML server-side,
+Module SISI cho **javhdz.to** (thương hiệu JavHD VN; `javhd.pro` đăng ký 2016 → 301 sang
+`javhdz.to`). Giao diện + tiêu đề tiếng Việt, HLS 480/720/1080p tự giải mã, HTML server-side,
 không cần Chrome.
 
 ## Nguồn
 
 | phần | giá trị |
 |---|---|
-| host | `https://javhdz.sh` |
+| host | `https://javhdz.to` |
 | route | `/javhdvn` · `/javhdvn/vidosik` · `/javhdvn/video.m3u8` · `/javhdvn/genres` |
 | manifest | `dynamic: true`, enable |
 | displayindex | 43 |
@@ -25,7 +25,7 @@ không cần Chrome.
 | Sort | **site không có sort** → không dựng dòng "Sắp xếp" |
 | Player | Server 1: `jwplayer(...).setup({sources:[{file:window.atob("<base64>")}]})` → master m3u8 `p16-sg.tiktokcdn.top`; Server 3/4: `POST /ajax` → iframe embed (VidHide-family) → `POST {embed}/api/stream` lấy `streaming_url` (hoặc giải packer `var links={hls4,hls3,hls2}`) |
 | Chất lượng | Master Server 1 trả 480p / 720p / 1080p (đọc `RESOLUTION`; hls.js tự ABR) |
-| Header stream | TikTok CDN **bắt buộc `Referer: https://javhdz.sh/`** (thiếu → 403) → đi qua `/proxy/` của Lampac |
+| Header stream | TikTok CDN **bắt buộc `Referer: https://javhdz.to/`** (thiếu → 403) → đi qua `/proxy/` của Lampac |
 | play.sh | **PASS (~90%)** cả Server 1 (h264 480p) và Server 3 (h264 1280x720), decode 5s đầu + 5s cuối |
 | popup.sh | **PASS** — genres 3 nhóm / 34 chip, rel 6 item `total_pages: 1` |
 

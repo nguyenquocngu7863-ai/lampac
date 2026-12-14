@@ -9,7 +9,19 @@ namespace TellyHD;
 
 public static class HdTo
 {
-    public const string SiteHost = "https://tellyhd.at";
+    // Site doi TLD lien tuc (at -> hk -> ch -> eat -> cl -> in)
+    public const string SiteHost = "https://tellyhd.in";
+
+    /// <summary>Host la cua site (bat ky TLD nao cua brand tellyhd).</summary>
+    public static bool IsSiteHost(string host)
+    {
+        if (string.IsNullOrEmpty(host))
+            return false;
+        host = host.ToLowerInvariant();
+        return host == "tellyhd.at" || host == "tellyhd.ch" || host == "tellyhd.in"
+            || host == "tellyhd.hk" || host == "tellyhd.cl" || host == "tellyhd.eat"
+            || host.EndsWith(".tellyhd.ch") || host.EndsWith(".tellyhd.in");
+    }
 
     // PHAI trung voi Http.UserAgent cua Lampac: proxy /proxy/ luon ghi de
     // User-Agent bang gia tri do, con token CDN (tnmr.org) lai khoa theo UA +
@@ -826,10 +838,9 @@ public static class HdTo
         if (!System.Uri.TryCreate(u, System.UriKind.Absolute, out var abs))
             return null;
 
-        // Site doi TLD: list tra link .ch, conf la .at (hoac nguoc lai)
-        // -> nhan ca hai, khong thi vidosik/rel tra 503 "stream_links".
-        string absHost = abs.Host.ToLowerInvariant();
-        if (absHost != "tellyhd.at" && absHost != "tellyhd.ch" && !absHost.EndsWith(".tellyhd.ch"))
+        // Site doi TLD lien tuc (at/hk/ch/eat/cl/in) -> nhan moi host cua brand,
+        // khong thi vidosik/rel tra 503 "stream_links".
+        if (!IsSiteHost(abs.Host))
             return null;
 
         if (!abs.AbsolutePath.StartsWith("/movies/", StringComparison.OrdinalIgnoreCase))

@@ -10,7 +10,12 @@ namespace JavhdVn;
 
 public static class JavhdVnTo
 {
-    public static string SiteHost = "https://javhdz.sh";
+    // Domain doi theo thoi gian (javhdz.sh -> javhdz.to, 2026-12). Chi doi o day;
+    // check host trong Controller di qua SiteDomain de khong phai sua lan 2.
+    public static string SiteHost = "https://javhdz.to";
+
+    /// <summary>Ten host (khong scheme) cua SiteHost, dung de validate link tu site.</summary>
+    public static string SiteDomain => new System.Uri(SiteHost).Host;
 
     public static string ChromeUA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Mobile Safari/537.36";
 
@@ -137,23 +142,68 @@ public static class JavhdVnTo
     }
 
     // The loai tinh tu menu site (4 muc) + the pho bien lay tu home (/search/<slug>/).
-    public static List<MenuItem> Menu(string host, List<(string name, string slug)> tags)
+    // `c` co dang "category/<slug>" | "search/<slug>".
+    static string NormC(string c, string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return null;
+        string v = c.Trim().Trim('/');
+        if (v.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+            v = v.Substring(prefix.Length + 1);
+        return v.Trim('/');
+    }
+
+    // Tra ten trong list da co, khong goi HTTP. Khong thay -> "Tất cả".
+    static string CatLabel(string c)
+    {
+        string v = NormC(c, "category");
+        if (v == null)
+            return "Tất cả";
+        foreach (var (name, slug) in Cats)
+        {
+            if (string.Equals(slug, v, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+        return "Tất cả";
+    }
+
+    static string TagLabel(List<(string name, string slug)> tags, string c)
+    {
+        string v = NormC(c, "search");
+        if (v == null || tags == null)
+            return "Tất cả";
+        foreach (var (name, slug) in tags)
+        {
+            if (string.Equals(slug, v, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+        return "Tất cả";
+    }
+
+    public static readonly (string name, string slug)[] Cats =
+    {
+        ("Có che", "censored-2"),
+        ("Không che", "uncensored-3"),
+        ("Diễn viên đẹp", "beauty-4"),
+        ("Đồng phục", "uniform-5"),
+    };
+
+    public static List<MenuItem> Menu(
+        string host,
+        List<(string name, string slug)> tags,
+        string c = null)
     {
         host = host.TrimEnd('/');
 
-        var cats = new List<MenuItem>()
-        {
-            new("Có che", host + "/javhdvn?c=category/censored-2"),
-            new("Không che", host + "/javhdvn?c=category/uncensored-3"),
-            new("Diễn viên đẹp", host + "/javhdvn?c=category/beauty-4"),
-            new("Đồng phục", host + "/javhdvn?c=category/uniform-5")
-        };
+        var cats = new List<MenuItem>(Cats.Length);
+        foreach (var (name, slug) in Cats)
+            cats.Add(new MenuItem(name, host + "/javhdvn?c=category/" + slug));
 
         var menu = new List<MenuItem>()
         {
             new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(c),
                 playlist_url = "submenu",
                 submenu = cats
             }
@@ -163,7 +213,7 @@ public static class JavhdVnTo
         {
             menu.Add(new MenuItem()
             {
-                title = "Thẻ phổ biến",
+                title = "Thẻ phổ biến: " + TagLabel(tags, c),
                 playlist_url = "submenu",
                 submenu = tags.Select(t => new MenuItem(
                     t.name, host + "/javhdvn?c=search/" + t.slug)).ToList()

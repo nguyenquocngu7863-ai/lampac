@@ -13,8 +13,8 @@ Lampac NextGen (ASP.NET Core, net10.0): module Adult cho Lampa. Trả lời ti�
 ## Vòng làm việc
 
 1. Nạp skill trước khi code: `lampac-adult-module` (module mới/sửa sâu), `lampac-build` (build+deploy), `lampac-debug` (khoanh tầng lỗi), `lampac-smoke` (verify phát được).
-2. Sửa trong repo → `~/lampac-native/csc/check.sh <Module>` (1–2 s, phải 0 error). Đổi `Core/`, `Shared/`, `.csproj` thì build thật qua proot: `proot-distro login ubuntu -- bash -lc 'cd ~/lampac-clean && dotnet build Modules/Adult/<Name>/<Name>.csproj -c Release --nologo'`.
-3. Deploy: `nreload <Module>` (copy → restart → chờ `/sisi` 200). Verify: `splay <alias>`, `popup.sh <module>`, `online.sh <module>`.
+2. Sửa trong repo → `~/lampac-native/csc/check.sh ~/lampac-clean/Modules/Adult/<Module>` (nhận **đường dẫn thư mục**, 1–2 s, phải 0 error). Đổi `Core/`, `Shared/`, `.csproj` thì build thật qua proot: `proot-distro login ubuntu -- bash -lc 'cd ~/lampac-clean && dotnet build Modules/Adult/<Name>/<Name>.csproj -c Release --nologo'`.
+3. Deploy: `nreload <Module>` — alias fish gọi `bash ~/lampac-clean/termux-lampac-cli.sh nreload <Module>` (copy → restart → chờ `/sisi` 200). Không có binary `nreload` riêng. Verify: `splay <alias>`, `popup.sh <module>`, `online.sh <module>`.
 4. Xong: nói ngắn đã đổi gì + số đo thật. Ghi `todo.md` / tài liệu chỉ khi được yêu cầu.
 
 ## Luật

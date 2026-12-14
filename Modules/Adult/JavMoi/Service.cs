@@ -449,7 +449,8 @@ public static class JavMoiTo
     // => app khong bam duoc (chi muc co `submenu` moi push `playlist_url`).
     public static List<MenuItem> Menu(
         string host,
-        List<(string name, string path)> nav = null)
+        List<(string name, string path)> nav = null,
+        string c = null)
     {
         var menu = new List<MenuItem>()
         {
@@ -461,7 +462,7 @@ public static class JavMoiTo
             }
         };
 
-        // Dong 2 — Sắp xếp. `?c=` (skill 9d): app gắn `?pg=N` bang query.
+        // Dong 2 — Sap xep. Site chi co MOT danh sach nen nhan co dinh.
         var sortSub = new List<MenuItem>()
         {
             new MenuItem("Mới nhất",
@@ -469,7 +470,7 @@ public static class JavMoiTo
         };
         menu.Add(new MenuItem()
         {
-            title = "Sắp xếp",
+            title = "Sắp xếp: Mới nhất",
             playlist_url = "submenu",
             submenu = sortSub
         });
@@ -478,7 +479,7 @@ public static class JavMoiTo
         {
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(nav, c),
                 playlist_url = "submenu",
                 submenu = nav.Select(x =>
                     new MenuItem(x.name, host + "/javmoi?c="
@@ -487,5 +488,23 @@ public static class JavMoiTo
         }
 
         return menu;
+    }
+
+    /// <summary>
+    /// Nhan dang chon cho dong 2: tra TEN nguoi doc duoc, khong tra slug.
+    /// Tra trong chinh nav da co san nen khong ton them request nao.
+    /// </summary>
+    static string CatLabel(List<(string name, string path)> nav, string c)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return "Tất cả";
+
+        foreach (var (name, path) in nav)
+        {
+            if (string.Equals(path, c, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+
+        return c;
     }
 }

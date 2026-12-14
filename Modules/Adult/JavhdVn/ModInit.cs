@@ -37,7 +37,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     void updateConf()
     {
-        conf = ModuleInvoke.Init("JavhdVn", new SisiSettings("JavhdVn", "https://javhdz.sh")
+        conf = ModuleInvoke.Init("JavhdVn", new SisiSettings("JavhdVn", JavhdVnTo.SiteHost)
         {
             displayindex = 43,
             streamproxy = true,
@@ -47,12 +47,12 @@ public class ModInit : IModuleLoaded, IModuleSisi
             rchstreamproxy = "web,cors",
             headers_stream = HeadersModel.Init(
                 ("User-Agent", JavhdVnTo.ChromeUA),
-                ("Referer", "https://javhdz.sh/"),
-                ("Origin", "https://javhdz.sh")
+                ("Referer", JavhdVnTo.SiteHost + "/"),
+                ("Origin", JavhdVnTo.SiteHost)
             ).ToDictionary(),
             headers_image = HeadersModel.Init(
                 ("User-Agent", JavhdVnTo.ChromeUA),
-                ("Referer", "https://javhdz.sh/")
+                ("Referer", JavhdVnTo.SiteHost + "/")
             ).ToDictionary()
         });
     }

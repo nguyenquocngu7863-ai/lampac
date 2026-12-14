@@ -214,6 +214,6 @@ vsee <đường-dẫn-ảnh> [prompt] [--model M] [--backend coarena|nvidia|kilo
   này sau `/sisi` 200; `nstop` kill luôn. Auth **tắt** (`--httpauth` đã bỏ). Client đi qua proxy của module: `http://127.0.0.1:9118/ts`.
   Verify: `curl -o /dev/null -w '%{http_code}' http://127.0.0.1:9118/ts` = 200.
 - `nwait [giây]` — chỉ chờ app sẵn sàng (không restart).
-- `nreload <Module>` — copy `*.cs` (+`manifest.json`) từ repo sang `~/lampac-run/module/Adult/<Module>`
+- `nreload <Module>` — alias fish → `bash ~/lampac-clean/termux-lampac-cli.sh nreload <Module>`: copy `*.cs` (+`manifest.json`) từ repo sang `~/lampac-run/module/Adult/<Module>`
   rồi restart + chờ sẵn sàng, gộp đúng chuỗi "copy → restart → sleep" cũ.
 - `git status --short` — kiểm tra thay đổi

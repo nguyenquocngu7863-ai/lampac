@@ -384,10 +384,49 @@ public static class JAVSnapTo
 
     // ---- base (taxonomy: cache 1 lan) ----
     // dong 3: danh sach toan cuc cua site (khong phu thuoc site fetch => luon co)
-    public static MenuItem MenuLists(string host)
+    // So `c` khi bo tien to locale "en/" va "/" hai dau.
+    static string Cn(string v)
+    {
+        if (string.IsNullOrWhiteSpace(v))
+            return null;
+        v = v.Trim().Trim('/');
+        if (v.StartsWith("en/", StringComparison.OrdinalIgnoreCase))
+            v = v.Substring(3);
+        return v.ToLowerInvariant();
+    }
+
+    static bool SameC(string a, string b)
+    {
+        string x = Cn(a), y = Cn(b);
+        return x != null && y != null && x == y;
+    }
+
+    // Nhan "danh sach" dang mo: khop c voi 5 muc co dinh.
+    static string ListLabel(string c)
+    {
+        if (string.IsNullOrEmpty(Cn(c)))
+            return "Tất cả";
+
+        foreach (var (name, slug) in new[]
+        {
+            ("Sắp ra mắt", "incoming"),
+            ("Censored", "censored"),
+            ("Uncensored", "uncensored"),
+            ("Có phụ đề", "subtitles"),
+            ("Amateur", "amateur"),
+        })
+        {
+            if (SameC(slug, c))
+                return name;
+        }
+
+        return "Tất cả";
+    }
+
+    public static MenuItem MenuLists(string host, string c = null)
     {
         host = Host(host);
-        string Link(string c) => host + "/javsnap?c=" + HttpUtility.UrlEncode(c);
+        string Link(string u) => host + "/javsnap?c=" + HttpUtility.UrlEncode(u);
 
         var lists = new List<MenuItem>
         {
@@ -399,15 +438,23 @@ public static class JAVSnapTo
             new MenuItem("Amateur", Link("en/amateur")),
         };
 
-        return new MenuItem() { title = "Danh sách", playlist_url = "submenu", submenu = lists };
+        return new MenuItem()
+        {
+            title = "Danh sách: " + ListLabel(c),
+            playlist_url = "submenu",
+            submenu = lists
+        };
     }
 
     // dong 4+: taxonomy lay dong tu site, chia nhom <= 250 muc
+    // `c` de dan nhan dong 1; menu nay duoc cache theo taxonomy nen chi
+    // dung `c` khi dung List<MenuItem> moi request.
     public static List<MenuItem> MenuTaxonomy(
         string host,
         List<(string title, string c)> genres,
         List<(string title, string c)> studios,
-        List<(string title, string c)> labels)
+        List<(string title, string c)> labels,
+        string c = null)
     {
         host = Host(host);
         string Link(string c) => host + "/javsnap?c=" + HttpUtility.UrlEncode(c);
@@ -424,14 +471,63 @@ public static class JAVSnapTo
             foreach (var (t, part) in Chunk(title, items))
             {
                 var sub = new List<MenuItem>(part.Count);
-                foreach (var it in part)
-                    sub.Add(new MenuItem(it.title, Link(it.c)));
+                string hit = null;
 
-                menu.Add(new MenuItem() { title = t, playlist_url = "submenu", submenu = sub });
+                foreach (var it in part)
+                {
+                    if (hit == null && SameC(it.c, c))
+                        hit = it.title;
+
+                    sub.Add(new MenuItem(it.title, Link(it.c)));
+                }
+
+                menu.Add(new MenuItem()
+                {
+                    title = t + ": " + (hit ?? "Tất cả"),
+                    playlist_url = "submenu",
+                    submenu = sub
+                });
             }
         }
 
         return menu;
+    }
+
+    // Dan lai nhan "Nhom: X" cho cac nhom da cache (cache khong phu thuoc `c`).
+    public static void RelabelGroups(List<MenuItem> groups, string c)
+    {
+        if (groups == null || groups.Count == 0)
+            return;
+
+        foreach (var g in groups)
+        {
+            if (g?.submenu == null || string.IsNullOrEmpty(g.title))
+                continue;
+
+            int i = g.title.IndexOf(": ", StringComparison.Ordinal);
+            string prefix = i > 0 ? g.title.Substring(0, i) : g.title;
+
+            string hit = null;
+            foreach (var it in g.submenu)
+            {
+                if (hit == null && SameC(CofUrl(it.playlist_url), c))
+                    hit = it.title;
+            }
+
+            g.title = prefix + ": " + (hit ?? "Tất cả");
+        }
+    }
+
+    static string CofUrl(string url)
+    {
+        if (string.IsNullOrEmpty(url) || url == "submenu")
+            return null;
+
+        int q = url.IndexOf('?');
+        if (q < 0)
+            return null;
+
+        return HttpUtility.ParseQueryString(url.Substring(q))["c"];
     }
 
     // Trang taxonomy dang card:  <a href="https://javsnap.com/en/genre/<slug>"> ... <h3 class="category-card__name">Ten</h3>

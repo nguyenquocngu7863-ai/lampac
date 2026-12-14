@@ -33,7 +33,7 @@ public class GapedkController : BaseSisiController
 
         // Site khong phan trang trang search (42 ket qua, khong co pager)
         if (!string.IsNullOrWhiteSpace(search) && pg > 1)
-            return PlaylistResult(new List<PlaylistItem>(), false, await MenuAsync());
+            return PlaylistResult(new List<PlaylistItem>(), false, await MenuAsync(c));
 
         var cache = await InvokeCacheResult(ipkey($"gapedk:{search}:{c}:{pg}"), 10, jsonContext.ListPlaylistItem, async e =>
         {
@@ -50,7 +50,7 @@ public class GapedkController : BaseSisiController
         if (rch?.enable == true)
             StatiCacheDisabled = true;
 
-        return PlaylistResult(cache, await MenuAsync());
+        return PlaylistResult(cache, await MenuAsync(c));
     }
 
     async Task<string> FetchHtmlAsync(string url, string referer = null)
@@ -74,7 +74,7 @@ public class GapedkController : BaseSisiController
     }
 
     // ===== menu: taxonomy lay dong tu trang chu, cache 6 gio =====
-    async Task<List<MenuItem>> MenuAsync()
+    async Task<List<MenuItem>> MenuAsync(string c)
     {
         string key = ipkey("gapedk:tax");
 
@@ -90,7 +90,7 @@ public class GapedkController : BaseSisiController
                 hybridCache.Set(key, tax, cacheTime(360));
         }
 
-        return GapedkTo.Menu(host, tax.genres, tax.studios);
+        return GapedkTo.Menu(host, tax.genres, tax.studios, c);
     }
 
     // ===== /vidosik: chi liet ke server, KHONG resolve =====
@@ -444,6 +444,6 @@ except Exception:
             return OnError(cache.ErrorMsg);
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            await MenuAsync(), total_pages: 1);
+            await MenuAsync(null), total_pages: 1);
     }
 }

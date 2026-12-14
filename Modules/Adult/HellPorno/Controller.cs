@@ -168,27 +168,22 @@ public class HellPornoController : BaseSisiController
         return Json(await MenuAsync(null, null));
     }
 
-    static List<MenuItem> MenuBase = null;
-
     async Task<List<MenuItem>> MenuAsync(string search, string c)
     {
         var res = HellPornoTo.MenuHead(host, search, c);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        if (MenuBase != null)
-            return MenuBase;
-
         string key = ipkey("hellporno:taxonomy");
 
         if (!hybridCache.TryGetValue(key, out List<(string name, string slug)> categories)
             || categories == null || categories.Count == 0)
         {
             if (!await menuLock.WaitAsync(3000))
-                return MenuBase ?? new List<MenuItem>();
+                return new List<MenuItem>();
 
             try
             {
@@ -211,10 +206,7 @@ public class HellPornoController : BaseSisiController
             }
         }
 
-        var menu = HellPornoTo.Menu(host, categories);
-        if (categories != null && categories.Count > 0)
-            MenuBase = menu;
-        return menu;
+        return HellPornoTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]

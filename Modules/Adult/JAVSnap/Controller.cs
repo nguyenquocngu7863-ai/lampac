@@ -121,7 +121,7 @@ public class JAVSnapController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var menu = JAVSnapTo.MenuHead(host, search, sort, c);
-        menu.Add(JAVSnapTo.MenuLists(host));
+        menu.Add(JAVSnapTo.MenuLists(host, c));
 
         if (DateTime.UtcNow - _taxFailAt < TimeSpan.FromMinutes(2))
             return menu;
@@ -163,8 +163,13 @@ public class JAVSnapController : BaseSisiController
             return e.Success(groups);
         });
 
+        // Danh sach taxonomy khong phu thuoc `c` -> cache nguyen; nhan dong 1
+        // duoc dan lai moi request qua Rebuild.
         if (cache.IsSuccess && cache.Value != null)
+        {
+            JAVSnapTo.RelabelGroups(cache.Value, c);
             menu.AddRange(cache.Value);
+        }
 
         return menu;
     }

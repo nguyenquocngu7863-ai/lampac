@@ -64,18 +64,18 @@ public class JavMoiController : BaseSisiController
         return PlaylistResult(
             cache.Value.playlists,
             cache.ISingleCache,
-            await MenuAsync(),
+            await MenuAsync(c),
             total_pages: cache.Value.total_pages);
     }
 
-    async Task<List<MenuItem>> MenuAsync()
+    async Task<List<MenuItem>> MenuAsync(string c)
     {
         string key = ipkey("javmoi:nav");
 
         if (hybridCache.TryGetValue(key,
             out List<(string name, string path)> nav)
             && nav != null && nav.Count > 0)
-            return JavMoiTo.Menu(host, nav);
+            return JavMoiTo.Menu(host, nav, c);
 
         // LAN DAU: fetch nav CHAN DONG BO (1 trang HTTP nhe, vai giay)
         // de tra menu du ngay. Ban cu warm o background -> response dau
@@ -91,7 +91,7 @@ public class JavMoiController : BaseSisiController
             if (list.Count > 0)
             {
                 hybridCache.Set(key, list, cacheTime(360), true);
-                return JavMoiTo.Menu(host, list);
+                return JavMoiTo.Menu(host, list, c);
             }
         }
         catch { }
@@ -114,7 +114,7 @@ public class JavMoiController : BaseSisiController
             catch { }
         });
 
-        return JavMoiTo.Menu(hostLocal, new List<(string, string)>());
+        return JavMoiTo.Menu(hostLocal, new List<(string, string)>(), c);
     }
 
     // Site khong cham, no TREO that thuong o ket noi dau (do truc tiep van
@@ -466,7 +466,7 @@ public class JavMoiController : BaseSisiController
             return OnError(cache.ErrorMsg);
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            await MenuAsync(), total_pages: 1);
+            await MenuAsync(null), total_pages: 1);
     }
     #endregion
 }

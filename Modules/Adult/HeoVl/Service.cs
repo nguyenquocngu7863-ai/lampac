@@ -355,8 +355,56 @@ public static class HeoVlTo
         return playlists;
     }
 
-    public static List<Shared.Models.SISI.Base.MenuItem> Menu(string host)
+    // ===== menu =====
+    // (name, slug) — slug null = "Mới nhất" (khong co `c`).
+    public static readonly (string name, string slug)[] Cats =
     {
+        ("Mới nhất", null),
+        ("Việt Nam", "viet-nam"),
+        ("Vietsub", "vietsub"),
+        ("JAV HD", "jav-hd"),
+        ("Không Che", "khong-che"),
+        ("Trung Quốc", "trung-quoc"),
+        ("Âu - Mỹ", "au-my"),
+        ("Gái Xinh", "gai-xinh"),
+        ("Nghiệp Dư", "nghiep-du"),
+        ("Tự Quay", "tu-quay"),
+        ("Doggy", "doggy"),
+        ("Xnxx", "xnxx"),
+    };
+
+    // `c` co dang "categories/<slug>" (hoac slug tron). Tra ten trong Cats,
+    // khong goi HTTP. Khong thay -> "Tất cả".
+    public static string CatLabel(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return "Tất cả";
+
+        string v = c.Trim().Trim('/');
+        if (v.StartsWith("categories/", StringComparison.OrdinalIgnoreCase))
+            v = v.Substring("categories/".Length);
+
+        foreach (var x in Cats)
+        {
+            if (x.slug != null && string.Equals(x.slug, v, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        }
+
+        return "Tất cả";
+    }
+
+    public static List<Shared.Models.SISI.Base.MenuItem> Menu(string host, string c = null)
+    {
+        var sub = new List<Shared.Models.SISI.Base.MenuItem>(Cats.Length);
+        foreach (var x in Cats)
+        {
+            sub.Add(new Shared.Models.SISI.Base.MenuItem(
+                x.name,
+                x.slug == null
+                    ? host + "/heovl"
+                    : host + "/heovl?c=" + HttpUtility.UrlEncode("categories/" + x.slug)));
+        }
+
         return new List<Shared.Models.SISI.Base.MenuItem>()
         {
             new Shared.Models.SISI.Base.MenuItem()
@@ -367,23 +415,9 @@ public static class HeoVlTo
             },
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(c),
                 playlist_url = "submenu",
-                submenu = new List<Shared.Models.SISI.Base.MenuItem>()
-                {
-                    new("Mới nhất", host + "/heovl"),
-                    new("Việt Nam", host + "/heovl?c=categories/viet-nam"),
-                    new("Vietsub", host + "/heovl?c=categories/vietsub"),
-                    new("JAV HD", host + "/heovl?c=categories/jav-hd"),
-                    new("Không Che", host + "/heovl?c=categories/khong-che"),
-                    new("Trung Quốc", host + "/heovl?c=categories/trung-quoc"),
-                    new("Âu - Mỹ", host + "/heovl?c=categories/au-my"),
-                    new("Gái Xinh", host + "/heovl?c=categories/gai-xinh"),
-                    new("Nghiệp Dư", host + "/heovl?c=categories/nghiep-du"),
-                    new("Tự Quay", host + "/heovl?c=categories/tu-quay"),
-                    new("Doggy", host + "/heovl?c=categories/doggy"),
-                    new("Xnxx", host + "/heovl?c=categories/xnxx"),
-                }
+                submenu = sub
             }
         };
     }

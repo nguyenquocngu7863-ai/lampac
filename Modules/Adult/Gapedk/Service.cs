@@ -159,11 +159,48 @@ public static class GapedkTo
         return list;
     }
 
+    // ===== nhan dong menu =====
+    // `c` co dang "genre/<slug>" | "director/<slug>" | "pornstar/<slug>".
+    static string NormC(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return null;
+
+        string v = c.Trim().Trim('/');
+        foreach (var p in new[] { "genre/", "director/", "pornstar/" })
+        {
+            if (v.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+            {
+                v = v.Substring(p.Length);
+                break;
+            }
+        }
+
+        return v.Trim('/');
+    }
+
+    // Tra ten trong chinh list da co (khong goi HTTP). Khong thay -> "Tất cả".
+    static string CatLabel(List<(string slug, string name)> list, string c)
+    {
+        string slug = NormC(c);
+        if (string.IsNullOrEmpty(slug) || list == null)
+            return "Tất cả";
+
+        foreach (var it in list)
+        {
+            if (string.Equals(it.slug, slug, StringComparison.OrdinalIgnoreCase))
+                return it.name;
+        }
+
+        return "Tất cả";
+    }
+
     // ===== MENU (khong co sort tren site -> khong co dong 2) =====
     public static List<MenuItem> Menu(
         string host,
         List<(string slug, string name)> genres,
-        List<(string slug, string name)> studios)
+        List<(string slug, string name)> studios,
+        string c = null)
     {
         host = host.TrimEnd('/');
 
@@ -181,7 +218,7 @@ public static class GapedkTo
         {
             menu.Add(new MenuItem
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(genres, c),
                 playlist_url = "submenu",
                 submenu = genres.ConvertAll(g => new MenuItem(
                     g.name,
@@ -193,7 +230,7 @@ public static class GapedkTo
         {
             menu.Add(new MenuItem
             {
-                title = "Hãng phim",
+                title = "Hãng phim: " + CatLabel(studios, c),
                 playlist_url = "submenu",
                 submenu = studios.ConvertAll(s => new MenuItem(
                     s.name,

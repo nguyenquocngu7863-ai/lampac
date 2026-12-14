@@ -472,34 +472,82 @@ public static class JavtifulTo
         return res;
     }
 
+    // ===== nhan "dang chon" cho cac hang phan loai (tra trong list da co, khong HTTP) =====
+    // `c` co the den dang "category/milf", "/vi/category/milf", "/vn/category/milf/".
+    static string NormC(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c)) return null;
+        string cc = c.Trim();
+        var pm = Regex.Match(cc, @"(?:^|/)(?:vi|vn|en)/(.*)$", RegexOptions.IgnoreCase);
+        if (pm.Success) cc = pm.Groups[1].Value;
+        return cc.Trim('/').ToLowerInvariant();
+    }
+
+    // `prefix` = tien to ma URL dung khi slug trong list la dang TRAN
+    // (kenh luu slug "fc2ppv" nhung link la `c=channel/fc2ppv`).
+    static string CatLabel(List<(string name, string slug)> list,
+        string c, string prefix = null)
+    {
+        string cc = NormC(c);
+        if (cc == null || list == null) return "Tất cả";
+
+        foreach (var (name, slug) in list)
+        {
+            string sl = slug.Trim('/').ToLowerInvariant();
+            if (string.Equals(sl, cc, StringComparison.OrdinalIgnoreCase))
+                return name;
+            if (!string.IsNullOrEmpty(prefix)
+                && string.Equals(prefix + "/" + sl, cc,
+                    StringComparison.OrdinalIgnoreCase)) return name;
+        }
+
+        return "Tất cả";
+    }
+
+    static string OtherLabel(string c) => NormC(c) switch
+    {
+        "videos" => "Mới nhất (tất cả phim)",
+        "javmost" => "JAVMost",
+        _ => "Tất cả"
+    };
+
+    static string PermissionLabel(string c) => NormC(c) switch
+    {
+        "censored" => "Có che",
+        "uncensored" => "Không che",
+        "reducing-mosaic" => "Giảm mosaic",
+        _ => "Tất cả"
+    };
+
     // ===== base cua menu: KHONG phu thuoc search/sort/c -> cache 1 lan =====
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host,
-        List<(string name, string slug)> channels = null)
+        List<(string name, string slug)> channels = null,
+        string c = null)
     {
-        var genres = new List<Shared.Models.SISI.Base.MenuItem>()
+        var genres = new List<(string name, string slug)>()
         {
-            new("Ngoại tình", host + "/javtiful?c=category/affair"),
-            new("Nghiệp dư", host + "/javtiful?c=category/amateur"),
-            new("Gái xinh", host + "/javtiful?c=category/beautiful-girl"),
-            new("Ngực to", host + "/javtiful?c=category/big-tits"),
-            new("BBW", host + "/javtiful?c=category/bbw"),
-            new("AV Trung Quốc", host + "/javtiful?c=category/chinese-av"),
-            new("Cosplay", host + "/javtiful?c=category/cosplay"),
-            new("Kịch", host + "/javtiful?c=category/drama"),
-            new("Nữ sếp", host + "/javtiful?c=category/female-boss"),
-            new("Nữ điều tra", host + "/javtiful?c=category/female-investigator"),
-            new("Nữ sinh", host + "/javtiful?c=category/female-student"),
-            new("Cô giáo", host + "/javtiful?c=category/female-teacher"),
-            new("Học sinh", host + "/javtiful?c=category/school-girls"),
-            new("Chị dâu", host + "/javtiful?c=category/sister-in-law"),
-            new("Giúp việc", host + "/javtiful?c=category/housekeeper"),
-            new("Y tá", host + "/javtiful?c=category/nurse"),
-            new("Dân văn phòng", host + "/javtiful?c=category/office-lady"),
-            new("Thôi miên", host + "/javtiful?c=category/hypnosis"),
-            new("Vợ người ta", host + "/javtiful?c=category/married-woman"),
-            new("Quý bà", host + "/javtiful?c=category/mature-woman"),
-            new("MILF", host + "/javtiful?c=category/milf"),
+            ("Ngoại tình", "category/affair"),
+            ("Nghiệp dư", "category/amateur"),
+            ("Gái xinh", "category/beautiful-girl"),
+            ("Ngực to", "category/big-tits"),
+            ("BBW", "category/bbw"),
+            ("AV Trung Quốc", "category/chinese-av"),
+            ("Cosplay", "category/cosplay"),
+            ("Kịch", "category/drama"),
+            ("Nữ sếp", "category/female-boss"),
+            ("Nữ điều tra", "category/female-investigator"),
+            ("Nữ sinh", "category/female-student"),
+            ("Cô giáo", "category/female-teacher"),
+            ("Học sinh", "category/school-girls"),
+            ("Chị dâu", "category/sister-in-law"),
+            ("Giúp việc", "category/housekeeper"),
+            ("Y tá", "category/nurse"),
+            ("Dân văn phòng", "category/office-lady"),
+            ("Thôi miên", "category/hypnosis"),
+            ("Vợ người ta", "category/married-woman"),
+            ("Quý bà", "category/mature-woman"),
+            ("MILF", "category/milf"),
         };
 
         // DÒNG 1 + DÒNG 2 do MenuHead() dung rieng moi request (phu thuoc
@@ -512,7 +560,7 @@ public static class JavtifulTo
         {
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Danh sách khác",
+                title = "Danh sách khác: " + OtherLabel(c),
                 playlist_url = "submenu",
                 submenu = new List<Shared.Models.SISI.Base.MenuItem>()
                 {
@@ -522,7 +570,7 @@ public static class JavtifulTo
             },
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Kiểm duyệt",
+                title = "Kiểm duyệt: " + PermissionLabel(c),
                 playlist_url = "submenu",
                 submenu = new List<Shared.Models.SISI.Base.MenuItem>()
                 {
@@ -533,9 +581,11 @@ public static class JavtifulTo
             },
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(genres, c),
                 playlist_url = "submenu",
-                submenu = genres
+                submenu = genres.Select(g =>
+                    new Shared.Models.SISI.Base.MenuItem(
+                        g.name, host + "/javtiful?c=" + g.slug)).ToList()
             }
         };
 
@@ -543,7 +593,7 @@ public static class JavtifulTo
         {
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Kênh",
+                title = "Kênh: " + CatLabel(channels, c, "channel"),
                 playlist_url = "submenu",
                 submenu = channels.Select(ch =>
                     new Shared.Models.SISI.Base.MenuItem(

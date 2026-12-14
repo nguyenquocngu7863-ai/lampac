@@ -455,25 +455,79 @@ public static class JavSubTo
         };
     }
 
+    // ===== nhan dong 2 =====
+    // `c` co dang "<slug>" | "tag/<slug>".
+    // Bo tien to "the-loai/" de "jav-hd" va "the-loai/jav-hd" deu khop.
+    static string NormCat(string v)
+    {
+        if (string.IsNullOrWhiteSpace(v))
+            return null;
+        v = v.Trim().Trim('/');
+        if (v.StartsWith("the-loai/", StringComparison.OrdinalIgnoreCase))
+            v = v.Substring("the-loai/".Length);
+        return v.Trim('/');
+    }
+
+    static string CatLabel(List<(string slug, string name)> items, string c)
+    {
+        string v = NormCat(c);
+        if (v == null || items == null)
+            return "Tất cả";
+
+        foreach (var (slug, name) in items)
+        {
+            if (string.Equals(NormCat(slug), v, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(name) ? slug : name;
+        }
+
+        return "Tất cả";
+    }
+
+    public static readonly (string slug, string name)[] TagNav =
+    {
+        ("tag/xvideos", "Xvideos"),
+        ("tag/xnxx", "XNXX"),
+    };
+
+    static string TagLabel(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return "Tất cả";
+
+        string v = c.Trim().Trim('/');
+        foreach (var (slug, name) in TagNav)
+        {
+            if (string.Equals(slug, v, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+
+        return "Tất cả";
+    }
+
     // ===== base: The loai (42) + Tag (2 nav; site khong co trang tag index) =====
-    public static List<MenuItem> Menu(string host, List<(string slug, string name)> cats)
+    public static List<MenuItem> Menu(string host, List<(string slug, string name)> cats, string c = null)
     {
         host = host.TrimEnd('/');
-        string url(string c) => host + "/javsub?c=" + HttpUtility.UrlEncode(c);
+        string url(string u) => host + "/javsub?c=" + HttpUtility.UrlEncode(u);
         var root = new List<MenuItem>(2);
         var items = (cats != null && cats.Count > 0) ? cats : new List<(string, string)>(FallbackTax);
         var sub = new List<MenuItem>(items.Count);
         foreach (var (slug, name) in items)
             sub.Add(new MenuItem(string.IsNullOrEmpty(name) ? slug : name, url(slug)));
-        root.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = sub });
         root.Add(new MenuItem()
         {
-            title = "Tag",
+            title = "Thể loại: " + CatLabel(items, c),
             playlist_url = "submenu",
-            submenu = new List<MenuItem>()
+            submenu = sub
+        });
+        root.Add(new MenuItem()
+        {
+            title = "Tag: " + TagLabel(c),
+            playlist_url = "submenu",
+            submenu = new List<MenuItem>(TagNav.Length)
             {
-                new("Xvideos", url("tag/xvideos")),
-                new("XNXX", url("tag/xnxx")),
+                new(TagNav[0].name, url(TagNav[0].slug)),
+                new(TagNav[1].name, url(TagNav[1].slug)),
             }
         });
         return root;

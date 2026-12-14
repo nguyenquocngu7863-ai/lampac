@@ -53,7 +53,7 @@ public class HeoVlController : BaseSisiController
         if (rch?.enable == true)
             StatiCacheDisabled = true;
 
-        return PlaylistResult(cache, HeoVlTo.Menu(host));
+        return PlaylistResult(cache, HeoVlTo.Menu(host, c));
     }
 
     async Task<(Dictionary<string, string> links, bool userch)> ResolveLinksAsync(string uri)
@@ -504,7 +504,7 @@ public class HeoVlController : BaseSisiController
             return Json(new { total_pages = 1, list = new List<PlaylistItem>() });
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            HeoVlTo.Menu(host), total_pages: 1);
+            HeoVlTo.Menu(host, null), total_pages: 1);
     }
 
     async Task WarmRelated(string pageUrl)

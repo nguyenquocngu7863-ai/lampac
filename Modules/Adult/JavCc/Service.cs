@@ -199,14 +199,18 @@ public static class JavCcTo
         if (string.IsNullOrEmpty(html))
             return null;
 
+        // Host KHONG co dinh: do 2026-12-14, cung 1 URL embed tra ve 2 bien
+        // the (api.videplay.us va apiraw1.streamplay.win). Truoc day regex
+        // chi match "videplay" nen bien the streamplay bi coi la "khong co
+        // master" -> links=Embed -> player rs=0. Vi vay match moi host.
         var m = Regex.Match(html,
-            @"https?://[a-z0-9.\-]*videplay\.[a-z]+/o/v-master\.m3u8/[A-Za-z0-9+/=]+");
+            @"https?://[a-z0-9.\-]+/o/v-master\.m3u8/[^""'\s<>&]+");
         if (m.Success)
             return m.Value;
 
         // fallback: co the la /o/<...>.m3u8
         var m2 = Regex.Match(html,
-            @"https?://[a-z0-9.\-]*videplay\.[a-z]+/o/[^""'\s]+\.m3u8[^""'\s]*");
+            @"https?://[a-z0-9.\-]+/o/[^""'\s<>&]+\.m3u8[^""'\s<>&]*");
         return m2.Success ? m2.Value : null;
     }
 
@@ -290,13 +294,37 @@ public static class JavCcTo
         return list;
     }
 
+    // ===== nhan "dang chon": tra TEN trong taxonomy da co, khong HTTP them =====
+    // `c` la path ("category/censored", "tag/milf", co the "/" dau) con list
+    // chi giu slug tran -> phai ghep tien to.
+    static string CatLabel(List<(string name, string slug, int count)> list,
+        string c, string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return "Tất cả";
+
+        string path = c.Trim().Trim('/').ToLowerInvariant();
+        if (list == null)
+            return "Tất cả";
+
+        foreach (var (name, slug, _) in list)
+        {
+            string want = prefix + "/" + slug.Trim('/').ToLowerInvariant();
+            if (string.Equals(path, want, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+
+        return "Tất cả";
+    }
+
     // ===== menu =====
     // Site KHONG co sort (khong tham so sort nao trong HTML, da kiem ca home/category/search)
     // -> KHONG co dong 2 "Sap xep". Dung luat: khong lam con hon lam sai.
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host,
         List<(string name, string slug, int count)> categories = null,
-        List<(string name, string slug, int count)> tags = null)
+        List<(string name, string slug, int count)> tags = null,
+        string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/javcc";
@@ -327,7 +355,7 @@ public static class JavCcTo
         categoryItems.Insert(0, new("Mới nhất", root));
         menu.Add(new Shared.Models.SISI.Base.MenuItem()
         {
-            title = "Thể loại",
+            title = "Thể loại: " + CatLabel(categories, c, "category"),
             playlist_url = "submenu",
             submenu = categoryItems
         });
@@ -336,7 +364,7 @@ public static class JavCcTo
         if (tagItems.Count > 0)
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thẻ",
+                title = "Thẻ: " + CatLabel(tags, c, "tag"),
                 playlist_url = "submenu",
                 submenu = tagItems
             });
