@@ -1,0 +1,9 @@
+{
+  "name": "Youx",
+  "description": "YOUX.XXX - video người lớn tổng hợp (MP4 trực tiếp, danh sách theo tag)",
+  "version": "1.0.0",
+  "author": "Lampac",
+  "site": "https://www.youx.xxx",
+  "enable": true,
+  "dynamic": true
+}

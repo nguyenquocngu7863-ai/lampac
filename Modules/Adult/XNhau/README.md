@@ -1,4 +1,4 @@
-# XNhau (xnhau.sale)
+# XNhau (xnhau.nz)
 
 Module Adult cho nguồn xnhau.pink (Việt).
 
@@ -122,8 +122,8 @@ Cấu hình (`~/lampac-run/init.conf`, thêm section nếu chưa có):
 
 ## Domain (cap nhat 2026-11-02)
 
-Site **doi domain lien tuc**: `xnhau.cab` -> `xnhau.limo` -> `xnhau.free` -> `xnhau.pub` -> `xnhau.band` -> **`xnhau.pink`**.
-Doi `xnhau.ski` -> **`xnhau.sale`** (`2026-12-03`) bang `~/lampac-native/xnhau-domain.sh xnhau.sale`.
+Site **doi domain lien tuc**: `xnhau.nz` -> `xnhau.limo` -> `xnhau.free` -> `xnhau.pub` -> `xnhau.band` -> **`xnhau.pink`**.
+Doi `xnhau.ski` -> **`xnhau.nz`** (`2026-12-03`) bang `~/lampac-native/xnhau-domain.sh xnhau.nz`.
 Doi `xnhau.moda` -> **`xnhau.plus`** (`2026-11-24`) bang `~/lampac-native/xnhau-domain.sh xnhau.plus`.
 Doi `xnhau.meme` -> **`xnhau.moda`** (`2026-11-21`) bang `~/lampac-native/xnhau-domain.sh xnhau.moda`.
 Doi `xnhau.pink` -> **`xnhau.meme`** (`2026-11-17`) bang `~/lampac-native/xnhau-domain.sh xnhau.meme`.

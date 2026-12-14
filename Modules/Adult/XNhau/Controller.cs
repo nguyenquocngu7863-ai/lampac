@@ -503,7 +503,7 @@ public class XNhauController : BaseSisiController
                     if (System.Text.RegularExpressions.Regex.IsMatch(url, @"^[0-9]+$"))
                         url = $"{init.host}/video/{url}/";
                     else if (url.Contains("?uri=")) {
-                        // Bookmark lưu URL như: https://xnhau.cab/video/540932/?uri=https://xnhau.cab/video/540932/
+                        // Bookmark lưu URL như: https://xnhau.nz/video/540932/?uri=https://xnhau.nz/video/540932/
                         // Giữ nguyên URL (đã có host và video path)
                         url = url.Split("?uri=")[0]; // Lấy phần trước ?uri= để đảm bảo URL sạch
                         if (url.EndsWith("/")) url = url.TrimEnd('/');

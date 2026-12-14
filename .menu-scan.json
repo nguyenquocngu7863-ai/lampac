@@ -1,0 +1,1190 @@
+{
+ "Analdin": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Danh sách: \" + AnaldinTo.ListLabel(list ?? \"latest-updates\")",
+   "\"Thể loại\""
+  ]
+ },
+ "AnySex": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort, search, c)}\"",
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Kênh\""
+  ]
+ },
+ "AsianGirl": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh sách\"",
+   "\"Thể loại\""
+  ]
+ },
+ "Av01": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\"",
+   "\"Diễn viên\"",
+   "\"Nhà sản xuất\""
+  ]
+ },
+ "Av123": {
+  "n": 7,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Mới & Nổi bật\"",
+   "\"Xu hướng\"",
+   "\"Loại\"",
+   "\"Nghiệp dư\"",
+   "\"Không kiểm duyệt\"",
+   "title"
+  ]
+ },
+ "BeeG": {
+  "n": 3,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "$\"Bỏ lọc ({filters.Count})\"",
+   "title + \": \" + (active.Count == 0 ? \"tất cả\" : string.Join(\", \", active))"
+  ]
+ },
+ "BigBoss": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Danh sách: \" + BigBossTo.ListLabel(list ?? \"latest-updates\")",
+   "\"Thể loại\""
+  ]
+ },
+ "BongaCams": {
+  "n": 2,
+  "dyn": 2,
+  "titles": [
+   "$\"Giới tính: {genderTitle}\"",
+   "$\"Danh mục: {categoryTitle}\""
+  ]
+ },
+ "BustyBus": {
+  "n": 3,
+  "dyn": 3,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "$\"Thể loại ({categories.Count:N0})\"",
+   "$\"Kênh ({channels.Count:N0})\""
+  ]
+ },
+ "Cam4": {
+  "n": 4,
+  "dyn": 3,
+  "titles": [
+   "\"Sắp xếp: \" + OrderLabel(sort)",
+   "\"Giới tính: \" + GenderLabel(g)",
+   "$\"Bỏ lọc ({selected.Count})\"",
+   "group.title + \": \" + (active.Count == 0 ? \"tất cả\" : string.Join(\", \", active))"
+  ]
+ },
+ "CamSoda": {
+  "n": 0,
+  "dyn": 0,
+  "titles": []
+ },
+ "Chaturbate": {
+  "n": 3,
+  "dyn": 3,
+  "titles": [
+   "$\"Giới tính: {LabelFor(Genders, sort, \"Tất cả\")}\"",
+   "$\"Vùng: {LabelFor(Regions, region, \"Tất cả\")}\"",
+   "group.title + \": \" + TagLabel(group.items, tag)"
+  ]
+ },
+ "CheckPorno": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Crocotube": {
+  "n": 4,
+  "dyn": 2,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Danh sách: \" + ListLabel(list)",
+   "\"Thể loại\"",
+   "\"Thẻ\""
+  ]
+ },
+ "DuJav": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh sách\"",
+   "\"Kiểm duyệt\"",
+   "\"Thể loại\""
+  ]
+ },
+ "Ebalovo": {
+  "n": 2,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {(string.IsNullOrEmpty(sort) ? \"Mới nhất\" : sort == \"porno-online\" ? \"Hay nhất\" : sort == \"xxx-top\" ? \"Phổ bi",
+   "$\"Danh mục: {catmenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "Eporner": {
+  "n": 2,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "string.IsNullOrEmpty(t) ? $\"Danh mục: {catTitle}\" : $\"Thẻ: {t}\""
+  ]
+ },
+ "FamilyPorn": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách: \" + ListLabel(list)",
+   "\"Thể loại\"",
+   "\"Thẻ\""
+  ]
+ },
+ "FapClub": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Danh sách: \" + FapClubTo.ListLabel(list ?? \"latest-updates\")",
+   "\"Thể loại\""
+  ]
+ },
+ "Fpo": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách: \" + ListLabel(list)",
+   "\"Thể loại\""
+  ]
+ },
+ "FreePornVideos": {
+  "n": 4,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort, search, c)}\"",
+   "\"Danh sách\"",
+   "\"Thể loại \" + title",
+   "\"Trang web\""
+  ]
+ },
+ "Gapedk": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Hãng phim\""
+  ]
+ },
+ "GayPornTube": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách: \" + ListLabel(list)",
+   "\"Thể loại\""
+  ]
+ },
+ "HQporner": {
+  "n": 2,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {(string.IsNullOrEmpty(sort) ? \"mới nhất\" : sort)}\"",
+   "$\"Danh mục: {catmenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "Hclips": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\""
+  ]
+ },
+ "HellPorno": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "HeoVl": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "JAVGG": {
+  "n": 4,
+  "dyn": 4,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "$\"Thể loại ({cats.Count})\"",
+   "$\"Diễn viên ({models.Count})\"",
+   "$\"Kênh ({channels.Count})\""
+  ]
+ },
+ "JAVSnap": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Danh sách\"",
+   "t"
+  ]
+ },
+ "Jable": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Bảng xếp hạng\"",
+   "\"Thể loại\"",
+   "\"Từ khoá\""
+  ]
+ },
+ "Jav18": {
+  "n": 5,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort, search, c)}\"",
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Từ khoá\"",
+   "\"Nữ diễn viên\""
+  ]
+ },
+ "JavBangers": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Danh sách\"",
+   "\"Thể loại\""
+  ]
+ },
+ "JavCc": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Thẻ\""
+  ]
+ },
+ "JavCt": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\""
+  ]
+ },
+ "JavDB": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Danh sách\"",
+   "\"Bảng xếp hạng\"",
+   "title"
+  ]
+ },
+ "JavGuru": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\""
+  ]
+ },
+ "JavHDToday": {
+  "n": 5,
+  "dyn": 2,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(cur)",
+   "\"Thời gian: \" + PeriodLabel(curP)",
+   "\"Bảng xếp hạng\"",
+   "\"Thể loại\"",
+   "\"Hãng phim\""
+  ]
+ },
+ "JavMit": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Diễn viên\""
+  ]
+ },
+ "JavMoi": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Sắp xếp\"",
+   "\"Thể loại\""
+  ]
+ },
+ "JavQuick": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "title",
+   "$\"{title} ({i + 1}/{groups})\""
+  ]
+ },
+ "JavSub": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Tag\""
+  ]
+ },
+ "JavTsunami": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + FilterLabel(cur)",
+   "\"Thể loại\"",
+   "\"Tags\""
+  ]
+ },
+ "JavhdVn": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Thẻ phổ biến\""
+  ]
+ },
+ "Javtiful": {
+  "n": 5,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh sách khác\"",
+   "\"Kiểm duyệt\"",
+   "\"Thể loại\"",
+   "\"Kênh\""
+  ]
+ },
+ "JopaOnline": {
+  "n": 3,
+  "dyn": 2,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "KawaiJAV": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Bảng xếp hạng\"",
+   "\"Thể loại\"",
+   "\"Thẻ\""
+  ]
+ },
+ "KissJav": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Lenkino": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Lenporno": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Lon69": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Thẻ\""
+  ]
+ },
+ "Manko": {
+  "n": 3,
+  "dyn": 0,
+  "titles": [
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Hãng phim\""
+  ]
+ },
+ "Mbbg": {
+  "n": 3,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Từ khoá\"",
+   "\"Mới nhất\""
+  ]
+ },
+ "MissAV": {
+  "n": 8,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "$\"Bộ lọc: {FilterLabel(filter)}\"",
+   "\"Bảng xếp hạng\"",
+   "\"JAV\"",
+   "\"Nghiệp dư\"",
+   "\"Không kiểm duyệt\"",
+   "\"Châu Á AV\"",
+   "title"
+  ]
+ },
+ "NoodleMagazine": {
+  "n": 3,
+  "dyn": 2,
+  "titles": [
+   "\"Danh sách: \" + ViewLabel(view)",
+   "\"Sắp xếp: \" + SortLabel(sort, isSearch)",
+   "\"Thể loại\""
+  ]
+ },
+ "OMGJAV": {
+  "n": 5,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Diễn viên\"",
+   "g.Item2 + \" (\" + all.Count + \")\"",
+   "\"Hãng phim\""
+  ]
+ },
+ "P123Porno": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "PerfectGirls": {
+  "n": 5,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {Sorts.FirstOrDefault(x => x.key == cur).title ?? \"Mới nhất\"}\"",
+   "\"Thẻ\"",
+   "\"Kênh\"",
+   "\"Diễn viên\"",
+   "$\"{chunk[0].title[0]} … {chunk[chunk.Count - 1].title[0]}\""
+  ]
+ },
+ "PerfektDamen": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Phe69": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "PhimSexVN88": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "$\"Tag hot ({n})\"",
+   "\"Tag hot\""
+  ]
+ },
+ "PhimSexVi": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Sắp xếp\"",
+   "\"Thể loại\""
+  ]
+ },
+ "PhimSexViet113": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "$\"Tag hot ({n})\"",
+   "\"Tag hot\""
+  ]
+ },
+ "Po85": {
+  "n": 4,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(search, sort)}\"",
+   "$\"Sắp xếp: {SortLabel(search, sort)}\"",
+   "\"Thể loại\"",
+   "\"Tags\""
+  ]
+ },
+ "Porn4Days": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\"",
+   "\"Hãng phim\""
+  ]
+ },
+ "PornHub": {
+  "n": 6,
+  "dyn": 6,
+  "titles": [
+   "$\"Sắp xếp: {getSortName(sort, \"Phù hợp nhất\")}\"",
+   "$\"Sắp xếp: {getSortName(sort, \"Mới thêm vào yêu thích\")}\"",
+   "$\"Chất lượng: {(hd == \"2\" ? \"1080p\" : hd == \"3\" ? \"1440p\" : hd == \"4\" ? \"2160p\" : \"tất cả\")}\"",
+   "$\"Xu hướng: {(plugin == \"phubgay\" ? \"Đồng tính nam\" : plugin == \"phubsml\" ? \"Chuyển giới\" : \"Dị tính\")}\"",
+   "$\"Danh mục: {submenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\"",
+   "$\"Danh mục: {submenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "Pornhat": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Danh sách\"",
+   "title"
+  ]
+ },
+ "Pornk": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Porno365": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Porno666": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "PornoAkt": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "Pornobolt": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Pornobriz": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Pornokaef": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Pornone": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Danh sách\"",
+   "title"
+  ]
+ },
+ "Porntrex": {
+  "n": 3,
+  "dyn": 3,
+  "titles": [
+   "$\"Sắp xếp: {(string.IsNullOrEmpty(sort) ? \"Most Relevant\" : sort)}\"",
+   "$\"Sắp xếp: {(string.IsNullOrEmpty(sort) ? \"mới nhất\" : sort)}\"",
+   "$\"Danh mục: {catmenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "Pornve": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "PubJav": {
+  "n": 5,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(curSort)",
+   "\"Năm: \" + (curYear == \"all\" ? \"Tất cả\" : curYear)",
+   "\"Thể loại\"",
+   "\"Hãng phim\"",
+   "\"Chất lượng\""
+  ]
+ },
+ "QmhSex": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh mục\"",
+   "\"Thẻ\""
+  ]
+ },
+ "Runetki": {
+  "n": 2,
+  "dyn": 2,
+  "titles": [
+   "$\"Giới tính: {genderTitle}\"",
+   "$\"Danh mục: {categoryTitle}\""
+  ]
+ },
+ "RusPornoNet": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "Rusvideos": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "SakuraSins": {
+  "n": 5,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh mục\"",
+   "\"Studio\"",
+   "\"Diễn viên\"",
+   "\"Bộ sưu tập\""
+  ]
+ },
+ "SevenMM": {
+  "n": 6,
+  "dyn": 2,
+  "titles": [
+   "title",
+   "\"Danh mục\"",
+   "\"Thể loại Uncen\"",
+   "$\"Thể loại {label}\"",
+   "$\"Thể loại {label} ({n}/{total})\"",
+   "\"Danh mục\""
+  ]
+ },
+ "SexDep": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "SexHihi": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Quốc gia\""
+  ]
+ },
+ "SexNetVc": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Từ khoá\""
+  ]
+ },
+ "SexPhim": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Danh mục\""
+  ]
+ },
+ "SexTb": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\"",
+   "\"Chất lượng\"",
+   "\"Năm\""
+  ]
+ },
+ "SexVietDam": {
+  "n": 3,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Từ khoá\"",
+   "\"Clip Mới\""
+  ]
+ },
+ "SexVietTuyChon": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "SexVietop": {
+  "n": 4,
+  "dyn": 0,
+  "titles": [
+   "\"Danh sách\"",
+   "\"Bảng xếp hạng\"",
+   "\"Thể loại\"",
+   "\"Từ khoá\""
+  ]
+ },
+ "Sexgenz2": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "Sexxxxhub": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "Sieusex": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Danh mục\"",
+   "\"Top tìm kiếm\""
+  ]
+ },
+ "SinParty": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Bỏ lọc ({current.Count})\"",
+   "g.title"
+  ]
+ },
+ "Spankbang": {
+  "n": 1,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SpankbangTo.SortLabel(sort)}\""
+  ]
+ },
+ "Stripchat": {
+  "n": 6,
+  "dyn": 6,
+  "titles": [
+   "$\"Giới tính: {genderTitle}\"",
+   "$\"Bỏ lọc ({selected.Count})\"",
+   "$\"{title}: {cur}\"",
+   "$\"{title}: {cur}\"",
+   "$\"Bảng xếp hạng: {topTitle}\"",
+   "$\"Khu vực: {ctTitle}\""
+  ]
+ },
+ "SunPorno": {
+  "n": 2,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "$\"Thể loại ({tags.Count:N0})\""
+  ]
+ },
+ "Suong3x": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh mục\"",
+   "\"Thẻ\""
+  ]
+ },
+ "SupJav": {
+  "n": 6,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Bảng xếp hạng\"",
+   "\"Thể loại\"",
+   "$\"Hãng phim Top {i + 1}–{i + chunk.Count}\"",
+   "\"Hãng phim\"",
+   "\"Genre\""
+  ]
+ },
+ "Sxyprn": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SxyprnTo.SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "TangThon": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "TellyHD": {
+  "n": 4,
+  "dyn": 0,
+  "titles": [
+   "\"Phim\"",
+   "\"Thể Loại\"",
+   "\"Năm\"",
+   "\"Chất Lượng\""
+  ]
+ },
+ "ThichSex": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\"",
+   "\"Thẻ\""
+  ]
+ },
+ "ThreeMovs": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort, search, c)}\"",
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Diễn viên\""
+  ]
+ },
+ "Tizam": {
+  "n": 0,
+  "dyn": 0,
+  "titles": []
+ },
+ "TopGai": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "Txxx": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\""
+  ]
+ },
+ "Upornia": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\""
+  ]
+ },
+ "Uporno": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "\"Sắp xếp: \" + SortLabel(sort)",
+   "\"Thể loại\""
+  ]
+ },
+ "VNJav": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh mục\"",
+   "\"Thẻ\"",
+   "\"Diễn viên\""
+  ]
+ },
+ "VNsexTop1": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "Veporn": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "Viet69Av": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "title"
+  ]
+ },
+ "Viet69kz": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "Viet69z": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "VietSexBlog": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Danh sách\"",
+   "name"
+  ]
+ },
+ "Vietmup": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {label.ToLowerInvariant()}\"",
+   "\"Mọi người đang tìm\"",
+   "\"Thể loại\"",
+   "\"Thẻ\""
+  ]
+ },
+ "Vjav": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Sắp xếp\"",
+   "\"Thể loại\""
+  ]
+ },
+ "Vlxx": {
+  "n": 1,
+  "dyn": 0,
+  "titles": [
+   "\"Thể loại\""
+  ]
+ },
+ "VnChich": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh mục\""
+  ]
+ },
+ "Vtrahe": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "\"Thể loại\"",
+   "\"Danh sách: \" + VtraheTo.ListLabel(list ?? \"latest-updates\")",
+   "\"Thể loại\""
+  ]
+ },
+ "Watchporn": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Thể loại\"",
+   "\"Hãng phim\"",
+   "\"Sắp xếp: \" + SortLabel(sort)"
+  ]
+ },
+ "XHeoVL": {
+  "n": 2,
+  "dyn": 0,
+  "titles": [
+   "\"Danh mục\"",
+   "\"Danh mục\""
+  ]
+ },
+ "XNhau": {
+  "n": 4,
+  "dyn": 1,
+  "titles": [
+   "\"Tài khoản\"",
+   "\"Sắp xếp: \" + SortLabel(search, sort)",
+   "\"Trang chủ\"",
+   "name"
+  ]
+ },
+ "XViet": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "\"Danh sách\"",
+   "$\"Tag hot ({n})\"",
+   "\"Tag hot\""
+  ]
+ },
+ "Xasiat": {
+  "n": 3,
+  "dyn": 3,
+  "titles": [
+   "$\"Sắp xếp: {SortName(sort)}\"",
+   "$\"Sắp xếp: {SortName(sort)}\"",
+   "$\"Danh mục: {catmenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "Xhamster": {
+  "n": 6,
+  "dyn": 6,
+  "titles": [
+   "$\"Chất lượng: {(q == \"4k\" ? \"2160p\" : \"Bất kỳ\")}\"",
+   "$\"Sắp xếp: {(sort == \"newest\" ? \"Mới nhất\" : sort == \"best\" ? \"Tốt nhất\" :\"Thịnh hành\")}\"",
+   "$\"Xu hướng: {(plugin == \"xmrgay\" ? \"Đồng tính nam\" : plugin == \"xmrsml\" ? \"Chuyển giới\" :\"Dị tính\")}\"",
+   "$\"Danh mục: {submenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\"",
+   "$\"Danh mục: {submenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\"",
+   "$\"Danh mục: {submenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"&c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "Xnxx": {
+  "n": 0,
+  "dyn": 0,
+  "titles": []
+ },
+ "Xozilla": {
+  "n": 2,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "$\"Thể loại ({categories.Count:N0})\""
+  ]
+ },
+ "XszAv": {
+  "n": 3,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(NormalizeSort(sort))}\"",
+   "\"Danh mục\"",
+   "\"Tag\""
+  ]
+ },
+ "Xvideos": {
+  "n": 3,
+  "dyn": 3,
+  "titles": [
+   "$\"Sắp xếp: {(sort == \"like\" ? \"Đã thích\" : sort == \"top\" ? \"Tốt nhất\" : \"Mới\")}\"",
+   "$\"Xu hướng: {(plugin == \"xdsgay\" ? \"Đồng tính nam\" : plugin == \"xdssml\" ? \"Chuyển giới\" : \"Dị tính\")}\"",
+   "$\"Danh mục: {submenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "XvideosRED": {
+  "n": 3,
+  "dyn": 3,
+  "titles": [
+   "$\"Sắp xếp: {(sort == \"like\" ? \"Đã thích\" : sort == \"top\" ? \"Tốt nhất\" : \"Mới\")}\"",
+   "$\"Xu hướng: {(plugin == \"xdsgay\" ? \"Đồng tính nam\" : plugin == \"xdssml\" ? \"Chuyển giới\" : \"Dị tính\")}\"",
+   "$\"Danh mục: {submenu.FirstOrDefault(i => i.playlist_url.EndsWith($\"c={c}\"))?.title ?? \"tất cả\"}\""
+  ]
+ },
+ "YouJizz": {
+  "n": 4,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\"",
+   "$\"Thẻ ({tags.Count:N0})\"",
+   "title"
+  ]
+ },
+ "Youporn": {
+  "n": 2,
+  "dyn": 1,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Thể loại\""
+  ]
+ },
+ "Youx": {
+  "n": 3,
+  "dyn": 2,
+  "titles": [
+   "$\"Sắp xếp: {SortLabel(sort)}\"",
+   "\"Danh sách\"",
+   "string.IsNullOrEmpty(t) ? \"Thẻ\" : $\"Thẻ: {t}\""
+  ]
+ }
+}
