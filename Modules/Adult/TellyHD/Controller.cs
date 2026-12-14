@@ -7,6 +7,7 @@ using Shared.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -122,36 +123,47 @@ public class TellyHDController : BaseSisiController
         if (cache.IsSuccess && (cache.Value == null || cache.Value.Count == 0))
             return Json(new { total_pages = 1, list = new List<PlaylistItem>() });
 
-        return PlaylistResult(cache, await MenuAsync());
+        return PlaylistResult(cache, await MenuAsync(c));
     }
 
     // App cache nguyen phien -> menu phai day du ngay lan dau.
     static readonly SemaphoreSlim menuLock = new(1, 1);
     const int MenuFetchBudget = 9_000;
 
-    async Task<List<MenuItem>> MenuAsync()
+    // Cache DU LIEU taxonomy (khong cache MenuItem) de nhan "dang chon"
+    // tren dong 2 dung theo `c` cua tung request.
+    sealed class Taxo
     {
-        string memKey = ipkey("tellyhd:menu");
+        public List<(string name, string path)> genres;
+        public List<(string name, string path)> years;
+        public List<(string name, string path)> qualities;
+    }
 
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) &&
-            hit != null && hit.Count > 0)
+    async Task<List<MenuItem>> MenuAsync(string c)
+    {
+        var t = await TaxoAsync();
+        return HdTo.Menu(host, t.genres, t.years, t.qualities, c);
+    }
+
+    async Task<Taxo> TaxoAsync()
+    {
+        string memKey = ipkey("tellyhd:taxo");
+
+        if (hybridCache.TryGetValue(memKey, out Taxo hit) && hit != null)
             return hit;
 
-        string hostLocal = host;
-
         if (!await menuLock.WaitAsync(3000))
-            return Fallback(hostLocal);
+            return FallbackTaxo();
 
         try
         {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) &&
-                hit2 != null && hit2.Count > 0)
+            if (hybridCache.TryGetValue(memKey, out Taxo hit2) && hit2 != null)
                 return hit2;
 
-            var build = BuildMenuAsync(hostLocal, memKey);
+            var build = BuildTaxoAsync();
 
             if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return Fallback(hostLocal);
+                return FallbackTaxo();
 
             return await build;
         }
@@ -161,14 +173,16 @@ public class TellyHDController : BaseSisiController
         }
     }
 
-    List<MenuItem> Fallback(string hostLocal)
-        => HdTo.Menu(hostLocal, HdTo.FallbackGenres, HdTo.FallbackYears, HdTo.FallbackQualities);
-
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+    static Taxo FallbackTaxo() => new Taxo
     {
-        var genres = HdTo.FallbackGenres;
-        var years = HdTo.FallbackYears;
-        var qualities = HdTo.FallbackQualities;
+        genres = HdTo.FallbackGenres.ToList(),
+        years = HdTo.FallbackYears.ToList(),
+        qualities = HdTo.FallbackQualities.ToList()
+    };
+
+    async Task<Taxo> BuildTaxoAsync()
+    {
+        var taxo = FallbackTaxo();
 
         try
         {
@@ -180,21 +194,51 @@ public class TellyHDController : BaseSisiController
 
             var g = HdTo.Genres(tHome.Result);
             if (g.Count > 0)
-                genres = g;
+                taxo.genres = g;
 
             var y = HdTo.FromSitemap(tYear.Result, "release", true, 40);
             if (y.Count > 0)
-                years = y;
+                taxo.years = y;
 
             var qq = HdTo.FromSitemap(tQual.Result, "quality", false, 31);
             if (qq.Count > 0)
-                qualities = qq;
+                taxo.qualities = await QualNamesAsync(qq);
         }
         catch { }
 
-        var menu = HdTo.Menu(hostLocal, genres, years, qualities);
-        hybridCache.Set(memKey, menu, cacheTime(720), true);
-        return menu;
+        hybridCache.Set(ipkey("tellyhd:taxo"), taxo, cacheTime(720), true);
+        return taxo;
+    }
+
+
+    // sitemap /quality/<slug>/ chi co slug, khong co ten hien thi; trang /quality/<slug>/
+    // co <h1> la ten that (English, ...). Lay song song, gioi han 12 trang, loi -> slug.
+    async Task<List<(string name, string path)>> QualNamesAsync(List<(string name, string path)> list)
+    {
+        if (list == null || list.Count == 0)
+            return list;
+
+        var tasks = list.Take(12).Select(async q =>
+        {
+            try
+            {
+                string h = await GetPageAsync(HdTo.SiteHost + "/" + q.path + "/");
+                var m = Regex.Match(h ?? "", "<h1[^>]*>\\s*([^<]{1,60}?)\\s*</h1>", RegexOptions.IgnoreCase);
+                if (m.Success)
+                {
+                    string n = System.Net.WebUtility.HtmlDecode(m.Groups[1].Value).Trim();
+                    if (n.Length > 0)
+                        return (n, q.path);
+                }
+            }
+            catch { }
+            return q;
+        }).ToArray();
+
+        var res = (await Task.WhenAll(tasks)).ToList();
+        foreach (var q in list.Skip(12))
+            res.Add(q);
+        return res;
     }
 
     async Task<string> GetPageAsync(string url)
@@ -812,7 +856,7 @@ public class TellyHDController : BaseSisiController
         if (items.Count == 0)
             return Json(new { total_pages = 1, list = new List<PlaylistItem>() });
 
-        return PlaylistResult(items, true, await MenuAsync(), total_pages: 1);
+        return PlaylistResult(items, true, await MenuAsync(null), total_pages: 1);
     }
 
     static bool SamePage(PlaylistItem x, string pageUrl)

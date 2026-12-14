@@ -768,13 +768,42 @@ public static class HdTo
             ("Jav HD",   "quality/javhd"),
         };
 
+    // Nhan "dang chon" cho dong 2 menu: tra ten trong list da co, khong HTTP.
+    // `c` co dang "genre/<slug>" | "release/<year>" | "quality/<slug>" .
+    static string NormC(string c, string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return null;
+        string v = c.Trim().Trim('/');
+        if (v.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+            v = v.Substring(prefix.Length + 1);
+        return v.Trim('/');
+    }
+
+    static string LabelOf(IReadOnlyList<(string name, string path)> list, string c, string prefix)
+    {
+        string v = NormC(c, prefix);
+        if (v == null || list == null)
+            return "Tất cả";
+        foreach (var (name, path) in list)
+        {
+            string slug = path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase)
+                ? path.Substring(prefix.Length + 1)
+                : path;
+            if (string.Equals(slug, v, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+        return "Tất cả";
+    }
+
     // Menu SISI dung 2 tang: root chi duoc dat "Tim kiem" (search_on),
     // moi muc dieu huong phai co submenu. Site khong sort -> khong dong 2.
     public static List<MenuItem> Menu(
         string host,
         IReadOnlyList<(string name, string path)> genres = null,
         IReadOnlyList<(string name, string path)> years = null,
-        IReadOnlyList<(string name, string path)> qualities = null)
+        IReadOnlyList<(string name, string path)> qualities = null,
+        string c = null)
     {
         var root = new List<MenuItem>()
         {
@@ -801,7 +830,7 @@ public static class HdTo
             var sub = new List<MenuItem>();
             foreach (var g in genres)
                 sub.Add(new MenuItem(g.name, host + "/tellyhd?c=" + HttpUtility.UrlEncode(g.path)));
-            root.Add(new MenuItem() { title = "Thể Loại", playlist_url = "submenu", submenu = sub });
+            root.Add(new MenuItem() { title = "Thể loại: " + LabelOf(genres, c, "genre"), playlist_url = "submenu", submenu = sub });
         }
 
         if (years != null && years.Count > 0)
@@ -809,7 +838,7 @@ public static class HdTo
             var sub = new List<MenuItem>();
             foreach (var y in years)
                 sub.Add(new MenuItem(y.name, host + "/tellyhd?c=" + HttpUtility.UrlEncode(y.path)));
-            root.Add(new MenuItem() { title = "Năm", playlist_url = "submenu", submenu = sub });
+            root.Add(new MenuItem() { title = "Năm: " + LabelOf(years, c, "release"), playlist_url = "submenu", submenu = sub });
         }
 
         if (qualities != null && qualities.Count > 0)
@@ -817,7 +846,7 @@ public static class HdTo
             var sub = new List<MenuItem>();
             foreach (var q in qualities)
                 sub.Add(new MenuItem(q.name, host + "/tellyhd?c=" + HttpUtility.UrlEncode(q.path)));
-            root.Add(new MenuItem() { title = "Chất Lượng", playlist_url = "submenu", submenu = sub });
+            root.Add(new MenuItem() { title = "Chất lượng: " + LabelOf(qualities, c, "quality"), playlist_url = "submenu", submenu = sub });
         }
 
         return root;

@@ -841,6 +841,13 @@ Nhánh làm việc: `arena/01a0673e-lampac`. Tóm tắt các việc **đã code 
 - Đo sau fix: home 30; pg1/pg2 30/30 overlap 0; `?c=genre/jav` 30; `rel` 12 tp=1; `vidosik` 200 (2 server); Ultra Stream → h264 1280x720 6s; DoodStream → h264 1920x1080+aac; `splay tellyhd` `rs=4 t=3.2 err=null` → decode được.
 - Lý do mong manh: 5 cơ chế player khác nhau (telly.xin JWT, DoodStream `/pass_md5`, gateway P.A.C.K.E.R, tnmr.org đã chết, Vidara `/api/stream`), mỗi nhánh mỗi UA/header/httpversion, token TTL 1–3h, `cacheTime(5)` = 5 phút, `SiteHost` nhúng 20+ chỗ.
 
+### 3b. TellyHD — nhãn động dòng 2 menu "đang chọn" — ✅ xong
+
+- `HdTo.Menu(..., string c)` + `NormC` / `LabelOf`: `Thể loại: <tên>`, `Năm: <năm>`, `Chất lượng: <tên>`, chưa chọn → `Tất cả`.
+- `Controller`: cache **taxonomy** (`Taxo` qua `hybridCache` 720') thay vì cache `MenuItem`; menu dựng lại mỗi request theo `c`; `MenuAsync(c)` truyền từ `Core`, `RelatedList` truyền `null`.
+- Tên quality: sitemap chỉ có slug → `QualNamesAsync` lấy `<h1>` trang `/quality/<slug>/` (song song, cap 12, lỗi → slug); lần đầu 9 s vì chạm budget, cache xong 0.01 s.
+- Đo: default `Thể loại: Tất cả` / `Năm: Tất cả` / `Chất lượng: Tất cả`; `genre/jav` → `Thể loại: JAV`; `release/2023` → `Năm: 2023`; `quality/hindi-hd` → `Chất lượng: Hindi HD`; `rel` 12 tp=1; `splay tellyhd` `rs=4 t=2.8 err=null`.
+
 ### 4. Skill + memory
 
 - `.agents/skills/lampac-domain-drift/SKILL.md` + symlink `~/.config/opencode/skills/lampac-domain-drift`.
