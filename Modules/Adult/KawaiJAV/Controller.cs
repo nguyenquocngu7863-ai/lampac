@@ -49,7 +49,11 @@ public class KawaiJAVController : BaseSisiController
             var playlists = KawaiJAVTo.Playlist("kawaijav/vidosik", html ?? "");
             if (playlists == null || playlists.Count == 0)
             {
-                if (!string.IsNullOrWhiteSpace(search) || pg > 1)
+                // Trang VE DUOC ma 0 item = site thuc su khong co ket qua (tag cloud
+                // chua chac co phim, vd tag "Tokyohot") -> list rong, KHONG phai loi.
+                // Trang khong ve duoc (html null) moi la loi mang -> 503.
+                bool pageOk = !string.IsNullOrEmpty(html) && html.Length >= 1000;
+                if (pageOk || !string.IsNullOrWhiteSpace(search) || pg > 1)
                     return e.Success((new List<PlaylistItem>(), 0));
                 return e.Fail("playlists", refresh_proxy: true);
             }
@@ -62,6 +66,11 @@ public class KawaiJAVController : BaseSisiController
         if (!cache.IsSuccess)
             return OnError(cache.ErrorMsg);
 
+        // PlaylistResult cua Shared tra 503 khi list rong -> phai tu tra JSON rong
+        // (site that su khong co ket qua, vd tag "Tokyohot" trong tag cloud).
+        if (cache.Value.playlists == null || cache.Value.playlists.Count == 0)
+            return Json(new { total_pages = 1, list = new List<PlaylistItem>() });
+
         return PlaylistResult(
             cache.Value.playlists,
             cache.ISingleCache,
@@ -73,36 +82,78 @@ public class KawaiJAVController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var menu = KawaiJAVTo.MenuHead(host, search, sort, c);
-        var baseGroups = await MenuBaseAsync();
+        var baseGroups = await MenuBaseAsync(c);
         if (baseGroups != null && baseGroups.Count > 0)
             menu.AddRange(baseGroups);
         return menu;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    // Cache CHI phan du lieu taxonomy (cats/tags), khong cache MenuItem: nhan
+    // "dang chon" phu thuoc `c` cua tung request nen cache ca menu se dong bang
+    // nhan cua request dau tien.
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        string memKey = ipkey("kawaijav:menu");
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
-        string hostLocal = host;
+        var (cats, tags) = await TaxonomyAsync();
+        return KawaiJAVTo.Menu(host, cats, tags, c);
+    }
+
+    // ValueTuple khong serialize duoc qua hybridCache -> doc lai ra list rong.
+    // Luu bang class TaxItem.
+    List<KawaiJAVTo.TaxItem> CachedTax(string key)
+    {
+        hybridCache.TryGetValue(ipkey(key), out List<KawaiJAVTo.TaxItem> hit);
+        return hit;
+    }
+
+    async Task<(List<KawaiJAVTo.TaxItem> cats, List<KawaiJAVTo.TaxItem> tags)> TaxonomyAsync()
+    {
+        var cats = CachedTax("kawaijav:tax:cats");
+        var tags = CachedTax("kawaijav:tax:tags");
+        if ((cats != null && cats.Count > 0) || (tags != null && tags.Count > 0))
+            return (cats, tags);
+
         if (!await menuLock.WaitAsync(2000))
-            return KawaiJAVTo.Menu(hostLocal, null, null);
+            return (CachedTax("kawaijav:tax:cats"), CachedTax("kawaijav:tax:tags"));
+
         try
         {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) && hit2 != null && hit2.Count > 0)
-                return hit2;
-            var build = BuildMenuAsync(hostLocal, memKey);
+            cats = CachedTax("kawaijav:tax:cats");
+            tags = CachedTax("kawaijav:tax:tags");
+            if ((cats != null && cats.Count > 0) || (tags != null && tags.Count > 0))
+                return (cats, tags);
+
+            var build = BuildTaxonomyAsync();
             if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return KawaiJAVTo.Menu(hostLocal, null, null);
+                return (CachedTax("kawaijav:tax:cats"), CachedTax("kawaijav:tax:tags"));
+
             return await build;
         }
         finally { menuLock.Release(); }
     }
 
-    async Task<List<(string slug, string name)>> CategoriesAsync()
+    async Task<(List<KawaiJAVTo.TaxItem> cats, List<KawaiJAVTo.TaxItem> tags)> BuildTaxonomyAsync()
+    {
+        long tr = Environment.TickCount64;
+        try
+        {
+            string homeHtml = await GetPageAsync(KawaiJAVTo.SiteHost + "/en/most-view.html");
+            var catTask = CategoriesAsync();
+            var tagTask = TagsAsync(homeHtml ?? "");
+            await Task.WhenAll(catTask, tagTask);
+            var cats = await catTask;
+            var tags = await tagTask;
+            Console.WriteLine($"KawaiJAV: taxo cats={cats?.Count ?? 0} tags={tags?.Count ?? 0} ({Environment.TickCount64 - tr}ms)");
+            return (cats, tags);
+        }
+        catch { }
+        Console.WriteLine($"KawaiJAV: taxo fail ({Environment.TickCount64 - tr}ms)");
+        return (null, null);
+    }
+
+    async Task<List<KawaiJAVTo.TaxItem>> CategoriesAsync()
     {
         string memKey = ipkey("kawaijav:tax:cats");
-        if (hybridCache.TryGetValue(memKey, out List<(string slug, string name)> hit) && hit != null && hit.Count > 0)
+        if (hybridCache.TryGetValue(memKey, out List<KawaiJAVTo.TaxItem> hit) && hit != null && hit.Count > 0)
             return hit;
         string html = await GetPageAsync(KawaiJAVTo.SiteHost + "/en/categories.html");
         var cats = KawaiJAVTo.Categories(html ?? "");
@@ -111,40 +162,15 @@ public class KawaiJAVController : BaseSisiController
         return cats;
     }
 
-    async Task<List<(string slug, string name)>> TagsAsync(string homeHtml)
+    async Task<List<KawaiJAVTo.TaxItem>> TagsAsync(string homeHtml)
     {
         string memKey = ipkey("kawaijav:tax:tags");
-        if (hybridCache.TryGetValue(memKey, out List<(string slug, string name)> hit) && hit != null && hit.Count > 0)
+        if (hybridCache.TryGetValue(memKey, out List<KawaiJAVTo.TaxItem> hit) && hit != null && hit.Count > 0)
             return hit;
         var tags = KawaiJAVTo.Tags(homeHtml ?? "");
         if (tags.Count > 0)
             hybridCache.Set(memKey, tags, cacheTime(720), true);
         return tags;
-    }
-
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
-    {
-        long tr = Environment.TickCount64;
-        try
-        {
-            var homeTask = GetPageAsync(KawaiJAVTo.SiteHost + "/en/most-view.html");
-            var catTask = CategoriesAsync();
-            string homeHtml = await homeTask;
-            var tagTask = TagsAsync(homeHtml ?? "");
-            await Task.WhenAll(catTask, tagTask);
-            var cats = await catTask;
-            var tags = await tagTask;
-            if (cats.Count > 0 || tags.Count > 0)
-            {
-                var menu = KawaiJAVTo.Menu(hostLocal, cats, tags);
-                hybridCache.Set(memKey, menu, cacheTime(720), true);
-                Console.WriteLine($"KawaiJAV: menu cats={cats.Count} tags={tags.Count} ({Environment.TickCount64 - tr}ms)");
-                return menu;
-            }
-        }
-        catch { }
-        Console.WriteLine($"KawaiJAV: menu fail ({Environment.TickCount64 - tr}ms)");
-        return KawaiJAVTo.Menu(hostLocal, null, null);
     }
 
     async Task<string> GetPageAsync(string url)

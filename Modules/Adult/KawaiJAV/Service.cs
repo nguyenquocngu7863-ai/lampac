@@ -335,9 +335,16 @@ public static class KawaiJAVTo
     }
 
     // ========== Taxonomies: Categories ==========
-    public static List<(string slug, string name)> Categories(string html)
+    // Class thay ValueTuple: hybridCache khong serialize duoc tuple -> doc lai rong.
+    public sealed class TaxItem
     {
-        var res = new List<(string slug, string name)>();
+        public string slug { get; set; }
+        public string name { get; set; }
+    }
+
+    public static List<TaxItem> Categories(string html)
+    {
+        var res = new List<TaxItem>();
         if (string.IsNullOrEmpty(html)) return res;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match m in Regex.Matches(html, @"<a[^>]*href\s*=\s*""(?:https?://kawai-jav\.com)?/en/categories/([0-9]+\.[a-z0-9\-]+)(?:\.html)?/?""[^>]*>(.*?)</a>",
@@ -346,16 +353,16 @@ public static class KawaiJAVTo
             string slug = "categories/" + m.Groups[1].Value.Trim();
             string name = Clean(Regex.Replace(HttpUtility.HtmlDecode(m.Groups[2].Value), "<[^>]+>", " "));
             if (string.IsNullOrEmpty(name) || name.Length > 40 || !seen.Add(slug)) continue;
-            res.Add((slug, name));
+            res.Add(new TaxItem { slug = slug, name = name });
         }
         return res;
     }
 
     // ========== Taxonomies: Tags (đám mây thẻ ở cuối trang) ==========
     // Link: /en/search.html?keyword=<tag>
-    public static List<(string slug, string name)> Tags(string html)
+    public static List<TaxItem> Tags(string html)
     {
-        var res = new List<(string slug, string name)>();
+        var res = new List<TaxItem>();
         if (string.IsNullOrEmpty(html)) return res;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match m in Regex.Matches(html,
@@ -366,7 +373,7 @@ public static class KawaiJAVTo
             string name = Clean(Regex.Replace(HttpUtility.HtmlDecode(m.Groups[2].Value), "<[^>]+>", " ")).Trim();
             if (string.IsNullOrEmpty(name)) name = keyword;
             if (string.IsNullOrEmpty(name) || name.Length > 40 || !seen.Add(keyword)) continue;
-            res.Add((keyword, name));
+            res.Add(new TaxItem { slug = keyword, name = name });
             if (res.Count >= 60) break;
         }
         return res;
@@ -447,8 +454,35 @@ public static class KawaiJAVTo
         return res;
     }
 
+    // ===== nhãn "đang chọn" cho dòng 2 =====
+    // `c` co the la "categories/1.milf", "tag/<keyword>", hoac URL day du.
+    static string NormC(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c)) return null;
+        string cc = c.Trim();
+        var pm = Regex.Match(cc, @"(?:^|/)(?:vi|vn|en)/(.*)$", RegexOptions.IgnoreCase);
+        if (pm.Success) cc = pm.Groups[1].Value;
+        return cc.Trim('/').ToLowerInvariant();
+    }
+
+    // `c` cua the co tien to "tag/" (vd "tag/wifu") con slug luu trong list la
+    // keyword tran ("wifu") -> phai bo tien to truoc khi so.
+    static string CatLabel(List<TaxItem> list, string c, string prefix = null)
+    {
+        string cc = NormC(c);
+        if (cc == null || list == null || list.Count == 0) return "Tất cả";
+        if (!string.IsNullOrEmpty(prefix) && cc.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+            cc = cc.Substring(prefix.Length + 1);
+        foreach (var it in list)
+        {
+            if (string.Equals(it.slug.Trim('/').ToLowerInvariant(), cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(it.name) ? it.slug : it.name;
+        }
+        return "Tất cả";
+    }
+
     // ===== base của menu =====
-    public static List<MenuItem> Menu(string host, List<(string slug, string name)> cats, List<(string slug, string name)> tags)
+    public static List<MenuItem> Menu(string host, List<TaxItem> cats, List<TaxItem> tags, string c = null)
     {
         host = host.TrimEnd('/');
         string url(string c, string sort = null) => host + "/kawaijav?c=" + HttpUtility.UrlEncode(c)
@@ -464,16 +498,16 @@ public static class KawaiJAVTo
         if (cats != null && cats.Count > 0)
         {
             var gm = new List<MenuItem>(cats.Count);
-            foreach (var (slug, name) in cats)
-                gm.Add(new MenuItem(string.IsNullOrEmpty(name) ? slug : name, url(slug)));
-            root.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = gm });
+            foreach (var it in cats)
+                gm.Add(new MenuItem(string.IsNullOrEmpty(it.name) ? it.slug : it.name, url(it.slug)));
+            root.Add(new MenuItem() { title = "Thể loại: " + CatLabel(cats, c), playlist_url = "submenu", submenu = gm });
         }
         if (tags != null && tags.Count > 0)
         {
             var gm = new List<MenuItem>(tags.Count);
-            foreach (var (keyword, name) in tags)
-                gm.Add(new MenuItem(name, url("tag/" + keyword)));
-            root.Add(new MenuItem() { title = "Thẻ", playlist_url = "submenu", submenu = gm });
+            foreach (var it in tags)
+                gm.Add(new MenuItem(it.name, url("tag/" + it.slug)));
+            root.Add(new MenuItem() { title = "Thẻ: " + CatLabel(tags, c, "tag"), playlist_url = "submenu", submenu = gm });
         }
         return root;
     }
