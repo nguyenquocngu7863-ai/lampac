@@ -47,6 +47,10 @@ public class KissJavController : BaseSisiController
 
             string html = await GetPageAsync(url);
 
+            // 404 that (slug sai) khong phai bi chan -> tra rong, khong day 503 cho client
+            if (KissJavTo.IsNotFound(html))
+                return e.Success((new List<PlaylistItem>(), 1));
+
             if (KissJavTo.IsBlocked(html))
                 return e.Fail("playlists", refresh_proxy: true);
 
@@ -61,6 +65,11 @@ public class KissJavController : BaseSisiController
         if (!cache.IsSuccess)
             return OnError(cache.ErrorMsg);
 
+        // PlaylistResult cua Shared tra 503 khi list rong -> slug/danh muc khong co phim
+        // se thanh loi. Trang ve duoc ma 0 card thi tra JSON rong.
+        if (cache.Value.playlists == null || cache.Value.playlists.Count == 0)
+            return Json(new { total_pages = 1, list = new List<PlaylistItem>(), menu = await menuTask });
+
         return PlaylistResult(
             cache.Value.playlists,
             cache.ISingleCache,
@@ -71,10 +80,10 @@ public class KissJavController : BaseSisiController
     // ================= Menu (danh muc + sort) =================
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort, bool allowSort = true)
     {
-        string memKey = ipkey("kissjav:nav:v1");
+        string memKey = ipkey("kissjav:nav:v2");
         var nav = KissJavTo.FallbackNav;
 
-        if (hybridCache.TryGetValue(memKey, out List<(string path, string name)> hit) && hit != null && hit.Count > 0)
+        if (hybridCache.TryGetValue(memKey, out List<KissJavTo.TaxItem> hit) && hit != null && hit.Count > 0)
             nav = hit;
         else
         {
@@ -209,8 +218,8 @@ public class KissJavController : BaseSisiController
         if (path == null)
             return Json(empty);
 
-        string cacheKey = ipkey($"kissjav:info:{path}");
-        if (!hybridCache.TryGetValue(cacheKey, out List<(string path, string name)> chips) || chips == null)
+        string cacheKey = ipkey($"kissjav:info2:{path}");
+        if (!hybridCache.TryGetValue(cacheKey, out List<KissJavTo.TaxItem> chips) || chips == null)
         {
             string html = await GetPageAsync(KissJavTo.SiteHost + path);
             chips = KissJavTo.Chips(html);
@@ -224,7 +233,7 @@ public class KissJavController : BaseSisiController
         var items = chips.Select(x => new
         {
             title = x.name,
-            url = KissJavTo.MenuUrl(host, x.path)
+            url = KissJavTo.MenuUrl(host, x.slug)
         }).ToList();
 
         if (items.Count > 0)
@@ -289,10 +298,13 @@ public class KissJavController : BaseSisiController
             ("Referer", KissJavTo.SiteHost + "/"));
 
         string last = null;
+        // body ngan (404 / challenge) van phan biet duoc 404 voi bi chan -> giu lai
+        string small = null;
 
         for (int attempt = 0; attempt < 2; attempt++)
         {
             string a = null, b = null;
+            string b404 = null;
 
             var t1 = Task.Run(async () =>
             {
@@ -307,12 +319,19 @@ public class KissJavController : BaseSisiController
             {
                 try
                 {
-                    b = await Http.Get(
+                    // statusCodeOK:false -> giu duoc body 404 (Http.Get tra null cho moi status != 200,
+                    // nen "slug sai" bi hieu nham thanh "bi chan" -> 503 oan).
+                    var (res, response) = await Http.BaseGet(
                         url,
                         timeoutSeconds: 12,
                         httpversion: init.httpversion,
                         proxy: proxy,
-                        headers: headers);
+                        headers: headers,
+                        statusCodeOK: false);
+
+                    b = res;
+                    if (response != null && response.StatusCode != System.Net.HttpStatusCode.OK)
+                        b404 = res;
                 }
                 catch { }
             });
@@ -331,9 +350,12 @@ public class KissJavController : BaseSisiController
             if (!KissJavTo.IsBlocked(last))
                 return last;
 
+            if (small == null)
+                small = !string.IsNullOrEmpty(b404) ? b404 : !string.IsNullOrEmpty(a) ? a : b;
+
             await Task.Delay(1000);
         }
 
-        return last;
+        return last ?? small;
     }
 }

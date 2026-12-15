@@ -128,9 +128,16 @@ public static class KissJavTo
     #endregion
 
     #region menu
-    public static List<(string path, string name)> Nav(string html)
+    // ValueTuple KHONG serialize duoc qua hybridCache (doc lai ra list rong -> mat dong menu).
+    public sealed class TaxItem
     {
-        var res = new List<(string, string)>();
+        public string slug { get; set; }
+        public string name { get; set; }
+    }
+
+    public static List<TaxItem> Nav(string html)
+    {
+        var res = new List<TaxItem>();
         if (string.IsNullOrEmpty(html)) return res;
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -138,26 +145,26 @@ public static class KissJavTo
         foreach (Match m in Regex.Matches(html,
             @"href=""https?://[^""/]+/(categories/[a-z0-9\-]+)/""[^>]*>\s*([^<]{1,40})\s*<"))
         {
-            string path = m.Groups[1].Value;
+            string slug = m.Groups[1].Value;
             string name = Clean(m.Groups[2].Value);
             if (string.IsNullOrEmpty(name)) continue;
-            if (!seen.Add(path)) continue;
-            res.Add((path, name));
+            if (!seen.Add(slug)) continue;
+            res.Add(new TaxItem { slug = slug, name = name });
         }
         return res;
     }
 
     // "most-popular" la LISTING (= latest-updates xep theo view), khong phai danh muc -> khong dua vao menu.
-    public static List<(string path, string name)> FallbackNav = new List<(string, string)>()
+    public static List<TaxItem> FallbackNav = new List<TaxItem>()
     {
-        ("categories/korean-porn", "Korean Porn"),
-        ("categories/korean-bj", "Korean BJ"),
-        ("categories/jav", "Uncensored"),
-        ("categories/fc2ppv", "FC2PPV"),
-        ("categories/myfans", "MyFans"),
-        ("categories/vip", "KVIP"),
-        ("categories/jvip", "JVIP"),
-        ("categories/voyeur-jp", "Voyeur")
+        new TaxItem { slug = "categories/korean-porn", name = "Korean Porn" },
+        new TaxItem { slug = "categories/korean-bj", name = "Korean BJ" },
+        new TaxItem { slug = "categories/jav", name = "Uncensored" },
+        new TaxItem { slug = "categories/fc2ppv", name = "FC2PPV" },
+        new TaxItem { slug = "categories/myfans", name = "MyFans" },
+        new TaxItem { slug = "categories/vip", name = "KVIP" },
+        new TaxItem { slug = "categories/jvip", name = "JVIP" },
+        new TaxItem { slug = "categories/voyeur-jp", name = "Voyeur" }
     };
 
     #region SORT — DO 2026-11-24 (skill lampac-sort: chi giu cai DOI THU TU that)
@@ -220,7 +227,30 @@ public static class KissJavTo
     }
     #endregion
 
-    public static List<MenuItem> Menu(string host, List<(string path, string name)> nav,
+    // `c` thuc te dang "categories/<slug>" -> prefix de tao nhan "Thể loại: <ten>"
+    static string NormC(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c)) return null;
+        return c.Trim().Trim('/').ToLowerInvariant();
+    }
+
+    static string CatLabel(List<TaxItem> list, string c, string prefix = null)
+    {
+        string cc = NormC(c);
+        if (cc == null || list == null || list.Count == 0) return "Tất cả";
+        if (!string.IsNullOrEmpty(prefix) && cc.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+            cc = cc.Substring(prefix.Length + 1);
+        foreach (var it in list)
+        {
+            string s = (it.slug ?? "").Trim().Trim('/').ToLowerInvariant();
+            if (!string.IsNullOrEmpty(prefix) && s.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+                s = s.Substring(prefix.Length + 1);
+            if (s == cc) return string.IsNullOrEmpty(it.name) ? it.slug : it.name;
+        }
+        return "Tất cả";
+    }
+
+    public static List<MenuItem> Menu(string host, List<TaxItem> nav,
         string search, string c, string sort, bool allowSort = true)
     {
         if (nav == null || nav.Count == 0) nav = FallbackNav;
@@ -246,9 +276,9 @@ public static class KissJavTo
         // day la taxonomy (khong phai sort)
         res.Add(new MenuItem()
         {
-            title = "Thể loại",
+            title = "Thể loại: " + CatLabel(nav, c, "categories"),
             playlist_url = "submenu",
-            submenu = nav.Select(x => new MenuItem(x.name, MenuUrl(host, x.path))).ToList()
+            submenu = nav.Select(x => new MenuItem(x.name, MenuUrl(host, x.slug))).ToList()
         });
 
         return res;
@@ -287,20 +317,20 @@ public static class KissJavTo
 
     // The loai RIENG cua phim: <a class="btn gold button" href=".../categories/<slug>/">TEN</a>
     // (nav header cung tro /categories/... nhung KHONG co class nay).
-    public static List<(string path, string name)> Chips(string html)
+    public static List<TaxItem> Chips(string html)
     {
-        var res = new List<(string, string)>();
+        var res = new List<TaxItem>();
         if (string.IsNullOrEmpty(html)) return res;
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (Match m in Regex.Matches(html,
             @"class=""btn gold button""\s+href=""https?://[^""/]+/(categories/[a-z0-9\-]+)/""[^>]*>\s*([^<]+?)\s*</a>"))
         {
-            string path = m.Groups[1].Value;
+            string slug = m.Groups[1].Value;
             string name = Clean(m.Groups[2].Value);
             if (string.IsNullOrEmpty(name)) continue;
-            if (!seen.Add(path)) continue;
-            res.Add((path, name));
+            if (!seen.Add(slug)) continue;
+            res.Add(new TaxItem { slug = slug, name = name });
         }
         return res;
     }
@@ -354,6 +384,16 @@ public static class KissJavTo
             if (int.TryParse(m.Groups[1].Value, out int n) && n > max) max = n;
 
         return max;
+    }
+
+    // site tra 404 body ngan (~384 byte) cho slug khong ton tai -> do la "khong co du lieu",
+    // khong phai bi chan (bi chan thi phai refresh_proxy va 503).
+    public static bool IsNotFound(string html)
+    {
+        if (string.IsNullOrEmpty(html) || html.Length >= 1000) return false;
+        string low = html.ToLowerInvariant();
+        return low.Contains("404 not found") || low.Contains("404 - not found")
+            || low.Contains("page not found") || low.Contains("<title>404");
     }
 
     public static bool IsBlocked(string html)
