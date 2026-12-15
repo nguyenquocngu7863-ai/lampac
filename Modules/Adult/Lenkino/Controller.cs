@@ -159,6 +159,12 @@ public class LenkinoController : BaseSisiController
 
         if (IsRhubFallback(cache))
             goto rhubFallback;
+
+        // PlaylistResult cua Shared tra 503 khi list rong -> danh muc khong co phim (hoac slug
+        // sai) thanh loi. Trang ve duoc ma 0 card thi tra JSON rong.
+        if (cache.Value.playlists == null || cache.Value.playlists.Count == 0)
+            return Json(new { count = 0, total_pages = 1, menu = await menuTask, list = new List<PlaylistItem>() });
+
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache, await menuTask, total_pages: cache.Value.total_pages);
     }
 
@@ -169,27 +175,25 @@ public class LenkinoController : BaseSisiController
         return Json(await MenuAsync(null, null, null));
     }
 
-    static List<MenuItem> MenuBase = null;
-
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var res = LenkinoTo.MenuHead(host, search, sort, c);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    // CHI cache du lieu taxonomy, KHONG cache MenuItem: nhan "Thể loại: <dang chon>"
+    // phu thuoc `c` cua tung request nen cache ca menu se dong bang nhan request dau.
+    // ValueTuple khong serialize duoc qua hybridCache -> dung LenkinoTo.TaxItem.
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        if (MenuBase != null)
-            return MenuBase;
+        string key = ipkey("lenkino:taxonomy:v2");
 
-        string key = ipkey("lenkino:taxonomy");
-
-        if (!hybridCache.TryGetValue(key, out List<(string name, string slug)> categories)
+        if (!hybridCache.TryGetValue(key, out List<LenkinoTo.TaxItem> categories)
             || categories == null || categories.Count == 0)
         {
             if (!await menuLock.WaitAsync(3000))
-                return MenuBase ?? new List<MenuItem>();
+                return LenkinoTo.Menu(host, LenkinoTo.CategoryList(ReadOnlySpan<char>.Empty), c);
 
             try
             {
@@ -207,10 +211,7 @@ public class LenkinoController : BaseSisiController
             }
         }
 
-        var menu = LenkinoTo.Menu(host, categories);
-        if (categories != null && categories.Count > 0)
-            MenuBase = menu;
-        return menu;
+        return LenkinoTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]
