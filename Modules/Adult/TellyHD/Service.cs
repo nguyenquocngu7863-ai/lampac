@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
+using System.Linq;
 
 namespace TellyHD;
 
@@ -439,7 +440,39 @@ public static class HdTo
         return v.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? v : null;
     }
 
-    static string Unpack(string html)
+    // Vidhide / Filelions / EarnVids: P.A.C.K.E.R -> var links={"hls4":"...","hls3":"...","hls2":"..."}.
+    // hls4 la path tuong doi ("/stream/...") tinh theo host embed. Tra link dau tien hop le
+    // theo thu tu uu tien hls4 > hls3 > hls2 (giong jwplayer setup trong embed).
+    public static string PackedMaster(string html, string baseOrigin)
+    {
+        if (string.IsNullOrEmpty(html))
+            return null;
+
+        string plain = Unpack(html);
+        if (string.IsNullOrEmpty(plain))
+            return null;
+
+        var lm = Regex.Match(plain, @"links\s*=\s*\{([^}]*)\}", RegexOptions.IgnoreCase);
+        if (!lm.Success)
+            return null;
+
+        foreach (var key in new[] { "hls4", "hls3", "hls2" })
+        {
+            var m = Regex.Match(lm.Groups[1].Value,
+                @"""" + key + @"""\s*:\s*""([^""]+)""", RegexOptions.IgnoreCase);
+            if (!m.Success)
+                continue;
+
+            string u = HttpUtility.HtmlDecode(m.Groups[1].Value.Replace("\\/", "/").Trim());
+            if (u.StartsWith("/") && !string.IsNullOrEmpty(baseOrigin))
+                u = baseOrigin.TrimEnd('/') + u;
+            if (u.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                return u;
+        }
+        return null;
+    }
+
+    public static string Unpack(string html)
     {
         if (string.IsNullOrEmpty(html))
             return null;
@@ -566,6 +599,94 @@ public static class HdTo
         var m = Regex.Match(html ?? "",
             "\\$\\.get\\('(?<p>[^']*pass_md5[^']*)'", RegexOptions.IgnoreCase);
         return m.Success ? m.Groups["p"].Value.Trim() : null;
+    }
+
+    // Filemoon (Byse frontend): /api/videos/<code>/ tra playback {algorithm:"AES-256-GCM",
+    // iv, payload, key_parts[], version}. Khoa = base64url(key_parts[version^0-1]) +
+    // base64url(key_parts[31-version-1]); payload la ciphertext||tag16 (base64url).
+    public static string FilemoonCode(string embed)
+    {
+        if (string.IsNullOrEmpty(embed))
+            return null;
+        var m = Regex.Match(embed, "/(?:e|v)/(?<c>[A-Za-z0-9]+)", RegexOptions.IgnoreCase);
+        return m.Success ? m.Groups["c"].Value : null;
+    }
+
+    public static string FilemoonStream(string json)
+    {
+        if (string.IsNullOrEmpty(json))
+            return null;
+
+        try
+        {
+            var kp = Regex.Match(json, "\"key_parts\"\\s*:\\s*\\[([^\\]]*)\\]");
+            if (!kp.Success)
+                return null;
+
+            var parts = Regex.Matches(kp.Groups[1].Value, "\"([^\"]+)\"")
+                .Cast<Match>().Select(x => x.Groups[1].Value).ToList();
+            if (parts.Count == 0)
+                return null;
+
+            var ivM = Regex.Match(json, "\"iv\"\\s*:\\s*\"([^\"]+)\"");
+            var payM = Regex.Match(json, "\"payload\"\\s*:\\s*\"([^\"]+)\"");
+            if (!ivM.Success || !payM.Success)
+                return null;
+
+            int ver = 1;
+            var verM = Regex.Match(json, "\"version\"\\s*:\\s*\"?(\\d+)");
+            if (verM.Success && int.TryParse(verM.Groups[1].Value, out int vv))
+                ver = vv;
+
+            int a = ver, b = 31 - ver;
+            var sel = (a >= 1 && b >= 1 && a <= parts.Count && b <= parts.Count)
+                ? new[] { parts[a - 1], parts[b - 1] }
+                : parts.ToArray();
+
+            byte[] key = sel.SelectMany(B64Url).ToArray();
+            byte[] iv = B64Url(ivM.Groups[1].Value);
+            byte[] ct = B64Url(payM.Groups[1].Value);
+            if (key.Length != 32 || iv.Length != 12 || ct.Length <= 16)
+                return null;
+
+            byte[] tag = new byte[16];
+            Array.Copy(ct, ct.Length - 16, tag, 0, 16);
+            byte[] cipher = new byte[ct.Length - 16];
+            Array.Copy(ct, 0, cipher, 0, cipher.Length);
+
+            byte[] plain = new byte[cipher.Length];
+            using (var gcm = new System.Security.Cryptography.AesGcm(key, 16))
+                gcm.Decrypt(iv, cipher, tag, plain);
+
+            string pt = Encoding.UTF8.GetString(plain);
+            var sm = Regex.Match(pt, @"""sources""\s*:\s*\[([\s\S]*?)\]");
+            if (!sm.Success)
+                return null;
+
+            var um = Regex.Match(sm.Groups[1].Value, "\"url\"\\s*:\\s*\"([^\"]+)\"");
+            if (!um.Success)
+                return null;
+
+            string url = um.Groups[1].Value.Replace("\\/", "/").Replace("\\u0026", "&");
+            return url.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? url : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    static byte[] B64Url(string s)
+    {
+        if (string.IsNullOrEmpty(s))
+            return Array.Empty<byte>();
+        string t = s.Replace('-', '+').Replace('_', '/');
+        switch (t.Length % 4)
+        {
+            case 2: t += "=="; break;
+            case 3: t += "="; break;
+        }
+        return Convert.FromBase64String(t);
     }
 
     // ================= HLS relay helpers =================

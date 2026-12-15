@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
@@ -417,7 +418,37 @@ public class TellyHDController : BaseSisiController
             // header do, mang di phat lai 403. Phai dung full browser header.
             var headers = BrowserHeaders(HdTo.SiteHost + "/", HdTo.SiteHost);
 
-            string html = await HydraGet(embed, headers, cookies);
+            // Filelions/Vidhide: embed goc co the 404 khi site doi domain
+            // (filelions.to -> vidhidepro.com 404); thu mirror vidhideplus.com.
+            bool vhFamily = eu.Host.IndexOf("filelions", StringComparison.OrdinalIgnoreCase) >= 0
+                || eu.Host.IndexOf("vidhide", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            string html = null;
+            if (vhFamily)
+            {
+                // host nay chan header iframe/navigate + cookie cua HttpClient -> di
+                // duong nhe (chi UA/Referer, khong cookie container) nhu morencius.
+                var light = HeadersModel.Init(
+                    ("User-Agent", HdTo.ChromeUA),
+                    ("Referer", HdTo.SiteHost + "/"));
+                html = await HydraGet(embed, light);
+                if (string.IsNullOrEmpty(html) || !html.Contains("eval(function", StringComparison.OrdinalIgnoreCase))
+                {
+                    string mirror = "https://vidhideplus.com" + eu.AbsolutePath;
+                    string h2 = await HydraGet(mirror, light);
+                    if (!string.IsNullOrEmpty(h2) && h2.IndexOf("eval(function", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        html = h2;
+                        embed = mirror;
+                        if (Uri.TryCreate(mirror, UriKind.Absolute, out var mu2))
+                            embedOrigin = mu2.Scheme + "://" + mu2.Authority;
+                    }
+                }
+            }
+            else
+            {
+                html = await HydraGet(embed, headers, cookies);
+            }
 
             if (string.IsNullOrEmpty(html))
                 return (null, null, null);
@@ -466,6 +497,25 @@ public class TellyHDController : BaseSisiController
                 }
             }
 
+            // Filemoon / Byse: `/<e|v>/<code>` -> SPA; API /api/videos/<code>/ tra
+            // playback AES-256-GCM -> JSON "sources"[0].url.
+            if (embed.IndexOf("filemoon", StringComparison.OrdinalIgnoreCase) >= 0
+                || html.IndexOf("Byse Frontend", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                string code = HdTo.FilemoonCode(embed);
+                if (!string.IsNullOrEmpty(code))
+                {
+                    string api = await HydraGet(
+                        embedOrigin + "/api/videos/" + code + "/",
+                        BrowserHeaders(embed, embedOrigin),
+                        cookies);
+
+                    string fm = HdTo.FilemoonStream(api ?? "");
+                    if (!string.IsNullOrEmpty(fm))
+                        return (fm, embed, "m3u8");
+                }
+            }
+
             // Gateway (cdntelly.sbs) + LuluStream (tnmr.org): trang embed la
             // P.A.C.K.E.R, `file:` trong jwplayer setup chinh la master.m3u8
             // (token nam trong query, GIU NGUYEN). CDN tra 403 cho /proxy/ cua
@@ -474,6 +524,12 @@ public class TellyHDController : BaseSisiController
             string master = HdTo.LuluMaster(html);
             if (!string.IsNullOrEmpty(master))
                 return (master, embed, "m3u8");
+
+            // Vidhide / Filelions / EarnVids: P.A.C.K.E.R -> links={"hls4","hls3","hls2"}.
+            // hls4 la path tuong doi ("/stream/...") tinh theo host embed.
+            string packed = HdTo.PackedMaster(html, embedOrigin);
+            if (!string.IsNullOrEmpty(packed))
+                return (packed, embed, "m3u8");
 
             return (null, null, null);
         }
@@ -568,20 +624,32 @@ public class TellyHDController : BaseSisiController
     {
         // playmogo/cdntelly: HTTP/1.1 tra 200, HTTP/2 (init.httpversion=2) tra rong
         // -> thu 1 truoc, roi moi den httpversion cua module.
+        //
+        // statusCodeOK:false de phan biet "404/503 cua site" voi "bi chan TLS":
+        // Http.Get tra null ca hai truong hop, nen vong fallback cu doi them
+        // 2 lan 12s vo ich (filelions 404 -> mat 44s). Co response thi site da
+        // tra loi -> dung ngay, khong thu version khac, khong goi httpHydra.
         foreach (int ver in new[] { 1, init.httpversion })
         {
             try
             {
-                string res = await Http.Get(
+                var (res, response) = await Http.BaseGet(
                     url,
                     timeoutSeconds: 12,
                     httpversion: ver,
                     proxy: proxy,
                     headers: headers,
-                    cookieContainer: cookies);
+                    cookieContainer: cookies,
+                    statusCodeOK: false);
 
-                if (!string.IsNullOrEmpty(res))
-                    return res;
+                if (response != null)
+                {
+                    if (response.StatusCode == HttpStatusCode.OK)
+                        return string.IsNullOrEmpty(res) ? null : res;
+
+                    // site da tra loi (404/403/503...) -> khong phai van de TLS.
+                    return null;
+                }
             }
             catch { }
         }
@@ -830,8 +898,13 @@ public class TellyHDController : BaseSisiController
 
         string html = await GetPageAsync(pageUrl) ?? "";
 
-        lock (_infoCache)
-            _infoCache[pageUrl] = (DateTime.UtcNow, html);
+        // KHONG cache ket qua rong: 1 lan mang chap chon la "stream_links" 503
+        // suot 6 tieng cho moi phim do (da dinh that).
+        if (html.Length > 1000)
+        {
+            lock (_infoCache)
+                _infoCache[pageUrl] = (DateTime.UtcNow, html);
+        }
 
         return html;
     }
