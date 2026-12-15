@@ -9,6 +9,7 @@ using Shared.Services.HTTP;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
@@ -239,6 +240,15 @@ public class LenkinoController : BaseSisiController
             if (qualitys == null || qualitys.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);
 
+            // Token video_file DOI moi lan load detail (~30-60s) -> tra URL tho cho client
+            // thi vai phut sau la 404 "Format error". Tro ve route proxy cua module;
+            // token tuoi duoc resolve lai ngay truoc khi Redirect.
+            foreach (string q in new List<string>(qualitys.Keys))
+            {
+                if (!string.IsNullOrEmpty(qualitys[q]))
+                    qualitys[q] = $"{host}/lenkino/video.mp4?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(q)}";
+            }
+
             var stream = new StreamItem()
             {
                 qualitys = qualitys,
@@ -252,6 +262,51 @@ public class LenkinoController : BaseSisiController
         if (IsRhubFallback(cache))
             goto rhubFallback;
         return OnResult(cache);
+    }
+
+    // Proxy MP4: token video_file chi song ngan, nen resolve lai ngay tai day
+    // (khong dung cache StreamItem da cu) -> Redirect sang HostStreamProxy.
+    [HttpGet]
+    [Route("lenkino/video.mp4")]
+    async public Task<ActionResult> Video(string uri, string q)
+    {
+        string page = LenkinoTo.DetailUrl(uri);
+        if (page == null)
+            return OnError("stream_links");
+
+        if (await IsRequestBlocked(rch: true))
+            return badInitMsg;
+
+        string detail = await Fetch(LenkinoTo.SiteHost + page, span =>
+        {
+            string t = span.ToString();
+            return t.Contains("video_url") ? t : null;
+        });
+
+        var links = LenkinoTo.StreamLinks(detail);
+        if (links == null || links.Count == 0)
+            return OnError("stream_links");
+
+        string link = null;
+        if (!string.IsNullOrEmpty(q) && links.TryGetValue(q, out string exact))
+            link = exact;
+        else
+            links.TryGetValue("auto", out link);
+
+        if (string.IsNullOrEmpty(link) && links.Count > 0)
+            link = links.Values.FirstOrDefault();
+
+        if (string.IsNullOrEmpty(link))
+            return OnError("stream_links");
+
+        var direct = httpHeaders(init, HeadersModel.Init(
+            ("User-Agent", LenkinoTo.ChromeUA),
+            ("Referer", LenkinoTo.SiteHost + "/")
+        ));
+
+        // Token da tuoi (resolve ngay tai day) -> 302 thang ra CDN la du.
+        // Khong di qua /proxy: CDN tra 206 + Accept-Ranges, Chrome tai truc tiep duoc.
+        return Redirect(link);
     }
 
     [HttpGet]
