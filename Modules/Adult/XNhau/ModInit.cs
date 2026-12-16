@@ -53,5 +53,6 @@ public class ModInit : IModuleLoaded, IModuleSisi
         });
 
         XNhauTo.SiteHost = conf.host?.TrimEnd('/') ?? "https://xnhau.nz";
+        _ = XNhauHostResolver.ResolveAsync(XNhauTo.SiteHost, msg => System.Console.WriteLine(msg));
     }
 }

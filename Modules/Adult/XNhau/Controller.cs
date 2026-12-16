@@ -25,6 +25,26 @@ public class XNhauController : BaseSisiController
     /// </summary>
     static readonly string relayBase = System.Environment.GetEnvironmentVariable("XNHAU_RELAY")?.TrimEnd('/');
 
+    // Host của site đang dùng. Resolver tự dò khi site đổi domain (xem XNhauHostResolver).
+    string SiteBase => XNhauHostResolver.ActiveHost(init.host);
+
+    async Task EnsureHostAsync()
+    {
+        if (!XNhauHostResolver.NeedsResolve())
+            return;
+
+        string hostNew = await XNhauHostResolver.ResolveAsync(init.host, msg => System.Console.WriteLine(msg));
+        if (!string.IsNullOrEmpty(hostNew)
+            && !string.Equals(hostNew, init.host?.TrimEnd('/'), System.StringComparison.OrdinalIgnoreCase))
+        {
+            init.host = hostNew;
+            XNhauTo.SiteHost = hostNew;
+            // headers_stream / referer theo host mới
+            init.headers_stream = HeadersModel.Init(("referer", hostNew + "/")).ToDictionary();
+            init.headers_image = HeadersModel.Init(("referer", hostNew + "/")).ToDictionary();
+        }
+    }
+
     static string Relay(string url)
     {
         if (string.IsNullOrEmpty(relayBase) || string.IsNullOrEmpty(url) || !url.StartsWith("http"))
@@ -68,7 +88,8 @@ public class XNhauController : BaseSisiController
             List<PlaylistItem> playlists = null;
             string html = null;
 
-            string dbgUrl = Relay(XNhauTo.Uri(init.host, search, sort, c, t, pg, sh));
+            await EnsureHostAsync();
+            string dbgUrl = Relay(XNhauTo.Uri(SiteBase, search, sort, c, t, pg, sh));
             await httpHydra.GetSpan(dbgUrl, span =>
             {
                 html = span.ToString();
@@ -82,7 +103,7 @@ public class XNhauController : BaseSisiController
                     playlists = XNhauTo.Playlist("xnhau/vidosik", span);
             }, addheaders: HeadersModel.Init(
                 ("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"),
-                ("Referer", init.host + "/")
+                ("Referer", SiteBase + "/")
             ));
 
             // Search khong ket qua -> `success` + list rong de app hien
@@ -319,7 +340,7 @@ public class XNhauController : BaseSisiController
             if (string.IsNullOrEmpty(cookie))
                 return (false, "script login không ghi cookie");
 
-            string html = await FetchAsync(init.host + "/");
+            string html = await FetchAsync(SiteBase + "/");
             if (html == null || !(html.Contains("data-member=\"2\"") || html.Contains("Đăng xuất")))
                 return (false, "script chạy xong nhưng site báo chưa phải thành viên");
 
@@ -356,13 +377,13 @@ public class XNhauController : BaseSisiController
             using var browser = new PlaywrightBrowser();
             var page = await browser.NewPageAsync("XNhau", new Dictionary<string, string>
             {
-                ["Referer"] = init.host + "/"
+                ["Referer"] = SiteBase + "/"
             }, keepopen: true, imitationHuman: true);
 
             if (page == null)
                 return (false, "Playwright trả page = null (Chromium chưa launch)");
 
-            await page.GotoAsync(init.host + "/", new PageGotoOptions
+            await page.GotoAsync(SiteBase + "/", new PageGotoOptions
             {
                 Timeout = 45_000,
                 WaitUntil = WaitUntilState.DOMContentLoaded
@@ -459,6 +480,8 @@ public class XNhauController : BaseSisiController
 
     async Task<string> FetchAsync(string url)
     {
+        await EnsureHostAsync();
+
         if (init.httpversion == 1)
             httpHydra.RegisterHttp(httpClient);
 
@@ -468,7 +491,7 @@ public class XNhauController : BaseSisiController
             html = span.ToString();
         }, addheaders: HeadersModel.Init(
             ("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"),
-            ("Referer", init.host + "/"),
+            ("Referer", SiteBase + "/"),
             ("Cookie", Cookie)));
 
         return html;
@@ -501,14 +524,14 @@ public class XNhauController : BaseSisiController
                 // Nếu bookmark lưu số thuần (vd: "540932") hoặc URL đầy đủ chứa ?uri=
                 if (!string.IsNullOrEmpty(url)) {
                     if (System.Text.RegularExpressions.Regex.IsMatch(url, @"^[0-9]+$"))
-                        url = $"{init.host}/video/{url}/";
+                        url = $"{SiteBase}/video/{url}/";
                     else if (url.Contains("?uri=")) {
                         // Bookmark lưu URL như: https://xnhau.nz/video/540932/?uri=https://xnhau.nz/video/540932/
                         // Giữ nguyên URL (đã có host và video path)
                         url = url.Split("?uri=")[0]; // Lấy phần trước ?uri= để đảm bảo URL sạch
                         if (url.EndsWith("/")) url = url.TrimEnd('/');
                     } else if (url.StartsWith("/")) {
-                        url = $"{init.host}{url}";
+                        url = $"{SiteBase}{url}";
                     }
                 }
 
@@ -523,7 +546,7 @@ public class XNhauController : BaseSisiController
                     cache.links = XNhauTo.StreamLinks(span);
                 }, addheaders: HeadersModel.Init(
                     ("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"),
-                    ("Referer", init.host + "/"),
+                    ("Referer", SiteBase + "/"),
                     ("Cookie", Cookie)));
 
                 // Video "chỉ thành viên mới xem": cookie chết/hết hạn → tự login lại bằng Chrome rồi thử lại
@@ -539,7 +562,7 @@ public class XNhauController : BaseSisiController
                             cache.links = XNhauTo.StreamLinks(span);
                         }, addheaders: HeadersModel.Init(
                             ("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"),
-                            ("Referer", init.host + "/"),
+                            ("Referer", SiteBase + "/"),
                             ("Cookie", Cookie)));
                     }
                 }
@@ -566,7 +589,7 @@ public class XNhauController : BaseSisiController
     [Route("xnhau/check")]
     async public Task<ActionResult> Check()
     {
-        string html = await FetchAsync(init.host + "/");
+        string html = await FetchAsync(SiteBase + "/");
         bool member = html != null && (html.Contains("data-member=\"2\"") || html.Contains("Đăng xuất"));
 
         System.DateTime cookieFileAt;
@@ -610,7 +633,7 @@ public class XNhauController : BaseSisiController
 
         try
         {
-            string html = await FetchAsync(init.host + "/");
+            string html = await FetchAsync(SiteBase + "/");
             st.member = html != null && (html.Contains("data-member=\"2\"") || html.Contains("Đăng xuất"));
         }
         catch { }
@@ -876,7 +899,7 @@ public class XNhauController : BaseSisiController
             return null;
 
         if (System.Text.RegularExpressions.Regex.IsMatch(url, @"^[0-9]+$"))
-            return $"{init.host}/video/{url}/";
+            return $"{SiteBase}/video/{url}/";
 
         if (url.Contains("?uri="))
             url = url.Split("?uri=")[0];
@@ -884,7 +907,7 @@ public class XNhauController : BaseSisiController
         if (url.StartsWith("http", System.StringComparison.OrdinalIgnoreCase))
             return url;
 
-        return $"{init.host}/{url.TrimStart('/')}";
+        return $"{SiteBase}/{url.TrimStart('/')}";
     }
 
     async Task<XNhauTo.InfoBox> LoadInfoAsync(string uri)
@@ -946,7 +969,7 @@ public class XNhauController : BaseSisiController
             return false;
 
         return string.Equals(u.Host,
-            new System.Uri(init.host).Host, System.StringComparison.OrdinalIgnoreCase);
+            new System.Uri(SiteBase).Host, System.StringComparison.OrdinalIgnoreCase);
     }
 
     ActionResult EmptyPage() => Json(new { total_pages = 1, list = new List<PlaylistItem>() });
@@ -968,7 +991,7 @@ public class XNhauController : BaseSisiController
 
         string member = string.IsNullOrEmpty(info.uploaderPath)
             ? ""
-            : init.host.TrimEnd('/') + info.uploaderPath;
+            : SiteBase.TrimEnd('/') + info.uploaderPath;
 
         return Json(new { name = info.uploader, member });
     }
@@ -1017,7 +1040,7 @@ public class XNhauController : BaseSisiController
                     ("sec-fetch-dest", "document"),
                     ("sec-fetch-mode", "navigate"),
                     ("sec-fetch-site", "none"),
-                    ("referer", init.host + "/")
+                    ("referer", SiteBase + "/")
                 ));
 
                 if (rch?.enable == true)
@@ -1034,7 +1057,7 @@ public class XNhauController : BaseSisiController
                 {
                     proxyManager?.Success();
                     var direct = httpHeaders(init, HeadersModel.Init(
-                        ("referer", init.host + "/")
+                        ("referer", SiteBase + "/")
                     ));
                     hybridCache.Set(memKey, link, cacheTime(40));
                     return Redirect(HostStreamProxy(Relay(link), direct));

@@ -18,6 +18,9 @@ public static class XNhauTo
     // Site doi tiep thi sua o day + ModInit (host/referer).
     public static string SiteHost = "https://xnhau.nz";
 
+    /// <summary>Host đang dùng (resolver tự dò khi site đổi domain; fallback SiteHost).</summary>
+    public static string ActiveHost => XNhauHostResolver.ActiveHost(SiteHost);
+
     #region Uri
     public static string Uri(string host, string search, string sort, string c, string t, int pg,
         string sh = null)
@@ -275,14 +278,14 @@ public static class XNhauTo
 
             string href = g[1].Value;
             if (href.StartsWith("/"))
-                href = $"{SiteHost}{href}";
+                href = $"{ActiveHost}{href}";
 
             var img = row.Groups("data-original=\"([^\"]+)\"");
             string picture = img[1].Value;
             if (string.IsNullOrEmpty(picture))
                 picture = row.Match("data-webp=\"([^\"]+)\"");
             if (!string.IsNullOrEmpty(picture) && picture.StartsWith("/"))
-                picture = $"{SiteHost}{picture}";
+                picture = $"{ActiveHost}{picture}";
 
             string time = row.Match("<span class=\"duration\"[^>]*>(.*?)</span>", trim: true);
             if (string.IsNullOrEmpty(time))
@@ -781,7 +784,7 @@ public static class XNhauTo
             return uri;
 
         if (uri.StartsWith("/"))
-            return $"{SiteHost}{uri}";
+            return $"{ActiveHost}{uri}";
 
         return uri;
     }
@@ -849,7 +852,7 @@ public static class XNhauTo
             return u;
         if (u.StartsWith("//"))
             return "https:" + u;
-        return u.StartsWith("/") ? SiteHost + u : SiteHost + "/" + u;
+        return u.StartsWith("/") ? ActiveHost + u : ActiveHost + "/" + u;
     }
     #endregion
 
