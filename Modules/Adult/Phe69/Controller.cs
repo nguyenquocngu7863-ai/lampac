@@ -78,7 +78,7 @@ public class Phe69Controller : BaseSisiController
             StatiCacheDisabled = true;
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            Phe69To.Menu(host), total_pages: cache.Value.total_pages);
+            Phe69To.Menu(host, c), total_pages: cache.Value.total_pages);
     }
 
     async Task<(Dictionary<string, string> links, bool userch)> ResolveLinksAsync(string uri)

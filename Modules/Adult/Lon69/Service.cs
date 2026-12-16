@@ -37,7 +37,7 @@ public static class Lon69To
     }
     public const string DesktopUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-    static readonly string[] Hosts = { "lon69.biz", "www.lon69.biz", "lon69.ink", "www.lon69.ink", "lon69.site", "www.lon69.site", "lon69.com", "www.lon69.com" };
+    static readonly string[] Hosts = { "lon69.club", "www.lon69.club", "lon69.biz", "www.lon69.biz", "lon69.ink", "www.lon69.ink", "lon69.site", "www.lon69.site", "lon69.com", "www.lon69.com" };
 
     // ========== Uri ==========
     public static string BuildUri(string host, string search, string c, int pg)
@@ -158,7 +158,7 @@ public static class Lon69To
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match m in Regex.Matches(html,
-            @"<a[^>]+href=""https?://(?:www\.)?lon69\.(?:ink|site|com)/([a-z0-9\-]+)/""[^>]*>([^<]{2,40})</a>",
+            @"<a[^>]+href=""https?://(?:www\.)?lon69\.(?:club|ink|site|com|biz)/([a-z0-9\-]+)/""[^>]*>([^<]{2,40})</a>",
             RegexOptions.IgnoreCase))
         {
             string slug = m.Groups[1].Value.Trim().Trim('/');
@@ -178,7 +178,7 @@ public static class Lon69To
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match m in Regex.Matches(html,
-            @"<a[^>]+href=""https?://(?:www\.)?lon69\.(?:ink|site|com)/tag/([^""/]+)/""[^>]*>([^<]{1,40})</a>",
+            @"<a[^>]+href=""https?://(?:www\.)?lon69\.(?:club|ink|site|com|biz)/tag/([^""/]+)/""[^>]*>([^<]{1,40})</a>",
             RegexOptions.IgnoreCase))
         {
             string slug = m.Groups[1].Value.Trim().ToLowerInvariant();
@@ -189,10 +189,49 @@ public static class Lon69To
         return res;
     }
 
-    public static List<MenuItem> Menu(string host, List<(string slug, string name)> cats, List<(string slug, string name)> tags)
+    public sealed class TaxItem
+    {
+        public string slug { get; set; }
+        public string name { get; set; }
+    }
+
+    public static string CatLabel(string c, List<(string slug, string name)> cats, List<(string slug, string name)> tags)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return "Tất cả";
+        string raw = c.Trim().Trim('/');
+        if (string.IsNullOrEmpty(raw))
+            return "Tất cả";
+
+        bool isTag = raw.StartsWith("tag/", StringComparison.OrdinalIgnoreCase);
+        string slug = isTag ? raw.Substring(4) : raw;
+
+        var list = isTag ? tags : cats;
+        if (list != null)
+        {
+            foreach (var x in list)
+            {
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase))
+                    return x.name;
+            }
+
+            // fallback: slug còn có tiền tố (vd "phim-sex-viet-nam" → cũng có thể là tag)
+            foreach (var x in list)
+            {
+                if (string.Equals(x.slug, raw, StringComparison.OrdinalIgnoreCase))
+                    return x.name;
+            }
+        }
+        return "Tất cả";
+    }
+
+    public static List<MenuItem> Menu(string host, List<(string slug, string name)> cats, List<(string slug, string name)> tags, string c = null)
     {
         string root = host.TrimEnd('/') + "/lon69";
         string url(string c) => root + "?c=" + HttpUtility.UrlEncode(c);
+
+        string raw = string.IsNullOrWhiteSpace(c) ? null : c.Trim().Trim('/');
+        bool tagSelected = raw != null && raw.StartsWith("tag/", StringComparison.OrdinalIgnoreCase);
 
         var res = new List<MenuItem>
         {
@@ -202,7 +241,7 @@ public static class Lon69To
         if (cats != null && cats.Count > 0)
             res.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (tagSelected ? "Tất cả" : CatLabel(raw, cats, null)),
                 playlist_url = "submenu",
                 submenu = cats.Select(x => new MenuItem(x.name, url(x.slug))).ToList()
             });
@@ -210,7 +249,7 @@ public static class Lon69To
         if (tags != null && tags.Count > 0)
             res.Add(new MenuItem()
             {
-                title = "Thẻ",
+                title = "Thẻ: " + (tagSelected ? CatLabel(raw, cats, tags) : "Tất cả"),
                 playlist_url = "submenu",
                 submenu = tags.Select(x => new MenuItem(x.name, url("tag/" + x.slug))).ToList()
             });
@@ -233,7 +272,7 @@ public static class Lon69To
             @"<div[^>]*class=""[^""]*" + cls + @"[^""]*""[^>]*>([\s\S]{0,600}?)</div>", RegexOptions.IgnoreCase))
         {
             var am = Regex.Match(box.Groups[1].Value,
-                @"<a[^>]+href=""https?://(?:www\.)?lon69\.(?:ink|site|com)/((?:tag/)?[^""/]+)/""[^>]*>([\s\S]*?)</a>",
+                @"<a[^>]+href=""https?://(?:www\.)?lon69\.(?:club|ink|site|com|biz)/((?:tag/)?[^""/]+)/""[^>]*>([\s\S]*?)</a>",
                 RegexOptions.IgnoreCase);
             if (!am.Success) continue;
 

@@ -29,7 +29,7 @@ public class Lon69Controller : BaseSisiController
         if (!string.IsNullOrWhiteSpace(rel))
             return await RelatedList(rel, pg);
 
-        var menuTask = MenuAsync();
+        var menuTask = MenuAsync(c);
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
             ipkey($"lon69:v3:{search}:{c}:{pg}"), 10, async e =>
@@ -52,17 +52,31 @@ public class Lon69Controller : BaseSisiController
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache, await menuTask, total_pages: cache.Value.total_pages);
     }
 
-    async Task<List<MenuItem>> MenuAsync()
+    public sealed class Tax
     {
-        string memKey = ipkey("lon69:menu:v3");
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
+        public List<Lon69To.TaxItem> cats { get; set; }
+        public List<Lon69To.TaxItem> tags { get; set; }
+        public List<(string slug, string name)> ListCats() =>
+            cats?.Select(x => (x.slug, x.name)).ToList() ?? new List<(string, string)>();
+        public List<(string slug, string name)> ListTags() =>
+            tags?.Select(x => (x.slug, x.name)).ToList() ?? new List<(string, string)>();
+    }
+
+    async Task<List<MenuItem>> MenuAsync(string c = null)
+    {
+        string memKey = ipkey("lon69:taxonomy:v3");
+        if (hybridCache.TryGetValue(memKey, out Tax tax) && tax?.cats != null)
+            return Lon69To.Menu(host, tax.ListCats(), tax.ListTags(), c);
 
         string html = await GetPageAsync(Lon69To.SiteHost + "/");
-        var menu = Lon69To.Menu(host, Lon69To.Categories(html ?? ""), Lon69To.Tags(html ?? ""));
-        if (menu.Count > 1)
-            hybridCache.Set(memKey, menu, cacheTime(720), true);
-        return menu;
+        var cats = Lon69To.Categories(html ?? "");
+        var tags = Lon69To.Tags(html ?? "");
+        hybridCache.Set(memKey, new Tax
+        {
+            cats = cats.Select(x => new Lon69To.TaxItem { slug = x.slug, name = x.name }).ToList(),
+            tags = tags.Select(x => new Lon69To.TaxItem { slug = x.slug, name = x.name }).ToList()
+        }, cacheTime(720), true);
+        return Lon69To.Menu(host, cats, tags, c);
     }
 
     #region popup (long-press)

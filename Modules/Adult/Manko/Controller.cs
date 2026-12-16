@@ -32,7 +32,7 @@ public class MankoController : BaseSisiController
 
         if (pg < 1) pg = 1;
 
-        var menuTask = MenuAsync(search);
+        var menuTask = MenuAsync(search, c);
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
             ipkey($"manko:v1:{search}:{c}:{pg}"), 10, async e =>
@@ -82,7 +82,7 @@ public class MankoController : BaseSisiController
         return Content(body, "application/json; charset=utf-8");
     }
 
-    async Task<List<MenuItem>> MenuAsync(string search, bool related = false)
+    async Task<List<MenuItem>> MenuAsync(string search, string c = null, bool related = false)
     {
         var menu = related
             ? new List<MenuItem>()
@@ -90,33 +90,41 @@ public class MankoController : BaseSisiController
                 new MenuItem(){ title = "Tìm kiếm", search_on = "search_on", playlist_url = host + "/manko" }
             }
             : MankoTo.MenuHead(host, search);
-        var baseGroups = await MenuBaseAsync();
+        var baseGroups = await MenuBaseAsync(c);
         if (baseGroups != null && baseGroups.Count > 0)
             menu.AddRange(baseGroups);
         return menu;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    public sealed class Tax
     {
-        string memKey = ipkey("manko:menu");
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
+        public List<string> genres { get; set; }
+        public List<string> countries { get; set; }
+    }
+
+    async Task<List<MenuItem>> MenuBaseAsync(string c = null)
+    {
+        string memKey = ipkey("manko:taxonomy");
+        if (hybridCache.TryGetValue(memKey, out Tax tax) && tax?.genres != null)
+            return MankoTo.Menu(host, tax.genres, tax.countries, c);
+
         string hostLocal = host;
         if (!await menuLock.WaitAsync(2000))
-            return MankoTo.Menu(hostLocal, null, null);
+            return MankoTo.Menu(hostLocal, null, null, c);
         try
         {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) && hit2 != null && hit2.Count > 0)
-                return hit2;
-            var build = BuildMenuAsync(hostLocal, memKey);
+            if (hybridCache.TryGetValue(memKey, out tax) && tax?.genres != null)
+                return MankoTo.Menu(hostLocal, tax.genres, tax.countries, c);
+            var build = BuildTaxAsync(hostLocal, memKey);
             if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return MankoTo.Menu(hostLocal, null, null);
-            return await build;
+                return MankoTo.Menu(hostLocal, null, null, c);
+            var t = await build;
+            return MankoTo.Menu(hostLocal, t?.genres ?? new List<string>(), t?.countries ?? new List<string>(), c);
         }
         finally { menuLock.Release(); }
     }
 
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+    async Task<Tax> BuildTaxAsync(string hostLocal, string memKey)
     {
         try
         {
@@ -125,14 +133,14 @@ public class MankoController : BaseSisiController
             await Task.WhenAll(gTask, cTask);
             var genres = MankoTo.ParsePlainArray(await gTask ?? "");
             var countries = MankoTo.ParsePlainArray(await cTask ?? "");
-            var menu = MankoTo.Menu(hostLocal, genres, countries);
+            var tax = new Tax { genres = genres, countries = countries };
             if (genres.Count > 0 || countries.Count > 0)
-                hybridCache.Set(memKey, menu, cacheTime(720), true);
+                hybridCache.Set(memKey, tax, cacheTime(720), true);
             Console.WriteLine($"Manko: menu genres={genres.Count} countries={countries.Count}");
-            return menu;
+            return tax;
         }
         catch { }
-        return MankoTo.Menu(hostLocal, null, null);
+        return null;
     }
 
     // ========== PLAYER (lazy-resolve, chuan SupJav §11c2) ==========

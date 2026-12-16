@@ -27,7 +27,7 @@ public class PhimSexViController : BaseSisiController
         });
         if (rch?.enable == true)
             StatiCacheDisabled = true;
-        return PlaylistResult(cache, await MenuAsync());
+        return PlaylistResult(cache, await MenuAsync(c));
     }
     #region popup (long-press)
     // chip: The loai + The (tu p.term-block cua trang detail)
@@ -123,13 +123,19 @@ public class PhimSexViController : BaseSisiController
     }
     #endregion
 
-    async Task<List<MenuItem>> MenuAsync()
+    public sealed class NavItem
+    {
+        public string name { get; set; }
+        public string path { get; set; }
+    }
+
+    async Task<List<MenuItem>> MenuAsync(string c = null)
     {
         string key = ipkey("phimsexvi:nav");
         if (hybridCache.TryGetValue(key,
-            out List<(string name, string path)> nav)
+            out List<NavItem> nav)
             && nav != null && nav.Count > 0)
-            return PhimSexViTo.Menu(host, nav);
+            return PhimSexViTo.Menu(host, nav.Select(x => (x.name, x.path)).ToList(), c);
         string hostLocal = host;
         try
         {
@@ -137,8 +143,8 @@ public class PhimSexViController : BaseSisiController
             var list = PhimSexViTo.NavList(html);
             if (list.Count > 0)
             {
-                hybridCache.Set(key, list, cacheTime(360), true);
-                return PhimSexViTo.Menu(host, list);
+                hybridCache.Set(key, list.Select(x => new NavItem { name = x.name, path = x.path }).ToList(), cacheTime(360), true);
+                return PhimSexViTo.Menu(host, list, c);
             }
         }
         catch { }
@@ -150,11 +156,11 @@ public class PhimSexViController : BaseSisiController
                     PhimSexViTo.SiteHost + "/");
                 var list = PhimSexViTo.NavList(html);
                 if (list.Count > 0)
-                    hybridCache.Set(key, list, cacheTime(360), true);
+                    hybridCache.Set(key, list.Select(x => new NavItem { name = x.name, path = x.path }).ToList(), cacheTime(360), true);
             }
             catch { }
         });
-        return PhimSexViTo.Menu(hostLocal, new List<(string, string)>());
+        return PhimSexViTo.Menu(hostLocal, new List<(string, string)>(), c);
     }
     async Task<string> FetchHtmlAsync(string url, int seconds = 12)
     {

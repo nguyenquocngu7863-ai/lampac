@@ -308,8 +308,54 @@ public static class Phe69To
         return links;
     }
 
-    public static List<Shared.Models.SISI.Base.MenuItem> Menu(string host)
+    static readonly (string name, string slug)[] Cats =
     {
+        ("Phim sex mới", "phim-sex-moi"),
+        ("Sinh viên", "phim-sex-sinh-vien"),
+        ("Gái dâm", "gai-dam"),
+        ("Check hàng", "check-hang"),
+        ("Tự quay", "tu-quay"),
+        ("Thủ dâm", "thu-dam"),
+        ("Doggy", "doggy"),
+        ("BDSM", "bdsm"),
+        ("JAV HD", "jav-hd"),
+        ("Không che", "sex-khong-che"),
+        ("Máy bay", "may-bay-ba-gia"),
+        ("Camera", "camera"),
+    };
+
+    public static string ClampC(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return null;
+        c = c.Trim().Trim('/').ToLowerInvariant();
+        foreach (var x in Cats)
+        {
+            if (x.slug == c)
+                return x.slug;
+        }
+        return null;
+    }
+
+    static string CatLabel(string c)
+    {
+        c = ClampC(c);
+        if (c == null)
+            return "Tất cả";
+        foreach (var x in Cats)
+        {
+            if (x.slug == c)
+                return x.name;
+        }
+        return "Tất cả";
+    }
+
+    public static List<Shared.Models.SISI.Base.MenuItem> Menu(string host, string c = null)
+    {
+        var sub = new List<Shared.Models.SISI.Base.MenuItem>(Cats.Length);
+        foreach (var x in Cats)
+            sub.Add(new Shared.Models.SISI.Base.MenuItem(x.name, $"{host}/phe69?c={x.slug}"));
+
         return new List<Shared.Models.SISI.Base.MenuItem>()
         {
             new Shared.Models.SISI.Base.MenuItem()
@@ -320,23 +366,9 @@ public static class Phe69To
             },
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(c),
                 playlist_url = "submenu",
-                submenu = new List<Shared.Models.SISI.Base.MenuItem>()
-                {
-                    new("Phim sex mới", $"{host}/phe69?c=phim-sex-moi"),
-                    new("Sinh viên", $"{host}/phe69?c=phim-sex-sinh-vien"),
-                    new("Gái dâm", $"{host}/phe69?c=gai-dam"),
-                    new("Check hàng", $"{host}/phe69?c=check-hang"),
-                    new("Tự quay", $"{host}/phe69?c=tu-quay"),
-                    new("Thủ dâm", $"{host}/phe69?c=thu-dam"),
-                    new("Doggy", $"{host}/phe69?c=doggy"),
-                    new("BDSM", $"{host}/phe69?c=bdsm"),
-                    new("JAV HD", $"{host}/phe69?c=jav-hd"),
-                    new("Không che", $"{host}/phe69?c=sex-khong-che"),
-                    new("Máy bay", $"{host}/phe69?c=may-bay-ba-gia"),
-                    new("Camera", $"{host}/phe69?c=camera"),
-                }
+                submenu = sub
             }
         };
     }

@@ -413,13 +413,61 @@ public static class MankoTo
         };
     }
 
-    public static List<MenuItem> Menu(string host, List<string> genres, List<string> countries)
+    public static readonly (string slug, string label)[] Lists =
+    {
+        ("new", "Mới nhất"),
+        ("", "Phổ biến"),
+        ("top_rated", "Top đánh giá"),
+        ("subtitle", "Vietsub"),
+        ("random", "Ngẫu nhiên"),
+        ("censored", "Có che"),
+        ("uncensored", "Không che")
+    };
+
+    public static string ListLabel(string c)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return "Tất cả";
+        c = c.Trim().ToLowerInvariant();
+        foreach (var x in Lists)
+        {
+            if (x.slug == c)
+                return x.label;
+        }
+        return "Tất cả";
+    }
+
+    public static string CatLabel(string c, List<string> list, string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(c) || list == null || list.Count == 0)
+            return "Tất cả";
+        c = c.Trim().Trim('/');
+        if (c.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase))
+            c = c.Substring(prefix.Length + 1);
+        foreach (var x in list)
+        {
+            if (string.Equals(x, c, StringComparison.OrdinalIgnoreCase))
+                return x;
+        }
+        return "Tất cả";
+    }
+
+    public static List<MenuItem> Menu(string host, List<string> genres, List<string> countries, string c = null)
     {
         host = host.TrimEnd('/');
         string url(string c) => host + "/manko?c=" + HttpUtility.UrlEncode(c);
+
+        string raw = string.IsNullOrWhiteSpace(c) ? null : c.Trim().Trim('/');
+        bool isList = raw != null && Lists.Any(x => x.slug == raw.ToLowerInvariant());
+        string listLabel = isList ? ListLabel(raw) : "Tất cả";
+        string genreLabel = raw != null && raw.StartsWith("genre/", StringComparison.OrdinalIgnoreCase)
+            ? CatLabel(raw, genres, "genre") : "Tất cả";
+        string countryLabel = raw != null && raw.StartsWith("country/", StringComparison.OrdinalIgnoreCase)
+            ? CatLabel(raw, countries, "country") : "Tất cả";
+
         var root = new List<MenuItem>(4)
         {
-            new MenuItem(){ title = "Danh sách", playlist_url = "submenu", submenu = new List<MenuItem>(){
+            new MenuItem(){ title = "Danh sách: " + listLabel, playlist_url = "submenu", submenu = new List<MenuItem>(){
                 new("Mới nhất", url("new")),
                 new("Phổ biến", host + "/manko"),
                 new("Top đánh giá", url("top_rated")),
@@ -432,17 +480,17 @@ public static class MankoTo
         if (genres != null && genres.Count > 0)
         {
             var sub = genres.Select(g => new MenuItem(g, url("genre/" + g))).ToList();
-            root.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = sub });
+            root.Add(new MenuItem() { title = "Thể loại: " + genreLabel, playlist_url = "submenu", submenu = sub });
         }
         if (countries != null && countries.Count > 0)
         {
             var all = countries.Select(n => (name: n, path: "country/" + n)).ToList();
             if (all.Count > 300)
-                root.AddRange(DirBuckets(host, "Hãng phim", all));
+                root.AddRange(DirBuckets(host, "Hãng phim: " + countryLabel, all));
             else
                 root.Add(new MenuItem()
                 {
-                    title = "Hãng phim",
+                    title = "Hãng phim: " + countryLabel,
                     playlist_url = "submenu",
                     submenu = all.Select(x => new MenuItem(x.name, url(x.path))).ToList()
                 });

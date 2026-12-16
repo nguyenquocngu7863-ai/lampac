@@ -100,6 +100,35 @@ public static class NoodleMagazineTo
         return sort == "popular" || sort == "duration" || sort == "relevance" ? sort : "";
     }
 
+    public static string ViewChoiceLabel(string view)
+    {
+        view = ClampView(view);
+        if (view.Length == 0)
+            return "Tất cả";
+        foreach (var x in Views)
+        {
+            if (x.slug == view)
+                return x.label;
+        }
+        return "Tất cả";
+    }
+
+    // The loai: theo search cua tag (site khong co /categories/, tag bam vao ?search=).
+    public static string TagLabel(string search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+            return "Tất cả";
+        string q = search.Trim().Replace('+', ' ').ToLowerInvariant();
+        foreach (var x in Tags)
+        {
+            string a = x.slug.Replace('+', ' ').ToLowerInvariant();
+            string b = x.label.ToLowerInvariant();
+            if (q == a || q == b)
+                return x.label;
+        }
+        return "Tất cả";
+    }
+
     public static string SortLabel(string sort, bool search = false)
     {
         sort = ClampSort(sort);
@@ -359,7 +388,7 @@ public static class NoodleMagazineTo
         }
         res.Add(new MenuItem()
         {
-            title = "Danh sách: " + ViewLabel(view),
+            title = "Danh sách: " + ViewChoiceLabel(view),
             playlist_url = "submenu",
             submenu = views
         });
@@ -394,7 +423,7 @@ public static class NoodleMagazineTo
             tags.Add(new MenuItem(x.label, root + "?search=" + HttpUtility.UrlEncode(x.label)));
         res.Add(new MenuItem()
         {
-            title = "Thể loại",
+            title = "Thể loại: " + TagLabel(search),
             playlist_url = "submenu",
             submenu = tags
         });

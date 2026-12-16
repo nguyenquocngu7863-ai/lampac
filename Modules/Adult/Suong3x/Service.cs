@@ -10,7 +10,7 @@ namespace Suong3x;
 
 public static class Suong3xTo
 {
-    public const string SiteHost = "https://phimsexsuong3x.net";
+    public const string SiteHost = "https://phimsexmoi3xs.net";
 
     public const string ChromeUA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
 

@@ -176,16 +176,16 @@ public class PerfektDamenController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = PerfektDamenTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(await MenuBaseAsync(search, c));
         return res;
     }
 
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    Task<List<MenuItem>> MenuBaseAsync(string search, string c)
     {
         // Danh sach the loai tinh (khong fetch /tags/ ~1.7MB). Rebuild theo search de
         // an menu the loai khi dang o trang tim kiem.
         var categories = new List<(string name, string slug)>(PerfektDamenTo.CatsFallback);
-        return Task.FromResult(PerfektDamenTo.Menu(host, search, categories));
+        return Task.FromResult(PerfektDamenTo.Menu(host, search, categories, c));
     }
 
     [HttpGet, Staticache(manually: true)]

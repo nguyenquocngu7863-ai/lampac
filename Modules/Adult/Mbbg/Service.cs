@@ -12,6 +12,12 @@ namespace Mbbg;
 
 public static class MbbgTo
 {
+    public sealed class TaxItem
+    {
+        public string name { get; set; }
+        public string path { get; set; }
+    }
+
     // Site doi .gay -> .hair (do 2026-10-09: list URL da la .hair, nonce
     // ajax chi hop le dung host -> POST ve .gay an 400 "0").
     public static string SiteHost = "https://mbbg.website";
@@ -229,13 +235,48 @@ public static class MbbgTo
             ("SieuKhung", "tag/sieukhung"), ("xuất trong", "tag/xuat-trong"),
         };
 
+    public static string CatLabel(
+        string c,
+        IReadOnlyList<(string name, string path)> genres,
+        IReadOnlyList<(string name, string path)> tags)
+    {
+        if (string.IsNullOrWhiteSpace(c))
+            return "Tất cả";
+        string raw = c.Trim().Trim('/');
+        if (raw.Length == 0)
+            return "Tất cả";
+
+        bool isTag = raw.StartsWith("tag/", StringComparison.OrdinalIgnoreCase);
+        var list = isTag ? tags : genres;
+        if (list != null)
+        {
+            foreach (var x in list)
+            {
+                if (string.Equals(x.path, raw, StringComparison.OrdinalIgnoreCase))
+                    return x.name;
+            }
+            string slug = isTag ? raw.Substring(4) : raw;
+            foreach (var x in list)
+            {
+                string p = x.path.StartsWith("tag/", StringComparison.OrdinalIgnoreCase) ? x.path.Substring(4) : x.path;
+                if (string.Equals(p, slug, StringComparison.OrdinalIgnoreCase))
+                    return x.name;
+            }
+        }
+        return "Tất cả";
+    }
+
     // Dong goc khong co submenu = chet (muc 9c) nen "Mới nhất" co 1 con.
     // Site khong co kieu xep hang -> khong dong "Sắp xếp".
     public static List<MenuItem> Menu(
         string host,
         IReadOnlyList<(string name, string path)> genres = null,
-        IReadOnlyList<(string name, string path)> tags = null)
+        IReadOnlyList<(string name, string path)> tags = null,
+        string c = null)
     {
+        string raw = string.IsNullOrWhiteSpace(c) ? null : c.Trim().Trim('/');
+        bool tagSel = raw != null && raw.StartsWith("tag/", StringComparison.OrdinalIgnoreCase);
+
         var root = new List<MenuItem>()
         {
             new MenuItem()
@@ -251,7 +292,12 @@ public static class MbbgTo
             var sub = new List<MenuItem>();
             foreach (var g in genres)
                 sub.Add(new MenuItem(g.name, host + "/mbbg?c=" + HttpUtility.UrlEncode(g.path)));
-            root.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = sub });
+            root.Add(new MenuItem()
+            {
+                title = "Thể loại: " + (tagSel ? "Tất cả" : CatLabel(raw, genres, null)),
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         if (tags != null && tags.Count > 0)
@@ -259,7 +305,12 @@ public static class MbbgTo
             var sub = new List<MenuItem>();
             foreach (var t in tags)
                 sub.Add(new MenuItem(t.name, host + "/mbbg?c=" + HttpUtility.UrlEncode(t.path)));
-            root.Add(new MenuItem() { title = "Từ khoá", playlist_url = "submenu", submenu = sub });
+            root.Add(new MenuItem()
+            {
+                title = "Từ khoá: " + (tagSel ? CatLabel(raw, null, tags) : "Tất cả"),
+                playlist_url = "submenu",
+                submenu = sub
+            });
         }
 
         root.Add(new MenuItem()

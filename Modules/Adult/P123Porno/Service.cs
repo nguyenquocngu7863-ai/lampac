@@ -351,6 +351,19 @@ public static class P123PornoTo
         ("Đầy đặn", "tolstushki")
     };
 
+    static string CatLabel(string c)
+    {
+        c = ClampC(c);
+        if (string.IsNullOrEmpty(c))
+            return "Tất cả";
+        foreach (var x in CatsFallback)
+        {
+            if (x.slug == c)
+                return x.name;
+        }
+        return "Tất cả";
+    }
+
     static string CatTitle(string slug)
     {
         slug = (slug ?? "").Trim().ToLowerInvariant();
@@ -399,7 +412,7 @@ public static class P123PornoTo
         return res;
     }
 
-    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories)
+    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/p123porno";
@@ -412,7 +425,7 @@ public static class P123PornoTo
                 sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(c),
                 playlist_url = "submenu",
                 submenu = sub
             });

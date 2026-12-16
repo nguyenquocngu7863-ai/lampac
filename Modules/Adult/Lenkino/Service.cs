@@ -13,6 +13,10 @@ public static class LenkinoTo
     // KVS tube (RU), UTF-8. HTTP thuong (curl_cffi) tai duoc list/detail/stream (200 video/mp4).
     public const string SiteHost = "https://wes.lenkino.adult";
 
+    // Trang embed tra link thuc; link tu trang detail (mob.lenkino.love) tra placeholder
+    // https://www.lenembed.com/static/vid/ahl.mp4 (302). Do 2026-12-15.
+    public const string EmbedHost = "https://www.lenembed.com";
+
     public const string ChromeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     // ===== danh sach (top-level) =====
@@ -222,6 +226,28 @@ public static class LenkinoTo
 
         return qualitys;
     }
+
+    // Embed page (lenembed.com/embed/<id>/) tra video_url thuc (480p); video_alt_url
+    // trong embed la link trang chu -> chi lay duoc 480p tu embed.
+    public static string EmbedUrl(string page)
+    {
+        if (string.IsNullOrEmpty(page))
+            return null;
+        string id = page.Trim('/');
+        if (!Regex.IsMatch(id, "^\\d+$"))
+            return null;
+        return EmbedHost + "/embed/" + id + "/";
+    }
+
+    public static bool IsPlaceholder(string url)
+        => string.IsNullOrEmpty(url)
+           || url.IndexOf("lenembed.com/static/vid/", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    // Embed co video_alt_url tro ve nam root lenembed.com/<id> (khong phai file stream).
+    public static bool IsEmbedHome(string url)
+        => !string.IsNullOrEmpty(url)
+           && url.IndexOf("/video_file/", StringComparison.OrdinalIgnoreCase) < 0
+           && url.IndexOf("lenembed.com/", StringComparison.OrdinalIgnoreCase) >= 0;
 
     static void Add(Dictionary<string, string> qualitys, Match url, Match text, string fallback)
     {

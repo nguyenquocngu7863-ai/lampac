@@ -176,24 +176,16 @@ public class P123PornoController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = P123PornoTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(MenuBase(c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    List<MenuItem> MenuBase(string c)
     {
-        if (!string.IsNullOrWhiteSpace(search))
-            return Task.FromResult(new List<MenuItem>());
-
-        if (MenuBase != null)
-            return Task.FromResult(MenuBase);
-
         // Danh sach the loai tinh tieng Viet (on dinh, khong phu thuoc menu dong).
+        // Dung lai moi request de nhan "Thể loại: <dang chon>" khong bi dong bang.
         var categories = new List<(string name, string slug)>(P123PornoTo.CatsFallback);
-        MenuBase = P123PornoTo.Menu(host, categories);
-        return Task.FromResult(MenuBase);
+        return P123PornoTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]

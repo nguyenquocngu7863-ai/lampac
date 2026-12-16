@@ -8,6 +8,7 @@ using Shared.Services;
 using Shared.Services.HTTP;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -169,27 +170,22 @@ public class LenpornoController : BaseSisiController
         return Json(await MenuAsync(null, null, null));
     }
 
-    static List<MenuItem> MenuBase = null;
-
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var res = LenpornoTo.MenuHead(host, search, sort, c);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        if (MenuBase != null)
-            return MenuBase;
-
         string key = ipkey("lenporno:taxonomy");
 
         if (!hybridCache.TryGetValue(key, out List<(string name, string slug)> categories)
             || categories == null || categories.Count == 0)
         {
             if (!await menuLock.WaitAsync(3000))
-                return MenuBase ?? new List<MenuItem>();
+                return new List<MenuItem>();
 
             try
             {
@@ -207,10 +203,7 @@ public class LenpornoController : BaseSisiController
             }
         }
 
-        var menu = LenpornoTo.Menu(host, categories);
-        if (categories != null && categories.Count > 0)
-            MenuBase = menu;
-        return menu;
+        return LenpornoTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]
@@ -224,7 +217,7 @@ public class LenpornoController : BaseSisiController
             return badInitMsg;
 
     rhubFallback:
-        var cache = await InvokeCacheResult($"lenporno:view:{page}", 30, jsonContext.StreamItem, async e =>
+        var cache = await InvokeCacheResult($"lenporno:view2:{page}", 30, jsonContext.StreamItem, async e =>
         {
             string detail = await Fetch(LenpornoTo.SiteHost + page, span =>
             {
@@ -237,6 +230,15 @@ public class LenpornoController : BaseSisiController
             var qualitys = LenpornoTo.StreamLinks(detail);
             if (qualitys == null || qualitys.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);
+
+            // CDN cdnv365.com redirect file_fhd -> file_hq -> file_hd va KHONG tra
+            // Access-Control-Allow-Origin -> <video crossOrigin="anonymous"> cua Lampa
+            // chet voi Format error. Tro ve route proxy cua module.
+            foreach (string q in new List<string>(qualitys.Keys))
+            {
+                if (!string.IsNullOrEmpty(qualitys[q]))
+                    qualitys[q] = $"{(host ?? "").TrimEnd('/')}/lenporno/video.mp4?uri={HttpUtility.UrlEncode(uri)}&q={HttpUtility.UrlEncode(q)}";
+            }
 
             var stream = new StreamItem()
             {
@@ -251,6 +253,45 @@ public class LenpornoController : BaseSisiController
         if (IsRhubFallback(cache))
             goto rhubFallback;
         return OnResult(cache);
+    }
+
+    // Proxy MP4: resolve link tuoi tu trang detail roi Redirect sang HostStreamProxy.
+    [HttpGet]
+    [Route("lenporno/video.mp4")]
+    async public Task<ActionResult> Video(string uri, string q)
+    {
+        string page = LenpornoTo.DetailUrl(uri);
+        if (page == null)
+            return OnError("stream_links");
+        if (await IsRequestBlocked(rch: true))
+            return badInitMsg;
+
+        string detail = await Fetch(LenpornoTo.SiteHost + page, span =>
+        {
+            string t = span.ToString();
+            return t.Contains("file:") ? t : null;
+        });
+
+        var links = LenpornoTo.StreamLinks(detail);
+        if (links == null || links.Count == 0)
+            return OnError("stream_links");
+
+        string link = null;
+        if (!string.IsNullOrEmpty(q) && links.TryGetValue(q, out string exact))
+            link = exact;
+        else
+            links.TryGetValue("auto", out link);
+        if (string.IsNullOrEmpty(link) && links.Count > 0)
+            link = links.Values.FirstOrDefault();
+        if (string.IsNullOrEmpty(link))
+            return OnError("stream_links");
+
+        var headers = httpHeaders(init, HeadersModel.Init(
+            ("User-Agent", LenpornoTo.ChromeUA),
+            ("Referer", LenpornoTo.SiteHost + "/")
+        ));
+
+        return Redirect(HostStreamProxy(link, headers, force_streamproxy: true));
     }
 
     [HttpGet]

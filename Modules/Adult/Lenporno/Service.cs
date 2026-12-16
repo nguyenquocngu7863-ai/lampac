@@ -110,9 +110,9 @@ public static class LenpornoTo
 
         foreach (var card in cards.Rows())
         {
-            string href = card.Match("class=\"preview_link\" href=\"(https?://(?:www\\.)?lenporno\\.(?:net|xyz)/video/[^\"]+)\"");
+            string href = card.Match("class=\"preview_link\" href=\"(https?://(?:[a-z0-9-]+\\.)?lenporno\\.(?:net|xyz)/video/[^\"]+)\"");
             if (string.IsNullOrEmpty(href))
-                href = card.Match("<a href=\"(https?://(?:www\\.)?lenporno\\.(?:net|xyz)/video/[^\"]+)\"");
+                href = card.Match("<a href=\"(https?://(?:[a-z0-9-]+\\.)?lenporno\\.(?:net|xyz)/video/[^\"]+)\"");
             if (string.IsNullOrEmpty(href) || !seen.Add(href))
                 continue;
 
@@ -183,7 +183,7 @@ public static class LenpornoTo
         uri = uri.Trim();
         if (uri.StartsWith("http", StringComparison.OrdinalIgnoreCase))
         {
-            if (!Regex.IsMatch(uri, "^https?://(?:www\\.)?lenporno\\.(?:net|xyz)/", RegexOptions.IgnoreCase))
+            if (!Regex.IsMatch(uri, "^https?://(?:[a-z0-9-]+\\.)?lenporno\\.(?:net|xyz)/", RegexOptions.IgnoreCase))
                 return null;
             uri = new Uri(uri).AbsolutePath;
         }
@@ -355,9 +355,23 @@ public static class LenpornoTo
         return res;
     }
 
+    public static string CatLabel(List<(string name, string slug)> categories, string c)
+    {
+        c = ClampC(c);
+        if (string.IsNullOrEmpty(c) || categories == null)
+            return "Tất cả";
+        foreach (var x in categories)
+        {
+            if (string.Equals(x.slug, c, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        }
+        return "Tất cả";
+    }
+
     public static List<MenuItem> Menu(
         string host,
-        List<(string name, string slug)> categories)
+        List<(string name, string slug)> categories,
+        string c = null)
     {
         host = host.TrimEnd('/');
 
@@ -369,7 +383,7 @@ public static class LenpornoTo
                 sub.Add(new MenuItem(x.name, host + "/lenporno?c=" + HttpUtility.UrlEncode(x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(categories, c),
                 playlist_url = "submenu",
                 submenu = sub
             });
@@ -430,7 +444,7 @@ public static class LenpornoTo
             string b = block.Groups[2].Value;
 
             foreach (Match m in Regex.Matches(b,
-                "<a[^>]+href=\"https?://(?:www\\.)?lenporno\\.(?:net|xyz)/((?:model/)?[a-z0-9\\-]+)/\"[^>]*>(.*?)</a>",
+                "<a[^>]+href=\"https?://(?:[a-z0-9-]+\\.)?lenporno\\.(?:net|xyz)/((?:model/)?[a-z0-9\\-]+)/\"[^>]*>(.*?)</a>",
                 RegexOptions.IgnoreCase | RegexOptions.Singleline))
             {
                 string path = m.Groups[1].Value;

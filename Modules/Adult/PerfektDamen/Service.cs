@@ -360,6 +360,19 @@ public static class PerfektDamenTo
         ("Không che", "uncensored")
     };
 
+    static string CatLabel(string c)
+    {
+        c = ClampC(c);
+        if (string.IsNullOrEmpty(c))
+            return "Tất cả";
+        foreach (var x in CatsFallback)
+        {
+            if (x.slug == c)
+                return x.name;
+        }
+        return "Tất cả";
+    }
+
     public static List<MenuItem> MenuHead(string host, string search, string c, string sort)
     {
         host = host.TrimEnd('/');
@@ -391,7 +404,7 @@ public static class PerfektDamenTo
     }
 
     public static List<MenuItem> Menu(string host, string search,
-        List<(string name, string slug)> categories)
+        List<(string name, string slug)> categories, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/perfektdamen";
@@ -404,7 +417,7 @@ public static class PerfektDamenTo
                 sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(c),
                 playlist_url = "submenu",
                 submenu = sub
             });

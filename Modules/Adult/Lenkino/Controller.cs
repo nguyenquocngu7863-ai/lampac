@@ -236,7 +236,7 @@ public class LenkinoController : BaseSisiController
             if (string.IsNullOrEmpty(detail))
                 return e.Fail("stream_links", refresh_proxy: true);
 
-            var qualitys = LenkinoTo.StreamLinks(detail);
+            var qualitys = await ResolveStreamLinks(page, detail);
             if (qualitys == null || qualitys.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);
 
@@ -264,6 +264,74 @@ public class LenkinoController : BaseSisiController
         return OnResult(cache);
     }
 
+    // Do 2026-12-15: link trong trang detail (mob.lenkino.love/video_file/...) tra 302
+    // placeholder lenembed.com/static/vid/ahl.mp4 (48288 byte). Trang embed
+    // lenembed.com/embed/<id>/ tra link that (video_url 480p -> 206 video/mp4).
+    async Task<Dictionary<string, string>> ResolveStreamLinks(string page, string detail)
+    {
+        var links = new Dictionary<string, string>();
+
+        string embedUrl = LenkinoTo.EmbedUrl(page);
+        if (embedUrl != null)
+        {
+            string embedHtml = await Fetch(embedUrl, span =>
+            {
+                string t = span.ToString();
+                return t.Contains("video_url") ? t : null;
+            });
+            if (!string.IsNullOrEmpty(embedHtml))
+            {
+                var emb = LenkinoTo.StreamLinks(embedHtml);
+                if (emb != null)
+                {
+                    foreach (var kv in emb)
+                    {
+                        if (!LenkinoTo.IsPlaceholder(kv.Value) && !LenkinoTo.IsEmbedHome(kv.Value) && !links.ContainsKey(kv.Key))
+                            links[kv.Key] = kv.Value;
+                    }
+                }
+            }
+        }
+
+        // Fallback: link trong detail, nhung xac minh khong bi 302 placeholder.
+        var det = LenkinoTo.StreamLinks(detail);
+        if (det != null)
+        {
+            foreach (var kv in det)
+            {
+                if (LenkinoTo.IsPlaceholder(kv.Value) || links.ContainsKey(kv.Key))
+                    continue;
+                string finalUrl = await ResolveRedirect(kv.Value);
+                if (finalUrl != null && !LenkinoTo.IsPlaceholder(finalUrl))
+                    links[kv.Key] = kv.Value;
+            }
+        }
+
+        if (links.Count > 0 && !links.ContainsKey("auto"))
+        {
+            foreach (string q in new[] { "1080p", "720p", "480p", "360p", "240p" })
+            {
+                if (links.TryGetValue(q, out string u)) { links["auto"] = u; break; }
+            }
+        }
+        return links;
+    }
+
+    // Theo redirect cua CDN de biet link that hay placeholder (ahl.mp4).
+    async Task<string> ResolveRedirect(string url)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.TryAddWithoutValidation("User-Agent", LenkinoTo.ChromeUA);
+            req.Headers.TryAddWithoutValidation("Referer", LenkinoTo.EmbedHost + "/");
+            req.Headers.TryAddWithoutValidation("Range", "bytes=0-0");
+            using var res = await httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+            return res.RequestMessage?.RequestUri?.ToString() ?? url;
+        }
+        catch { return null; }
+    }
+
     // Proxy MP4: token video_file chi song ngan, nen resolve lai ngay tai day
     // (khong dung cache StreamItem da cu) -> Redirect sang HostStreamProxy.
     [HttpGet]
@@ -283,7 +351,7 @@ public class LenkinoController : BaseSisiController
             return t.Contains("video_url") ? t : null;
         });
 
-        var links = LenkinoTo.StreamLinks(detail);
+        var links = await ResolveStreamLinks(page, detail);
         if (links == null || links.Count == 0)
             return OnError("stream_links");
 
@@ -299,14 +367,15 @@ public class LenkinoController : BaseSisiController
         if (string.IsNullOrEmpty(link))
             return OnError("stream_links");
 
-        var direct = httpHeaders(init, HeadersModel.Init(
+        // Do 2026-12-15: CDN lenembed chi tra video that (206, ~202MB) khi Referer
+        // dung la trang embed; thieu/sai referer -> placeholder ahl.mp4 (48288 byte).
+        string embedUrl = LenkinoTo.EmbedUrl(page);
+        var headers = httpHeaders(init, HeadersModel.Init(
             ("User-Agent", LenkinoTo.ChromeUA),
-            ("Referer", LenkinoTo.SiteHost + "/")
+            ("Referer", embedUrl ?? LenkinoTo.SiteHost + "/")
         ));
 
-        // Token da tuoi (resolve ngay tai day) -> 302 thang ra CDN la du.
-        // Khong di qua /proxy: CDN tra 206 + Accept-Ranges, Chrome tai truc tiep duoc.
-        return Redirect(link);
+        return Redirect(HostStreamProxy(link, headers, force_streamproxy: true));
     }
 
     [HttpGet]

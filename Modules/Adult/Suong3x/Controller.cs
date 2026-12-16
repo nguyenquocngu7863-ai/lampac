@@ -238,9 +238,11 @@ public class Suong3xController : BaseSisiController
     #endregion
 
     #region PLAYER
+    // Do 2026-12-15: phimsexsuong3x.net 301 -> phimsexmoi3xs.net
     static bool IsDetailUrl(string uri)
         => !string.IsNullOrWhiteSpace(uri)
-            && uri.Contains("phimsexsuong3x.net/", StringComparison.OrdinalIgnoreCase);
+            && (uri.Contains("phimsexmoi3xs.net/", StringComparison.OrdinalIgnoreCase)
+                || uri.Contains("phimsexsuong3x.net/", StringComparison.OrdinalIgnoreCase));
 
     // detail -> meta embedURL -> trang embed (kèm Referer) -> "file":"...m3u8"
     async Task<string> M3u8Async(string uri)

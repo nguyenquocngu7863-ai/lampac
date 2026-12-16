@@ -214,12 +214,29 @@ public static class PhimSexViTo
         return end > i ? html.Substring(i, end - i) : html.Substring(i);
     }
 
+    public static string CatLabel(string c, List<(string name, string path)> nav)
+    {
+        if (string.IsNullOrWhiteSpace(c) || nav == null || nav.Count == 0)
+            return "Tất cả";
+        string raw = c.Trim();
+        if (raw.Length == 0)
+            return "Tất cả";
+        string rawNoSlash = raw.Trim('/');
+        foreach (var x in nav)
+        {
+            if (string.Equals(x.path.Trim('/'), rawNoSlash, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        }
+        return "Tất cả";
+    }
+
     // Cong thuc menu 9g — 2 tang, KHONG muc root nao thieu submenu:    //   1. Tim kiem — search_on (duoc phep o root)
     //   2. Sap xep — submenu (chi "Moi nhat", site khong co sort khac)
     //   3. The loai — submenu tu trang chu
     public static List<MenuItem> Menu(
         string host,
-        List<(string name, string path)> nav = null)
+        List<(string name, string path)> nav = null,
+        string c = null)
     {
         var menu = new List<MenuItem>()
         {
@@ -245,7 +262,7 @@ public static class PhimSexViTo
         {
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(c, nav),
                 playlist_url = "submenu",
                 submenu = nav.Select(x =>
                     new MenuItem(x.name,

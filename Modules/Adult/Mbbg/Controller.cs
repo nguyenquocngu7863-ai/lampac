@@ -65,40 +65,47 @@ public class MbbgController : BaseSisiController
         // The/thu muc rong (site tra trang khong co card) -> app cuon vao la
         // 503 "playlists". Tra list rong + menu de app hien "khong co video".
         if (cache.IsSuccess && (cache.Value == null || cache.Value.Count == 0))
-            return Json(new { list = new object[0], menu = await MenuAsync(), total_pages = 0 });
+            return Json(new { list = new object[0], menu = await MenuAsync(c), total_pages = 0 });
 
-        return PlaylistResult(cache, await MenuAsync());
+        return PlaylistResult(cache, await MenuAsync(c));
     }
 
     // App CACHE response DAU CA PHIEN -> phai tra menu day du ngay lan dau.
     static readonly SemaphoreSlim menuLock = new(1, 1);
     const int MenuFetchBudget = 8_000;
 
-    async Task<List<MenuItem>> MenuAsync()
+    public sealed class Tax
     {
-        string memKey = ipkey("mbbg:menu");
+        public List<MbbgTo.TaxItem> genres { get; set; }
+        public List<MbbgTo.TaxItem> tags { get; set; }
+    }
 
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit)
-            && hit != null && hit.Count > 0)
-            return hit;
+    async Task<List<MenuItem>> MenuAsync(string c = null)
+    {
+        string memKey = ipkey("mbbg:taxonomy");
+
+        if (hybridCache.TryGetValue(memKey, out Tax tax) && tax?.genres != null)
+            return MbbgTo.Menu(host, ToPairs(tax.genres), ToPairs(tax.tags), c);
 
         string hostLocal = host;
 
         if (!await menuLock.WaitAsync(3000))
-            return Fallback(hostLocal);
+            return Fallback(hostLocal, c);
 
         try
         {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2)
-                && hit2 != null && hit2.Count > 0)
-                return hit2;
+            if (hybridCache.TryGetValue(memKey, out tax) && tax?.genres != null)
+                return MbbgTo.Menu(hostLocal, ToPairs(tax.genres), ToPairs(tax.tags), c);
 
-            var build = BuildMenuAsync(hostLocal, memKey);
+            var build = BuildTaxAsync(hostLocal, memKey);
 
             if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return Fallback(hostLocal);
+                return Fallback(hostLocal, c);
 
-            return await build;
+            var t = await build;
+            if (t == null)
+                return Fallback(hostLocal, c);
+            return MbbgTo.Menu(hostLocal, ToPairs(t.genres), ToPairs(t.tags), c);
         }
         finally
         {
@@ -106,10 +113,13 @@ public class MbbgController : BaseSisiController
         }
     }
 
-    List<MenuItem> Fallback(string hostLocal)
-        => MbbgTo.Menu(hostLocal, MbbgTo.FallbackGenres, MbbgTo.FallbackTags);
+    static List<(string name, string path)> ToPairs(List<MbbgTo.TaxItem> list)
+        => list?.Select(x => (x.name, x.path)).ToList() ?? new List<(string, string)>();
 
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+    List<MenuItem> Fallback(string hostLocal, string c)
+        => MbbgTo.Menu(hostLocal, MbbgTo.FallbackGenres, MbbgTo.FallbackTags, c);
+
+    async Task<Tax> BuildTaxAsync(string hostLocal, string memKey)
     {
         var genres = MbbgTo.FallbackGenres;
         var tags = MbbgTo.FallbackTags;
@@ -130,9 +140,13 @@ public class MbbgController : BaseSisiController
         }
         catch { }
 
-        var menu = MbbgTo.Menu(hostLocal, genres, tags);
-        hybridCache.Set(memKey, menu, cacheTime(720), true);
-        return menu;
+        var tax = new Tax
+        {
+            genres = genres.Select(x => new MbbgTo.TaxItem { name = x.name, path = x.path }).ToList(),
+            tags = tags.Select(x => new MbbgTo.TaxItem { name = x.name, path = x.path }).ToList()
+        };
+        hybridCache.Set(memKey, tax, cacheTime(720), true);
+        return tax;
     }
 
     async Task<string> GetPageAsync(string url)
