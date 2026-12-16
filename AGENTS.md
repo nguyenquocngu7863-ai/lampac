@@ -33,3 +33,8 @@ Lampac NextGen (ASP.NET Core, net10.0): module Adult cho Lampa. Trả lời ti�
 - Chi tiết command, lịch sử quyết định, ghi chú vision: `docs/agent-notes.md`.
 - Hướng dẫn viết module: `MODULE-GUIDE.md`.
 - Danh sách skill: harness tự nạp, không cần liệt kê ở đây.
+
+## Git
+
+- Xong việc (code / fix / khảo sát có thay đổi): ghi 1 dòng vào `todo.md` (bảng Log tiến độ) rồi **commit + push** nhánh đang làm lên remote `github` (`git push github <branch>`). Push sai vẫn revert lại được — không nhất thiết chờ user dặn.
+- Chỉ stage phần mình vừa làm (+ `todo.md`); không `git add -A` để khỏi ôm thay đổi dở dang của session khác.
