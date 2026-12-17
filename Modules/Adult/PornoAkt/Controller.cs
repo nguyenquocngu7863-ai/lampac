@@ -120,7 +120,7 @@ public class PornoAktController : BaseSisiController
         c = PornoAktTo.ClampC(c);
         bool isSearch = !string.IsNullOrWhiteSpace(search);
 
-        var menuTask = MenuAsync(search);
+        var menuTask = MenuAsync(search, c);
 
     rhubFallback:
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
@@ -161,27 +161,26 @@ public class PornoAktController : BaseSisiController
         return Json(await MenuAsync(null));
     }
 
-    async Task<List<MenuItem>> MenuAsync(string search)
+    async Task<List<MenuItem>> MenuAsync(string search, string c = null)
     {
         var res = PornoAktTo.MenuHead(host, search);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(MenuBase(search, c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    // Khong cache MenuItem tinh: dung lai theo `c` moi request.
+    List<MenuItem> MenuBase(string search, string c)
     {
         if (!string.IsNullOrWhiteSpace(search))
-            return Task.FromResult(new List<MenuItem>());
+            return new List<MenuItem>();
 
-        if (MenuBase != null)
-            return Task.FromResult(MenuBase);
+        if (pornoaktCategories == null || pornoaktCategories.Count == 0)
+            pornoaktCategories = new List<(string name, string slug)>(PornoAktTo.CatsFallback);
 
-        var categories = new List<(string name, string slug)>(PornoAktTo.CatsFallback);
-        MenuBase = PornoAktTo.Menu(host, categories);
-        return Task.FromResult(MenuBase);
+        return PornoAktTo.Menu(host, pornoaktCategories, c);
     }
+
+    static List<(string name, string slug)> pornoaktCategories = null;
 
     [HttpGet, Staticache(manually: true)]
     [Route("pornoakt/vidosik")]
@@ -282,7 +281,7 @@ public class PornoAktController : BaseSisiController
             goto rhubFallback;
         if (!cache.IsSuccess)
             return EmptyRel();
-        return PlaylistResult(cache, await MenuAsync(null), total_pages: 1);
+        return PlaylistResult(cache, await MenuAsync(null, null), total_pages: 1);
     }
 
     ActionResult EmptyRel()
