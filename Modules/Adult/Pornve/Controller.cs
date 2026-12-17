@@ -181,24 +181,23 @@ public class PornveController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = PornveTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(MenuBase(search, c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    // Khong cache MenuItem tinh: dung lai theo `c` moi request.
+    List<MenuItem> MenuBase(string search, string c)
     {
         if (!string.IsNullOrWhiteSpace(search))
-            return Task.FromResult(new List<MenuItem>());
+            return new List<MenuItem>();
 
-        if (MenuBase != null)
-            return Task.FromResult(MenuBase);
+        if (pornveCategories == null || pornveCategories.Count == 0)
+            pornveCategories = new List<(string name, string slug)>(PornveTo.CatsFallback);
 
-        var categories = new List<(string name, string slug)>(PornveTo.CatsFallback);
-        MenuBase = PornveTo.Menu(host, categories);
-        return Task.FromResult(MenuBase);
+        return PornveTo.Menu(host, pornveCategories, c);
     }
+
+    static List<(string name, string slug)> pornveCategories = null;
 
     [HttpGet, Staticache(manually: true)]
     [Route("pornve/vidosik")]
