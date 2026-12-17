@@ -18,7 +18,6 @@ namespace Porn4Days;
 public class Porn4DaysController : BaseSisiController
 {
     static readonly HttpClient httpClient = FriendlyHttp.CreateHttpClient();
-    static readonly SemaphoreSlim menuLock = new(1, 1);
 
     public Porn4DaysController() : base(ModInit.conf)
     {
@@ -176,36 +175,26 @@ public class Porn4DaysController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = Porn4DaysTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(MenuBase(search, c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    async Task<List<MenuItem>> MenuBaseAsync(string search)
+    // Khong cache: MenuBase chi dung 2 bang tinh (fallback), dung lai theo `c` moi request.
+    List<MenuItem> MenuBase(string search, string c)
     {
         if (!string.IsNullOrWhiteSpace(search))
             return new List<MenuItem>();
 
-        if (MenuBase != null)
-            return MenuBase;
+        if (porn4daysCategories == null || porn4daysCategories.Count == 0)
+            porn4daysCategories = new List<(string name, string slug)>(Porn4DaysTo.CatsFallback);
+        if (porn4daysStudios == null || porn4daysStudios.Count == 0)
+            porn4daysStudios = new List<(string name, string slug)>(Porn4DaysTo.StudiosFallback);
 
-        if (!await menuLock.WaitAsync(3000))
-            return MenuBase ?? new List<MenuItem>();
-
-        try
-        {
-            var categories = new List<(string name, string slug)>(Porn4DaysTo.CatsFallback);
-            var studios = new List<(string name, string slug)>(Porn4DaysTo.StudiosFallback);
-            MenuBase = Porn4DaysTo.Menu(host, search, categories, studios);
-        }
-        finally
-        {
-            menuLock.Release();
-        }
-
-        return MenuBase ?? new List<MenuItem>();
+        return Porn4DaysTo.Menu(host, search, porn4daysCategories, porn4daysStudios, c);
     }
+
+    static List<(string name, string slug)> porn4daysCategories = null;
+    static List<(string name, string slug)> porn4daysStudios = null;
 
     [HttpGet, Staticache(manually: true)]
     [Route("porn4days/vidosik")]

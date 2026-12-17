@@ -176,25 +176,23 @@ public class PornkController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = PornkTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(MenuBase(search, c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    // Khong cache MenuItem tinh: dung lai theo `c` moi request (danh muc la bang tinh).
+    List<MenuItem> MenuBase(string search, string c)
     {
         if (!string.IsNullOrWhiteSpace(search))
-            return Task.FromResult(new List<MenuItem>());
+            return new List<MenuItem>();
 
-        if (MenuBase != null)
-            return Task.FromResult(MenuBase);
+        if (pornkCategories == null || pornkCategories.Count == 0)
+            pornkCategories = new List<(string name, string slug)>(PornkTo.CatsFallback);
 
-        // Danh sach the loai tinh tieng Viet (on dinh, khong phu thuoc /categories/).
-        var categories = new List<(string name, string slug)>(PornkTo.CatsFallback);
-        MenuBase = PornkTo.Menu(host, categories);
-        return Task.FromResult(MenuBase);
+        return PornkTo.Menu(host, pornkCategories, c);
     }
+
+    static List<(string name, string slug)> pornkCategories = null;
 
     [HttpGet, Staticache(manually: true)]
     [Route("pornk/vidosik")]

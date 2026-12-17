@@ -326,9 +326,25 @@ public static class Porn4DaysTo
         return res;
     }
 
+    // Tra ten hien thi tu danh sach (slug -> name), khong goi HTTP them.
+    static string LabelOf(List<(string name, string slug)> list, string c)
+    {
+        if (list == null || list.Count == 0)
+            return null;
+        c = ClampC(c);
+        if (string.IsNullOrEmpty(c))
+            return null;
+        foreach (var x in list)
+        {
+            if (string.Equals(x.slug, c, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        }
+        return null;
+    }
+
     public static List<MenuItem> Menu(string host, string search,
         List<(string name, string slug)> categories,
-        List<(string name, string slug)> studios)
+        List<(string name, string slug)> studios, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/porn4days";
@@ -337,6 +353,10 @@ public static class Porn4DaysTo
         if (!string.IsNullOrWhiteSpace(search))
             return menu;
 
+        // The loai / Hang phim dung chung query ?c= nen tra the loai truoc.
+        string catSel = LabelOf(categories, c);
+        string studioSel = LabelOf(studios, c);
+
         if (categories != null && categories.Count > 0)
         {
             var sub = new List<MenuItem>(categories.Count);
@@ -344,7 +364,7 @@ public static class Porn4DaysTo
                 sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (catSel ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });
@@ -357,7 +377,7 @@ public static class Porn4DaysTo
                 sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Hãng phim",
+                title = "Hãng phim: " + (studioSel ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });

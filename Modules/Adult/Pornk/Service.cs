@@ -455,7 +455,20 @@ public static class PornkTo
         return res;
     }
 
-    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories)
+    // Tra ten hien thi tu danh sach slug, khong goi HTTP them.
+    static string LabelOf(List<(string name, string slug)> list, string c)
+    {
+        if (list == null || list.Count == 0 || string.IsNullOrEmpty(c))
+            return CatTitle(c);
+        foreach (var x in list)
+        {
+            if (string.Equals(x.slug, c, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        }
+        return CatTitle(c);
+    }
+
+    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/pornk";
@@ -466,9 +479,10 @@ public static class PornkTo
             var sub = new List<MenuItem>(categories.Count);
             foreach (var x in categories)
                 sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
+            string sel = string.IsNullOrEmpty(ClampC(c)) ? null : LabelOf(categories, ClampC(c));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (sel ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });

@@ -37,8 +37,9 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf = ModuleInvoke.Init("Pornk", new SisiSettings("Pornk", "https://ps.pornk.top")
         {
             displayindex = 55,
-            // get_file redirect sang mp4 tren CDN (480p/720p), khong can Referer -> khong proxy.
-            streamproxy = false
+            // get_file 302 -> CDN nội bộ 302 tiếp (awmcdn tạo Location mới theo edge) nên Chrome
+            // tự follow tới location của node khác -> MEDIA_ELEMENT_ERROR. Proxy bóc chuỗi redirect.
+            streamproxy = true
         });
     }
 }

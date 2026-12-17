@@ -37,8 +37,9 @@ public class ModInit : IModuleLoaded, IModuleSisi
         conf = ModuleInvoke.Init("Porno365", new SisiSettings("Porno365", "https://porno365x.blue")
         {
             displayindex = 56,
-            // file mp4 tren CDN tra 200 truc tiep, khong can Referer -> khong proxy.
-            streamproxy = false
+            // CDN cdnv365 tra 301 (doi host) nen Chrome MEDIA_ELEMENT_ERROR khi doc truc tiep.
+            // Proxy bóc chuỗi redirect roi tra 200/206.
+            streamproxy = true
         });
     }
 }
