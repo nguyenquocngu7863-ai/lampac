@@ -1225,4 +1225,4 @@ Mạng di động yếu (~0.2–3 MB/s) nên lần đầu dừng; user tải ở
 - **init.conf runtime**: bật `CDNvideohub:true`, `Gencit:true`, `Videoseed:true` (bak `init.conf.bak-enable-*`) để user test. Kinobase manifest true. Videoseed cần thêm `"token": "<site token>"` mới ra list (hiện 503 empty). Gencit 503 `api:playlist` = dữ liệu site rỗng cho kp test.
 - **Quick test**: `curl -s 'http://127.0.0.1:9118/lite/cdnvideohub?title=Matrix&kinopoisk_id=301'` → 200 MovieTpl; `.../video.m3u8?vkId=...&kinopoisk_id=301` → 302 /proxy/.
 - **Quy trình Core**: sửa Core → copy source vào rootfs `.../ubuntu/rootfs/root/lampac-clean` → build trong tmux (pane mới) → cp `Core/bin/Release/net10.0/Core.dll` → `~/lampac-run/Core.dll` (bak) → `termux-lampac-cli.sh nrestart`.
-- **Còn treo**: commit + push phần 2026-12-17 (chỉ stage các file trên + todo.md; KHÔNG stage cf.ts/run.ts/nhap.cs/draft-shiki-test.cs).
+- **Đã commit + push** `56d94bbb` → `github/arena/01a0673e-lampac` (15 file: Core/ProxyAPI, OnlineRUS ×4, TorrServer, AGENTS.md, todo.md). Không stage `cf.ts`/`run.ts`/`nhap.cs`/`draft-shiki-test.cs` (vẫn untracked).
