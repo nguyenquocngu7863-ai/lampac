@@ -38,3 +38,13 @@ Lampac NextGen (ASP.NET Core, net10.0): module Adult cho Lampa. Trả lời ti�
 
 - Xong việc (code / fix / khảo sát có thay đổi): ghi 1 dòng vào `todo.md` (bảng Log tiến độ) rồi **commit + push** nhánh đang làm lên remote `github` (`git push github <branch>`). Push sai vẫn revert lại được — không nhất thiết chờ user dặn.
 - Chỉ stage phần mình vừa làm (+ `todo.md`); không `git add -A` để khỏi ôm thay đổi dở dang của session khác.
+
+## Build Core/Shared
+
+- **Phải chạy trong tmux** (pane mới), không chạy trực tiếp từ tool bash của maki — maki nằm trong proot nên
+  `proot-distro login ubuntu` bị chặn (nested proot), gọi thẳng proot cũng chết. Ví dụ:
+  `tmux new-window -t main -n build-core 'bash -lc "cd ~/lampac-clean && proot-distro login ubuntu -- bash -lc \"cd ~/lampac-clean && dotnet build Core/Core.csproj -c Release --nologo 2>&1 | tail -20; echo EXIT=\\\$?\"; sleep 30"'`
+  → chờ ~30s → `tmux capture-pane -t main:build-core -p | grep -v '^$' | tail`. Sau đó thay
+  `~/lampac-run/Core.dll` (backup bản cũ) rồi `termux-lampac-cli.sh nrestart`.
+- Source proot build lấy ở rootfs: `.../ubuntu/rootfs/root/lampac-clean` — sửa Core/Shared xong phải copy
+  phần đã sửa (Core/Shared + Directory.Packages.props) vào đó trước khi build.

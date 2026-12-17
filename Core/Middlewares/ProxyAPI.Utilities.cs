@@ -11,6 +11,7 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
@@ -42,7 +43,9 @@ public partial class ProxyAPI
         "accept-ranges",
         "content-range",
         "content-length",
-        "content-type"
+        "content-type",
+        "etag",
+        "last-modified"
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     static async Task InvokeProxyApiCreateHttpRequestHandlers(EventProxyApiCreateHttpRequest eventArgs)
@@ -59,9 +62,11 @@ public partial class ProxyAPI
 
         var requestMethod = HttpMethods.IsGet(request.Method)
             ? HttpMethod.Get
-            : HttpMethods.IsPost(request.Method)
-                ? HttpMethod.Post
-                : new HttpMethod(request.Method);
+            : HttpMethods.IsHead(request.Method)
+                ? HttpMethod.Head
+                : HttpMethods.IsPost(request.Method)
+                    ? HttpMethod.Post
+                    : new HttpMethod(request.Method);
 
         var requestMessage = new HttpRequestMessage();
 
@@ -73,6 +78,7 @@ public partial class ProxyAPI
 
         #region Headers
         request.Headers.TryGetValue("range", out StringValues range);
+        request.Headers.TryGetValue("if-range", out StringValues ifRange);
 
         if (headers == null || headers.Count == 0)
         {
@@ -81,6 +87,8 @@ public partial class ProxyAPI
 
             if (range.Count > 0)
                 requestMessage.Headers.TryAddWithoutValidation("range", range.ToArray());
+            if (ifRange.Count > 0)
+                requestMessage.Headers.TryAddWithoutValidation("if-range", ifRange.ToArray());
         }
         else
         {
@@ -100,6 +108,8 @@ public partial class ProxyAPI
 
                 if (range.Count > 0)
                     requestMessage.Headers.TryAddWithoutValidation("range", range.ToArray());
+                if (ifRange.Count > 0)
+                    requestMessage.Headers.TryAddWithoutValidation("if-range", ifRange.ToArray());
             }
             else
             {
@@ -130,6 +140,8 @@ public partial class ProxyAPI
 
                 if (range.Count > 0)
                     requestMessage.Headers.TryAddWithoutValidation("range", range.ToArray());
+                if (ifRange.Count > 0)
+                    requestMessage.Headers.TryAddWithoutValidation("if-range", ifRange.ToArray());
             }
         }
         #endregion
@@ -185,6 +197,12 @@ public partial class ProxyAPI
 
         UpdateHeaders(responseMessage.Headers);
         UpdateHeaders(responseMessage.Content?.Headers);
+
+        if (responseMessage.StatusCode == HttpStatusCode.PartialContent && !response.Headers.ContainsKey("accept-ranges"))
+            response.Headers["accept-ranges"] = "bytes";
+
+        if (HttpMethods.IsHead(context.Request.Method))
+            return;
 
         await using (var responseStream = await responseMessage.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
         {
@@ -284,6 +302,7 @@ public partial class ProxyAPI
                 try
                 {
                     if (uriKeyFileCache != null &&
+                        responseMessage.StatusCode == HttpStatusCode.OK &&
                         responseMessage.Content.Headers.ContentLength.HasValue &&
                         CoreInit.conf.serverproxy.maxlength_ts >= responseMessage.Content.Headers.ContentLength)
                     {
