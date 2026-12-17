@@ -165,24 +165,23 @@ public class PornoboltController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = PornoboltTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(MenuBase(search, c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    // Khong cache MenuItem tinh: dung lai theo `c` moi request.
+    List<MenuItem> MenuBase(string search, string c)
     {
         if (!string.IsNullOrWhiteSpace(search))
-            return Task.FromResult(new List<MenuItem>());
+            return new List<MenuItem>();
 
-        if (MenuBase != null)
-            return Task.FromResult(MenuBase);
+        if (pornoboltCategories == null || pornoboltCategories.Count == 0)
+            pornoboltCategories = new List<(string name, string slug)>(PornoboltTo.CatsFallback);
 
-        var categories = new List<(string name, string slug)>(PornoboltTo.CatsFallback);
-        MenuBase = PornoboltTo.Menu(host, categories);
-        return Task.FromResult(MenuBase);
+        return PornoboltTo.Menu(host, pornoboltCategories, c);
     }
+
+    static List<(string name, string slug)> pornoboltCategories = null;
 
     [HttpGet, Staticache(manually: true)]
     [Route("pornobolt/vidosik")]
