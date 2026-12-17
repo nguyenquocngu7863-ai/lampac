@@ -793,7 +793,7 @@ Quy tắc:
 - [x] PornoAkt — `Thể loại` (đo 2026-12-17: home 24 tp 247; `Thể loại: Tất cả|BDSM` (`?c=bdsm` 24 item tp 6), `?c=masturbation` 0 item 200; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; site không có sort → không thêm dòng sort; `splay` rs=4 t=7.2 err=null; `check.sh` 0 error)
 - [x] Pornobolt — `Thể loại` (đo 2026-12-17: home 42 tp 801; `Thể loại: Tất cả|Hậu môn` (`?c=anal` 42 item tp 127), `?c=lesbi` 0 item 200; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=2.1 err=null; `check.sh` 0 error)
 - [x] Pornobriz — `Thể loại` (đo 2026-12-17: home 42 tp 343; `Thể loại: Tất cả|Quan hệ hậu môn (anal)|Khẩu giao (blowjob)` tp 71/222; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=5.9 err=null; `check.sh` 0 error)
-- [ ] Pornokaef
+- [x] Pornokaef — `Thể loại` (đo 2026-12-17: home 48 tp 303; `Thể loại: Tất cả|Nga (russkie) tp 79|Hậu môn (anal) tp 58`; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=5.3 err=null; `check.sh` 0 error)
 - [ ] Pornve
 - [ ] PubJav
 - [ ] RusPornoNet
