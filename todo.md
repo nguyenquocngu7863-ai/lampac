@@ -789,7 +789,7 @@ Quy tắc:
 - [x] Porn4Days — `Thể loại`, `Hãng phim` (đo 2026-12-17: home 24 tp 3329; `Thể loại: Tất cả|Anal` tp 471, `Hãng phim: Tất cả|Brazzers` tp 121; `Menu(..., c)` + `LabelOf`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=10 err=null; `check.sh` 0 error)
 - [x] Pornk — `Thể loại` (đo 2026-12-17: home 24 tp 2; `Thể loại: Tất cả|Đồng tính nữ (lesbi)|Hậu môn (anal)`; `Menu(..., c)` + `LabelOf`, bỏ cache tĩnh `MenuBase`; **fix player**: `get_file` 302 → CDN 302 tiếp nên Chrome `MEDIA_ELEMENT_ERROR` → bật `streamproxy = true`, `splay` rs=4 t=5.2 err=null; `check.sh` 0 error)
 - [x] Porno365 — `Thể loại` (đo 2026-12-17: home 48 tp 2; `Thể loại: Tất cả|Đồng tính nữ` (`?c=lesbiyanki` 12 item), slug sai `anal` → 0 item 200; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; **fix player**: CDN cdnv365 trả 301 → bật `streamproxy = true`, proxy chain 302→302→206 video/mp4 OK; `check.sh` 0 error. LƯU Ý: splay báo FAIL do CDN chỉ ~26 KB/s (mạng nền 174 KB/s) → hết budget 150 s, không phải lỗi code)
-- [ ] Porno666
+- [x] Porno666 — `Thể loại` (đo 2026-12-17: home 24 tp 510; `Thể loại: Tất cả|BDSM` (`?c=bdsm` 24 item tp 8), `?c=anal` 0 item 200; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=6.4 err=null; `check.sh` 0 error)
 - [ ] PornoAkt
 - [ ] Pornobolt
 - [ ] Pornobriz

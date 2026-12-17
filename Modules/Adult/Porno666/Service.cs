@@ -423,7 +423,7 @@ public static class Porno666To
         return res;
     }
 
-    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories)
+    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/porno666";
@@ -434,9 +434,10 @@ public static class Porno666To
             var sub = new List<MenuItem>(categories.Count);
             foreach (var x in categories)
                 sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
+            string sel = string.IsNullOrEmpty(ClampC(c)) ? null : CatTitle(ClampC(c));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (sel ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });
