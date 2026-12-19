@@ -37,7 +37,7 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     void updateConf()
     {
-        conf = ModuleInvoke.Init("XNhau", new SisiSettings("XNhau", "https://xnhau.nz")
+        conf = ModuleInvoke.Init("XNhau", new SisiSettings("XNhau", "https://xnhauvn.com")
         {
             displayindex = 10,
             streamproxy = true,
@@ -45,14 +45,14 @@ public class ModInit : IModuleLoaded, IModuleSisi
             rch_access = "apk",
             stream_access = "apk",
             headers_stream = HeadersModel.Init(
-                ("referer", "https://xnhau.nz/")
+                ("referer", "https://xnhauvn.com/")
             ).ToDictionary(),
             headers_image = HeadersModel.Init(
-                ("referer", "https://xnhau.nz/")
+                ("referer", "https://xnhauvn.com/")
             ).ToDictionary()
         });
 
-        XNhauTo.SiteHost = conf.host?.TrimEnd('/') ?? "https://xnhau.nz";
+        XNhauTo.SiteHost = conf.host?.TrimEnd('/') ?? "https://xnhauvn.com";
         _ = XNhauHostResolver.ResolveAsync(XNhauTo.SiteHost, msg => System.Console.WriteLine(msg));
     }
 }
