@@ -1,4 +1,4 @@
-enable: true
+enable: false # đã port sang module Modules/Adult/XxxPerevod (2026-12-20)
 displayindex: 230
 displayname: XXXperevod
 rch_access: apk,cors

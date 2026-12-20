@@ -47,6 +47,7 @@ JopaOnline, Lenkino, Lenporno, NoodleMagazine, Porn4Days ✅ PASS 2026-12-04 →
 
 | # | module | host | kiểu | trạng thái |
 |---|---|---|---|---|
+| 2026-12-20 | **XXXperevod (mới)** | `Modules/Adult/XxxPerevod` (NextHUB xxxperevod.yaml → enable:false) | KVS `c.xxxperevod.icu`: home 36 tp 9, c=anal 24, search=test 24, sort video_viewed thật (rating/duration no-op → bỏ); vidosik 3 quality (720/480/360) 302 → `/proxy` 206 video/mp4 streamproxy; genres Thẻ + Liên quan 12; popup.sh PASS; splay rs=4 t=8.4 err=null; check.sh 0 error |
 | 2026-12-20 | **Ebun (mới)** | `Modules/Adult/Ebun` (NextHUB ebun.yaml → enable:false) | home 30 tp=1 (load-more AJAX, không có trang 2), c=bryunetki 30, search=anal 4; stream embed 666-emded.com → 720p/360p/auto qua `/proxy` (Referer embed); genres 2 nhóm/6 chip, rel 9; popup.sh PASS; splay rs=4 t=7.3 err=null; check.sh 0 error |
 | 2026-12-20 | **24Video (mới)** | `Modules/Adult/V24Video` (NextHUB 24video.yaml → enable:false) | HTML server-side `hub.24videos.space`, 24 card/trang, tp 1283; `?c=analnoye` 228 tp, `?search=milf` 5 tp, `?pg=2` ok; vidosik 6 quality (240p..1080p + auto) qua `/proxy` (`streamproxy=true`); genres Thể loại 2 + Liên quan 8, rel tp=1, uri lạ rỗng; popup.sh PASS; splay rs=4 t=4.5 err=null; `check.sh` 0 error; menu VN hết Cyrillic |
 | 1 | `Cam4` | cam4.com (live) | HLS | ✅ PASS — giữ `false` (app phát được, không redirect) |
@@ -223,6 +224,7 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
 
 - [x] `ebun` — XONG 2026-12-20: `Modules/Adult/Ebun` (NextHUB ebun.yaml `enable:false`), home 30 card tp=1 (site load-more AJAX, không có URL pg2), `c=bryunetki` 30, `search=anal` 4; vidosik embed `666-emded.com` → 720p/360p/auto qua `/proxy` (`streamproxy=true` + `headers_stream` Referer `666-emded.com`); genres Thể loại 5 + Liên quan 9; `popup.sh` PASS; `splay` rs=4 t=7.3 err=null; menu VN
 - [ ] `sexporno`, `sosushka`, `porndig` (iframe → cần resolve embed)
+- [x] `xxxperevod` — XONG 2026-12-20: `Modules/Adult/XxxPerevod` (NextHUB xxxperevod.yaml `enable:false`), home 36/`tp=9`, `?pg=2` 24, `?c=anal` 24 (`tp=1`), `?c=anal&pg=2` 24, `?search=test` 24, `?sort=video_viewed` 36 (chỉ sort này khác thật; rating/duration là no-op → bỏ); vidosik 720p/480p/360p/auto (302 → remote_control.php) qua `/proxy` 206 video/mp4; `popup.sh` PASS (Thẻ 1 + Liên quan 12); `splay` rs=4 t=8.4 err=null
 - [ ] `ebasos`, `pornone`, `sex-studentki`, `trahkino`, `rusporno`
 
 ### Phase 3 — Nhóm B cần browser (waitForResponse/patternFile/eval)
