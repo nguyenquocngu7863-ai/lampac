@@ -200,7 +200,7 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
         `popup.sh` PASS · `splay` giải mã được (`rs=4`, `t=7.1s`, `d=932`). Bug đã sửa:
         sort phải dùng `/{sort}/all_time/{pg}/` (dạng `/{sort}/{pg}/` ra bộ lọc khác, `tp` sai);
         `video_url` + `video_alt_url` 302 → `streamproxy=true`.
-- [x] Batch 6: `watchporn` ✅ 2026-12-07 (`Modules/Adult/Watchporn`, commit ngay sau) · `24video` ✅ 2026-12-20 (`Modules/Adult/V24Video`) · còn `xozilla`, `xxxperevod`
+- [x] Batch 6: `watchporn` ✅ 2026-12-07 (`Modules/Adult/Watchporn`, commit ngay sau) · `24video` ✅ 2026-12-20 (`Modules/Adult/V24Video`) · `xxxperevod` ✅ 2026-12-20 (`Modules/Adult/XxxPerevod`) · còn `xozilla`
 - [x] **YouJizz** (`www.youjizz.com`) — xong 2026-12-10: home 24/`tp=193828` · pg2 24 (0 trùng) ·
       `c=categories/japanese` 24/`tp=6` (pg2 24) · `c=tags/ai generated` 24/`tp=67` ·
       `search=milf` 24/`tp=417` · `sort=most-popular` 24/`tp=2000` (7 sort path home: newest-clips,
