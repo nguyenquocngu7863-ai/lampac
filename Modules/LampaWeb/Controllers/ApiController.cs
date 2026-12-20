@@ -869,6 +869,9 @@ public class ApiController : BaseController
             if (ModInit.conf.initPlugins.aioeppick)
                 plugins.Add(new("{localhost}/aioeppick.js", 1, "AIOEpPick — chọn nguồn AIOStreams", "lampac"));
 
+            if (ModInit.conf.initPlugins.aioeppick2)
+                plugins.Add(new("{localhost}/aioeppick2.js", 1, "AIOEpPick2 — chọn nguồn AIOStreams 2", "lampac"));
+
             if (ModInit.conf.initPlugins.javdbeppick)
                 plugins.Add(new("{localhost}/javdbeppick.js", 1, "JavdbEpPick — chọn nguồn torrent JavDB", "lampac"));
 
@@ -1806,6 +1809,15 @@ public class ApiController : BaseController
     {
         SetHeadersNoCache();
         string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/aioeppick.js", "aioeppick.js");
+        return ContentTo(plugin, "application/javascript; charset=utf-8");
+    }
+
+    [HttpGet, AllowAnonymous]
+    [Route("aioeppick2.js")]
+    public ActionResult AioEpPick2()
+    {
+        SetHeadersNoCache();
+        string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/aioeppick2.js", "aioeppick2.js");
         return ContentTo(plugin, "application/javascript; charset=utf-8");
     }
 

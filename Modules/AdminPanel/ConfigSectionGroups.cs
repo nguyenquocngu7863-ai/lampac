@@ -58,7 +58,7 @@ public static class ConfigSectionGroups
         new("src-eng", "Nguồn · Tiếng Anh (Modules/OnlineENG)", "Embed/Stremio tiếng Anh. Phần lớn chạy bằng embed; cần disableEng: false để hiện trong Lampa.",
             new[]
             {
-                "AIOStreams", "Autoembed", "Hydraflix", "MovPI", "Playembed", "Rgshows",
+                "AIOStreams", "AIOStreams2", "Autoembed", "Hydraflix", "MovPI", "Playembed", "Rgshows",
                 "Smashystream", "Sootio", "Twoembed", "VaPlayer", "VidCore", "VidLink", "Videasy",
                 "VidNest", "Vidrock", "Vidsrc", "VixSrc", "WebStreamr"
             }),
