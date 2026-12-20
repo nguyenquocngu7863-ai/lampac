@@ -304,6 +304,38 @@
         });
     }
 
+    function audioHint(src) {
+        var hint = {};
+
+        function fromUrl(key) {
+            var m = (src || '').match(new RegExp('[?&]' + key + '=([^&#]+)', 'i'));
+            return m ? decodeURIComponent(m[1]) : '';
+        }
+
+        ['original_language', 'lang'].some(function (k) {
+            var v = fromUrl(k);
+            if (v) { hint.lang = v; return true; }
+            return false;
+        });
+        ['tmdb_id', 'imdb_id', 'serial', 'stremio_id'].forEach(function (k) {
+            var v = fromUrl(k);
+            if (v) hint[k === 'stremio_id' ? 'stremio_id' : k] = v;
+        });
+
+        if (!hint.lang) {
+            try {
+                var activity = Lampa.Activity && Lampa.Activity.active ? Lampa.Activity.active() : null;
+                var movie = (activity && (activity.movie || activity.card)) || {};
+                if (movie.original_language) hint.lang = movie.original_language;
+                if (movie.id && !hint.tmdb_id) hint.tmdb_id = String(movie.id);
+                if (movie.imdb_id && !hint.imdb_id) hint.imdb_id = movie.imdb_id;
+                if (hint.serial == null) hint.serial = movie.name || movie.first_air_date ? '1' : '0';
+            } catch (e) {}
+        }
+
+        return hint;
+    }
+
     function handlePlayerStart(e) {
         var trioUhd = !isMkvSource(e.data) && isTrioUhdSource(e.data);
         if (isMkvSource(e.data) || trioUhd) {
@@ -328,7 +360,17 @@
                     var network = new Lampa.Reguest();
                     network.timeout(120000);
 
-                    network.native(account('{localhost}/gst/add?linkencode=' + encodeURIComponent(Lampa.Base64.encode(src))), function (response) {
+                    var addUrl = account('{localhost}/gst/add?linkencode=' + encodeURIComponent(Lampa.Base64.encode(src)));
+
+                    // One-shot audio: work for every module. Prefer hints that
+                    // the link itself carries; otherwise read the title from the
+                    // Lampa activity (movie object has original_language + TMDB id).
+                    var hint = audioHint(src);
+                    ['lang', 'tmdb_id', 'imdb_id', 'serial', 'stremio_id'].forEach(function (key) {
+                        if (hint[key]) addUrl += '&' + key + '=' + encodeURIComponent(hint[key]);
+                    });
+
+                    network.native(addUrl, function (response) {
                         Lampa.Loading.stop();
 
                         var json = typeof response === 'string' ? JSON.parse(response) : response;
@@ -390,6 +432,14 @@
                         // Chi tu chay khi khong thay track nao.
                         if (!items.length) {
                             startPlayback(items[0]);
+                            return;
+                        }
+
+                        // One-shot: when the title's original language is known
+                        // and a matching (non-commentary) track exists, start it
+                        // without showing the audio picker.
+                        if (typeof json.defaultAudio === 'number' && items.some(function (i) { return i.audioIndex === json.defaultAudio; })) {
+                            startPlayback({ audioIndex: json.defaultAudio });
                             return;
                         }
 

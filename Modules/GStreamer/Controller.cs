@@ -13,6 +13,7 @@ using Shared.Services.Utilities;
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
@@ -74,7 +75,7 @@ public class GStreamerController : BaseController
 
     #region add
     [HttpGet("/gst/add")]
-    public async Task<ActionResult> Add(string link, string linkencode, string uid, string token, string session)
+    public async Task<ActionResult> Add(string link, string linkencode, string uid, string token, string session, string lang = null, string original_language = null, string tmdb_id = null, string imdb_id = null, int serial = 0)
     {
         SetHeadersNoCache();
 
@@ -100,13 +101,103 @@ public class GStreamerController : BaseController
 
         var task = gstask.task;
 
+        string wantedLang = !string.IsNullOrWhiteSpace(lang) ? lang : original_language;
+        if (string.IsNullOrWhiteSpace(wantedLang))
+            wantedLang = await ResolveOriginalLanguageAsync(tmdb_id, imdb_id, serial, HttpContext.RequestAborted);
+
+        int? defaultAudio = PickDefaultAudio(task.probe, wantedLang);
+
         return Json(new
         {
             id = task.id.ToString(),
             task.user_uid,
             hls = $"{host}/gst/{task.id}/master.m3u8",
+            defaultAudio,
             task.probe
         });
+    }
+    #endregion
+
+    #region audio pick
+    // Pick the audio track closest to the title's original language.
+    // Commentary / audio-description tracks are skipped.
+    static int? PickDefaultAudio(ProbeInfo probe, string originalLanguage)
+    {
+        if (probe?.Tracks == null)
+            return null;
+
+        string wanted = (originalLanguage ?? string.Empty).Trim().ToLowerInvariant();
+        if (wanted.Length < 2)
+            return null;
+
+        wanted = wanted[..2];
+
+        foreach (var track in probe.Tracks)
+        {
+            if (track == null || track.Type != "audio")
+                continue;
+
+            if (IsCommentaryTrack(track))
+                continue;
+
+            string language = (track.Language ?? string.Empty).Trim().ToLowerInvariant();
+            if (language == wanted)
+                return track.Index;
+        }
+
+        return null;
+    }
+
+    static async Task<string> ResolveOriginalLanguageAsync(string tmdbId, string imdbId, int serial, CancellationToken ct)
+    {
+        string apiKey = CoreInit.conf?.cub?.api_key;
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return null;
+
+        try
+        {
+            string kind = serial == 1 ? "tv" : "movie";
+            string url = null;
+
+            if (!string.IsNullOrWhiteSpace(tmdbId) && long.TryParse(tmdbId, out long id) && id > 0)
+                url = $"https://api.themoviedb.org/3/{kind}/{id}?api_key={Uri.EscapeDataString(apiKey)}&language=en-US";
+            else if (!string.IsNullOrWhiteSpace(imdbId) && imdbId.StartsWith("tt", StringComparison.OrdinalIgnoreCase))
+                url = $"https://api.themoviedb.org/3/find/{Uri.EscapeDataString(imdbId)}?api_key={Uri.EscapeDataString(apiKey)}&external_source=imdb_id";
+
+            if (url == null)
+                return null;
+
+            var (body, _) = await Http.BaseGet(url, timeoutSeconds: 8);
+            if (string.IsNullOrWhiteSpace(body))
+                return null;
+
+            Match m = Regex.Match(body, @"""original_language""\s*:\s*""([a-zA-Z]{2,3})""");
+            if (m.Success)
+                return m.Groups[1].Value;
+        }
+        catch { }
+
+        return null;
+    }
+
+    static bool IsCommentaryTrack(TrackInfo track)
+    {
+        string title = (track.Title ?? string.Empty).ToLowerInvariant();
+        if (title.Length == 0)
+            return false;
+
+        return title.Contains("commentary") ||
+            title.Contains("commentaire") ||
+            title.Contains("audio description") ||
+            title.Contains("descriptive") ||
+            title.Contains("description audio") ||
+            title.Contains("director's commentary") ||
+            title.Contains("director commentary") ||
+            title.Contains("commentary track") ||
+            title.Contains("dao dien") ||
+            title.Contains("đạo diễn") ||
+            title.Contains("narration") ||
+            title.Contains("narrator");
     }
     #endregion
 
