@@ -77,6 +77,9 @@ public class InitPlugins
     /// <summary>Loads AIOEpPick2 — popup chọn nguồn cho tập phim AIOStreams 2.</summary>
     public bool aioeppick2 { get; set; } = true;
 
+    /// <summary>Loads TorBoxEpPick — popup chọn nguồn cho tập phim TorBox.</summary>
+    public bool torboxeppick { get; set; } = true;
+
     /// <summary>Loads JavdbEpPick — popup chọn nguồn torrent cho module JavDB.</summary>
     public bool javdbeppick { get; set; } = true;
 
