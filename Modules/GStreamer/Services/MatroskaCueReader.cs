@@ -340,7 +340,33 @@ static class MatroskaCueReader
         }
 
         if (durationNs > previous)
-            segments.Add(new CueSegment(previous, durationNs));
+        {
+            // Matroska marks unknown duration as 99:99:99.999999999, which
+            // surfaces as ~362439 s and a trailing segment of ~354091 s.
+            // Clamp such a bogus tail to the typical cue spacing so the HLS
+            // playlist stays loadable (TARGETDURATION and seek bounds).
+            ulong tailNs = durationNs - previous;
+            const ulong maxTailNs = 60UL * 1_000_000_000UL;
+
+            if (tailNs > maxTailNs && segments.Count > 0)
+            {
+                int sample = Math.Min(segments.Count, 64);
+                var durations = new List<ulong>(sample);
+                for (int k = segments.Count - sample; k < segments.Count; k++)
+                    durations.Add(segments[k].DurationNs);
+                durations.Sort();
+
+                ulong medianNs = durations[durations.Count / 2];
+                if (medianNs < 1_000_000_000UL)
+                    medianNs = 1_000_000_000UL;
+                if (medianNs > maxTailNs)
+                    medianNs = maxTailNs;
+
+                tailNs = medianNs;
+            }
+
+            segments.Add(new CueSegment(previous, previous + tailNs));
+        }
 
         return segments.Count > 0
             ? new CueTimeline(segments.ToArray(), timestampScaleNs)
