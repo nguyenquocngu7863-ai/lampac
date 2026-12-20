@@ -1,4 +1,4 @@
-enable: true
+enable: false # đã port sang module Modules/Adult/V24Video (2026-12-20)
 displayindex: 225
 displayname: 24video
 rch_access: apk,cors

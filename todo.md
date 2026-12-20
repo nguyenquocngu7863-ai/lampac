@@ -47,6 +47,7 @@ JopaOnline, Lenkino, Lenporno, NoodleMagazine, Porn4Days ✅ PASS 2026-12-04 →
 
 | # | module | host | kiểu | trạng thái |
 |---|---|---|---|---|
+| 2026-12-20 | **24Video (mới)** | `Modules/Adult/V24Video` (NextHUB 24video.yaml → enable:false) | HTML server-side `hub.24videos.space`, 24 card/trang, tp 1283; `?c=analnoye` 228 tp, `?search=milf` 5 tp, `?pg=2` ok; vidosik 6 quality (240p..1080p + auto) qua `/proxy` (`streamproxy=true`); genres Thể loại 2 + Liên quan 8, rel tp=1, uri lạ rỗng; popup.sh PASS; splay rs=4 t=4.5 err=null; `check.sh` 0 error; menu VN hết Cyrillic |
 | 1 | `Cam4` | cam4.com (live) | HLS | ✅ PASS — giữ `false` (app phát được, không redirect) |
 | 2 | `Crocotube` | crocotube.com | mp4 | ⛔ DISABLE — site chặn stream/clip ngắn, user bỏ |
 | 3 | `FamilyPorn` | familyporn.tv | mp4 | ✅ PASS — giữ `false` (app phát được, không redirect) |
@@ -197,7 +198,7 @@ Mỗi batch: port 5 site → `check.sh` từng module → smoke route → commit
         `popup.sh` PASS · `splay` giải mã được (`rs=4`, `t=7.1s`, `d=932`). Bug đã sửa:
         sort phải dùng `/{sort}/all_time/{pg}/` (dạng `/{sort}/{pg}/` ra bộ lọc khác, `tp` sai);
         `video_url` + `video_alt_url` 302 → `streamproxy=true`.
-- [x] Batch 6: `watchporn` ✅ 2026-12-07 (`Modules/Adult/Watchporn`, commit ngay sau) · còn `xozilla`, `xxxperevod`, `24video`
+- [x] Batch 6: `watchporn` ✅ 2026-12-07 (`Modules/Adult/Watchporn`, commit ngay sau) · `24video` ✅ 2026-12-20 (`Modules/Adult/V24Video`) · còn `xozilla`, `xxxperevod`
 - [x] **YouJizz** (`www.youjizz.com`) — xong 2026-12-10: home 24/`tp=193828` · pg2 24 (0 trùng) ·
       `c=categories/japanese` 24/`tp=6` (pg2 24) · `c=tags/ai generated` 24/`tp=67` ·
       `search=milf` 24/`tp=417` · `sort=most-popular` 24/`tp=2000` (7 sort path home: newest-clips,
