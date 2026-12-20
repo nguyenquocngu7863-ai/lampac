@@ -38,6 +38,12 @@ public sealed class ModuleConf : BaseSettings, ICloneable
     /// <summary>Read subtitle resources from the configured TorBox manifest.</summary>
     public bool subtitles { get; set; } = true;
 
+    /// <summary>
+    /// Optional Stremio manifest URL to take subtitles from (e.g. the
+    /// AIOStreams manifest). Empty = use <see cref="manifest"/>.
+    /// </summary>
+    public string subtitleManifest { get; set; }
+
     /// <summary>How long an AIO response may stay in Lampac memory cache.</summary>
     public int cacheSeconds { get; set; } = 120;
 

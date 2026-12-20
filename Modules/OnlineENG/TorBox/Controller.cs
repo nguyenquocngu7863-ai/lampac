@@ -628,8 +628,12 @@ public sealed class TorBoxController : BaseOnlineController<ModuleConf>
 
     async Task<JObject> GetAddonJson(string resource, string type, string addonId)
     {
-        if (!IsManifestUrl(init.manifest) ||
-            !Uri.TryCreate(init.manifest, UriKind.Absolute, out Uri manifestUri))
+        string manifestUrl = init.manifest;
+        if (resource == "subtitles" && !string.IsNullOrWhiteSpace(init.subtitleManifest))
+            manifestUrl = init.subtitleManifest;
+
+        if (!IsManifestUrl(manifestUrl) ||
+            !Uri.TryCreate(manifestUrl, UriKind.Absolute, out Uri manifestUri))
         {
             Serilog.Log.Warning("TorBox manifest URL is invalid");
             return null;
@@ -637,7 +641,7 @@ public sealed class TorBoxController : BaseOnlineController<ModuleConf>
 
         string relativePath = $"{resource}/{type}/{Uri.EscapeDataString(addonId)}.json";
         string endpoint = new Uri(manifestUri, relativePath).AbsoluteUri;
-        string cacheKey = $"torbox:{resource}:{init.manifest}:{type}:{addonId}";
+        string cacheKey = $"torbox:{resource}:{manifestUrl}:{type}:{addonId}";
         int timeoutSeconds = Math.Clamp(init.timeoutSeconds, 5, 120);
         int cacheSeconds = Math.Clamp(init.cacheSeconds, 15, 900);
 
