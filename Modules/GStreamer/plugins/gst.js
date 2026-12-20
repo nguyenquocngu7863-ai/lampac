@@ -436,30 +436,62 @@
                         }
 
                         // One-shot: when the title's original language is known
-                        // and a matching (non-commentary) track exists, start it
-                        // without showing the audio picker.
-                        if (typeof json.defaultAudio === 'number' && items.some(function (i) { return i.audioIndex === json.defaultAudio; })) {
-                            startPlayback({ audioIndex: json.defaultAudio });
-                            return;
+                        // and a matching (non-commentary) track exists, show the
+                        // picker but auto-pick that track after 5 s if the user
+                        // does nothing. Choosing (or Back) cancels the timer.
+                        var defaultItem = null;
+                        if (typeof json.defaultAudio === 'number') {
+                            for (var di = 0; di < items.length; di++) {
+                                if (items[di].audioIndex === json.defaultAudio) { defaultItem = items[di]; break; }
+                            }
                         }
 
-                        // Luon hien menu (user tu chon, ke ca phim
-                        // Tay Ban Nha...). Khong tu chon English.
+                        var autoTimer = null;
+                        var chosen = false;
 
-                        // Always ask the user which audio track to play when there
-                        // is more than one. Auto-selecting English breaks dubbed
-                        // releases (e.g. Spanish-only movies).
+                        function cancelAuto() {
+                            if (autoTimer) {
+                                clearTimeout(autoTimer);
+                                autoTimer = null;
+                            }
+                        }
+
+                        function choose(item) {
+                            if (chosen) return;
+                            chosen = true;
+                            cancelAuto();
+                            try { Lampa.Select.close(); } catch (e) {}
+                            startPlayback(item);
+                        }
+
                         Lampa.Select.show({
-                            title: 'Chọn audio',
+                            title: defaultItem ? 'Chọn audio (tự chọn sau 5 giây)' : 'Chọn audio',
                             items: items,
                             onSelect: function (item) {
-                                Lampa.Select.close();
-                                startPlayback(item);
+                                choose(item);
                             },
                             onBack: function () {
+                                cancelAuto();
                                 Lampa.Controller.toggle(last_controller)
                             }
                         });
+
+                        if (defaultItem) {
+                            autoTimer = setTimeout(function () {
+                                if (!chosen) choose(defaultItem);
+                            }, 5000);
+
+                            // Also cancel when the picker closes by another path.
+                            try {
+                                if (Lampa.Select.listener && Lampa.Select.listener.follow) {
+                                    var closeHandler = function () {
+                                        cancelAuto();
+                                        try { Lampa.Select.listener.remove('close', closeHandler); } catch (e) {}
+                                    };
+                                    Lampa.Select.listener.follow('close', closeHandler);
+                                }
+                            } catch (e) {}
+                        }
                     }, function (error) {
                         // The server returns 502 while it is still probing a slow
                         // source. Retry once instead of erroring immediately.
