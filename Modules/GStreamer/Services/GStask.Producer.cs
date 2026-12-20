@@ -88,7 +88,7 @@ public partial class GStask
                         seekNs: seekNs
                     );
 
-                    Dispose();
+                    DisposePipeline();
                     return false;
                 }
 
@@ -117,7 +117,7 @@ public partial class GStask
                         seekNs: seekNs
                     );
 
-                    Dispose();
+                    DisposePipeline();
                     return false;
                 }
 
@@ -149,7 +149,7 @@ public partial class GStask
                             messageType: type
                         );
 
-                        Dispose();
+                        DisposePipeline();
                         return false;
                     }
                 }
@@ -182,7 +182,7 @@ public partial class GStask
                             seekNs: seekNs
                         );
 
-                        Dispose();
+                        DisposePipeline();
                         return false;
                     }
                 }
@@ -222,13 +222,28 @@ public partial class GStask
 
                 if (!ok)
                 {
+                    // Pad-level seek can be rejected (e.g. pad not active yet
+                    // on a freshly created pipeline). Fall back to a
+                    // pipeline-wide seek before giving up.
+                    ok = pipeline.SeekSimple(
+                        Format.Time,
+                        seekFlags,
+                        (long)seekNs
+                    );
+                }
+
+                if (!ok)
+                {
                     LogTaskError(
                         "SeekClockTime",
                         "Video seek event returned false.",
                         seekNs: seekNs
                     );
 
-                    Dispose();
+                    // Do not kill the whole task on a transient seek failure:
+                    // drop the pipeline only so the next request creates a new
+                    // one instead of 404-ing every remaining segment.
+                    DisposePipeline();
                     return false;
                 }
 
@@ -250,7 +265,7 @@ public partial class GStask
                         messageType: flushingType
                     );
 
-                    Dispose();
+                    DisposePipeline();
                     return false;
                 }
             }
@@ -271,7 +286,7 @@ public partial class GStask
                     seekNs: seekNs
                 );
 
-                Dispose();
+                DisposePipeline();
                 return false;
             }
 
@@ -294,7 +309,7 @@ public partial class GStask
                         messageType: type
                     );
 
-                    Dispose();
+                    DisposePipeline();
                     return false;
                 }
             }
@@ -314,7 +329,7 @@ public partial class GStask
         {
             LogTaskError("SeekClockTime", "Exception", ex);
 
-            Dispose();
+            DisposePipeline();
             return false;
         }
         finally
