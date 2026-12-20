@@ -452,7 +452,10 @@ public static class GService
                 var task = item.Value;
                 var lastActive = task.lastActive;
 
-                if (now > lastActive.AddMinutes(60) || item.Value.IsDead)
+                // Drop dead/unused tasks sooner on phones: 15 min hard cap
+                // (was 60) after last activity; Frozen (pipeline + segment
+                // cache released) after inactiveMinutes.
+                if (now > lastActive.AddMinutes(15) || item.Value.IsDead)
                 {
                     if (tasks.TryRemove(id, out var removed))
                         removed.Dispose();
