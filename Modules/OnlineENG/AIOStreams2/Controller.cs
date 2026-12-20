@@ -714,6 +714,14 @@ public sealed class AIOStreamsController : BaseOnlineController<ModuleConf>
         if (format == null && notWebReady)
             format = "mkv";
 
+        // AIOStreams 2 (debrid/proxy) cuts the file extension from the URL
+        // for many releases (e.g. ".../Fight.Club.1999.2160p.BluRay.Remux").
+        // Without a format the client gst.js never fires (it only hooks
+        // .mkv/.avi) and the link falls back to /video. Treat extensionless
+        // playback/debrid/proxy URLs as Matroska so the GStreamer path opens.
+        if (format == null && IsExtensionlessPlayback(rawUrl))
+            format = "mkv";
+
         return new AIOStreamItem(
             rawUrl,
             name,
@@ -1212,6 +1220,28 @@ public sealed class AIOStreamsController : BaseOnlineController<ModuleConf>
     {
         return Uri.TryCreate(value, UriKind.Absolute, out Uri uri) &&
             uri.Scheme is "http" or "https";
+    }
+
+    // AIOStreams 2 returns extensionless URLs for debrid/proxy playback
+    // (e.g. ".../api/v1/debrid/playback/<token>/<release>"). Those files are
+    // Matroska in practice and must keep the file.mkv route so the client
+    // gst.js popup/transcode path can pick them up.
+    static bool IsExtensionlessPlayback(string rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+            return false;
+
+        string path = rawUrl;
+        int query = path.IndexOfAny(new[] { '?', '#' });
+        if (query > 0)
+            path = path[..query];
+
+        if (Regex.IsMatch(path, @"\.(?:mkv|mp4|m3u8|avi|m2ts|m4v|ts|mov|wmv|flv)$", RegexOptions.IgnoreCase))
+            return false;
+
+        return path.Contains("/api/v1/debrid/", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("/api/v1/proxy/", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("/debrid/playback/", StringComparison.OrdinalIgnoreCase);
     }
 
     static string DetectFormat(string url, string metadata)
