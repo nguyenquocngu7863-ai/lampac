@@ -479,14 +479,34 @@ if detail:
         return bool(d), " ".join(sorted(d.keys()))
     okv, vdetail = check("vidosik", vidosik)
 
+    def flat_urls(x, out):
+        # qualitys: {"480p": url} | [ {"480p": url}, ... ] | [url, ...]
+        if isinstance(x, str):
+            if x.startswith("http"):
+                out.append(x)
+        elif isinstance(x, dict):
+            for v in x.values():
+                flat_urls(v, out)
+        elif isinstance(x, list):
+            for v in x:
+                flat_urls(v, out)
+        return out
+
     def strem():
         st, b, _ = get(base + "/xnhau/vidosik?uri=" + q)
         d = json.loads(b)
         if not d:
             return False, "vidosik rỗng"
-        url = d.get("720p") or list(d.values())[0]
-        st, b, _ = get(url, {"Range": "bytes=0-2047"})
-        return st in (200, 206) and len(b) >= 1024, "HTTP %d, %dB" % (st, len(b))
+        urls = flat_urls(d.get("qualitys") or d, [])
+        if not urls:
+            return False, "qualitys không có url (keys=%s)" % " ".join(sorted(d.keys()))
+        bad = []
+        for url in urls[:3]:
+            st, b, _ = get(url, {"Range": "bytes=0-2047"})
+            if st in (200, 206) and len(b) >= 1024:
+                return True, "HTTP %d, %dB (%d quality)" % (st, len(b), len(urls))
+            bad.append(st)
+        return False, "HTTP %s (%d quality)" % (bad[:3], len(urls))
     check("strem+byte", strem)
 
     if slug:
