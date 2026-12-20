@@ -1,4 +1,4 @@
-enable: true
+enable: false # đã port sang module Modules/Adult/Ebun (2026-12-20)
 displayindex: 222
 displayname: Ebun
 rch_access: apk,cors
