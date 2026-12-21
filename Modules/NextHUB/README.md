@@ -40,3 +40,69 @@
 | `Controllers/ViewController.cs` | Карточка просмотра. |
 | `SisiApi.cs` | Регистрация каналов в разделе Sisi. |
 | `Root.cs` | Загрузка init из YAML. |
+
+## Trạng thái port sang module lẻ (cập nhật 2026-12-21)
+
+NextHUB hiện giữ **16 site** `enable: true` (xem `grep -l '^enable: true' sites/*.yaml`).
+**38 site đã port** sang `Modules/Adult/<Module>` → `sites/<name>.yaml` đặt `enable: false`
+(phải copy sang runtime `~/lampac-run/module/NextHUB/sites/` + restart thì SISI mới bỏ bản trùng).
+
+### Đã port (yaml `enable: false`, route `/...` ở module Adult)
+
+| yaml | module Adult | ghi chú |
+|---|---|---|
+| `24video` | `V24Video` (`/v24video`) | |
+| `3movs` | `ThreeMovs` (`/threemovs`) | |
+| `analdin` | `Analdin` (`/analdin`) | |
+| `beeg` | `BeeG` (`/beeg`) | thuần HTTP (API externulls) |
+| `bigboss` | `BigBoss` (`/bigboss`) | |
+| `cam4` | `Cam4` (`/cam4`) | cam live, GraphQL |
+| `crocotube` | `Crocotube` (`/crocotube`) | |
+| `ebun` | `Ebun` (`/ebun`) | 2026-12-20 |
+| `familyporn` | `FamilyPorn` (`/familyporn`) | |
+| `fpo` | `Fpo` (`/fpo`) | |
+| `gayporntube` | `GayPornTube` (`/gayporntube`) | |
+| `hellporno` | `HellPorno` (`/hellporno`) | |
+| `jopaonline` | `JopaOnline` (`/jopaonline`) | |
+| `lenkino` | `Lenkino` (`/lenkino`) | |
+| `lenporno` | `Lenporno` (`/lenporno`) | |
+| `noodlemagazine` | `NoodleMagazine` (`/noodlemagazine`) | |
+| `perfektdamen` | `PerfektDamen` (`/perfektdamen`) | |
+| `porn4days` | `Porn4Days` (`/porn4days`) | |
+| `pornhub` | `PornHub` (`/phub`) | SISI gốc; title channel `pornhub.com` |
+| `pornk` | `Pornk` (`/pornk`) | |
+| `porno365` | `Porno365` (`/porno365`) | |
+| `porno666` | `Porno666` (`/porno666`) | |
+| `pornoakt` | `PornoAkt` (`/pornoakt`) | |
+| `pornobolt` | `Pornobolt` (`/pornobolt`) | |
+| `pornobriz` | `Pornobriz` (`/pornobriz`) | |
+| `pornokaef` | `Pornokaef` (`/pornokaef`) | |
+| `pornone` | `Pornone` (`/pornone`) | 2026-12-09 |
+| `pornve` | `Pornve` (`/pornve`) | |
+| `rusvideos` | `Rusvideos` (`/rusvideos`) | |
+| `sexxxxhub` | `Sexxxxhub` (`/sexxxxhub`) | |
+| `uporno` | `Uporno` (`/uporno`) | |
+| `veporn` | `Veporn` (`/veporn`) | |
+| `vtrahe` | `Vtrahe` (`/vtrahe`) | |
+| `watchporn` | `Watchporn` (`/watchporn`) | |
+| `xasiat` | `Xasiat` (`/xas`) | title channel `xasiat.com` |
+| `xozilla` | `Xozilla` (`/xozilla`) | 2026-12-11 |
+| `xxxperevod` | `XxxPerevod` (`/xxxperevod`) | 2026-12-20 |
+| `youjizz` | `YouJizz` (`/youjizz`) | |
+
+### Skip / chết (yaml giữ `enable: false`, không port)
+
+| yaml | lý do |
+|---|---|
+| `brazzrus` | chết 2026-12-07 — `bzrus.pro`/`brazzrus.pro` parking; team chuyển Telegram |
+| `film-adult` | chưa port (`hd.film-adult.com`) |
+| `rusporno` | `wwv.rusporno.org` khác domain với module `RusPornoNet` (`wvw.russkoe-porno.net`), chưa port |
+
+### Còn `enable: true` (16 site chưa port)
+
+`24rolika`, `batsa`, `ebasos`, `fapguru`, `hochutv`, `huyamba`, `oxax`, `porndig`,
+`prostoporno`, `sex-studentki`, `sexporno`, `sosushka`, `trahkino`, `vporno`, `vtrahetv`, `yaeby`.
+
+> Khi port tiếp: đặt `enable: false` trong repo **và** `cp` sang
+> `~/lampac-run/module/NextHUB/sites/` rồi `nrestart` (cache `goInit` đến hết ngày + `lowMemoryMode`
+> khiến sửa file không tự nạp). Không gắn relay vào module gốc khi chưa có quyết định của user.

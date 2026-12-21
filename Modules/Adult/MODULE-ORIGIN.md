@@ -143,7 +143,7 @@ Popup: **55 module đủ** `genres` + `?rel=`; **22 chưa có popup** (11 SISI +
 - Đếm bằng route thật (`Route("<x>/genres")` + `string rel`), không grep chữ `genres`:
   grep chữ thường đếm oan `SexHihi`/`JavTsunami` (chỉ có chữ trong menu, **không có route**).
 - Đang tắt: `XvideosRED` (SISI), `Viet69kz` (tự làm).
-- NextHUB: 57 yaml, 52 enable — cả 57 đều có ở upstream, mình chỉ sửa nội dung.
+- NextHUB (cập nhật 2026-12-21): 57 yaml, **16 `enable: true`** · 38 đã port sang module Adult lẻ (yaml `enable: false`) · 3 skip (`brazzrus` chết 2026-12-07, `film-adult`, `rusporno` khác domain). Bảng chi tiết ở `Modules/NextHUB/README.md` mục "Trạng thái port sang module lẻ".
 
 ## 5. LUẬT
 
