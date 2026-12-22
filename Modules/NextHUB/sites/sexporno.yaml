@@ -1,4 +1,4 @@
-enable: true
+enable: false # đã port sang module Modules/Adult/sexporno (2026-12-21)
 displayindex: 415
 displayname: SexPorno
 rch_access: apk,cors

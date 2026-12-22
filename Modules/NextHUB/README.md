@@ -88,6 +88,10 @@ NextHUB hiện giữ **16 site** `enable: true` (xem `grep -l '^enable: true' si
 | `xasiat` | `Xasiat` (`/xas`) | title channel `xasiat.com` |
 | `xozilla` | `Xozilla` (`/xozilla`) | 2026-12-11 |
 | `xxxperevod` | `XxxPerevod` (`/xxxperevod`) | 2026-12-20 |
+| `sexporno` | `SexPorno` (`/sexporno`) | 2026-12-21 |
+| `sosushka` | `Sosushka` (`/sosushka`) | 2026-12-21 |
+| `ebasos` | `Ebasos` (`/ebasos`) | 2026-12-21 |
+| `porndig` | `Porndig` (`/porndig`) | 2026-12-21 |
 | `youjizz` | `YouJizz` (`/youjizz`) | |
 
 ### Skip / chết (yaml giữ `enable: false`, không port)
@@ -98,10 +102,10 @@ NextHUB hiện giữ **16 site** `enable: true` (xem `grep -l '^enable: true' si
 | `film-adult` | chưa port (`hd.film-adult.com`) |
 | `rusporno` | `wwv.rusporno.org` khác domain với module `RusPornoNet` (`wvw.russkoe-porno.net`), chưa port |
 
-### Còn `enable: true` (16 site chưa port)
+### Còn `enable: true` (12 site chưa port)
 
-`24rolika`, `batsa`, `ebasos`, `fapguru`, `hochutv`, `huyamba`, `oxax`, `porndig`,
-`prostoporno`, `sex-studentki`, `sexporno`, `sosushka`, `trahkino`, `vporno`, `vtrahetv`, `yaeby`.
+`24rolika`, `batsa`, `fapguru`, `hochutv`, `huyamba`, `oxax`,
+`prostoporno`, `sex-studentki`, `trahkino`, `vporno`, `vtrahetv`, `yaeby`.
 
 > Khi port tiếp: đặt `enable: false` trong repo **và** `cp` sang
 > `~/lampac-run/module/NextHUB/sites/` rồi `nrestart` (cache `goInit` đến hết ngày + `lowMemoryMode`
