@@ -201,9 +201,13 @@
 
     var i;
 
-    // Sub đang bật đã đúng ngôn ngữ -> giữ nguyên
+    // Sub đang bật đã đúng ngôn ngữ → giữ nguyên, NHƯNG nếu bật chế độ
+    // "chọn sub khớp file nhất" và có bản khác cùng ngôn ngữ khớp file hơn
+    // (Lampa/stremiosub tự chọn sẵn bản đầu, vd 1080p 3D) thì chuyển sang
+    // bản khớp nhất.
+    var current = null;
     for (i = 0; i < subs.length; i++) {
-      if (subs[i].selected && subs[i].index !== -1 && matchLang(subs[i], code)) return;
+      if (subs[i].selected && subs[i].index !== -1 && matchLang(subs[i], code)) { current = subs[i]; break; }
     }
 
     var target = null;
@@ -214,6 +218,11 @@
       var sc = matchOn ? scoreTrack(subs[i], currentFileHint) : 0;
       if (sc > bestScore || target === null) { target = subs[i]; bestScore = sc; }
     }
+
+    if (current && (target === null || !matchOn || bestScore <= 0 ||
+        scoreTrack(current, currentFileHint) >= bestScore))
+      return;
+
     if (target && bestScore > 0) log('chon sub khop file nhat:', textOf(target), 'score=' + bestScore);
     if (!target) {
       log('khong co sub', code, 'trong', subs.length, 'ban');
