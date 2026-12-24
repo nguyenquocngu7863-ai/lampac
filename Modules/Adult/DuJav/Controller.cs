@@ -70,61 +70,63 @@ public class DuJavController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var menu = DuJavTo.MenuHead(host, search, sort, c);
-        var baseGroups = await MenuBaseAsync();
+        var baseGroups = await MenuBaseAsync(c);
         if (baseGroups != null && baseGroups.Count > 0)
             menu.AddRange(baseGroups);
         return menu;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        string memKey = ipkey("dujav:menu");
+        // Cache taxonomy list (topics); MenuItem KHONG cache vi nhan
+        // "Danh sách/Kiểm duyệt/Thể loại: <dang chon>" phu thuoc `c`.
+        string memKey = ipkey("dujav:topics");
 
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) &&
-            hit != null && hit.Count > 0)
-            return hit;
-
-        string hostLocal = host;
-
-        if (!await menuLock.WaitAsync(2000))
-            return DuJavTo.Menu(hostLocal, null);
-
-        try
+        if (!hybridCache.TryGetValue(memKey, out List<(string name, string path)> topics)
+            || topics == null || topics.Count == 0)
         {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2)
-                && hit2 != null && hit2.Count > 0)
-                return hit2;
+            string hostLocal = host;
 
-            var build = BuildMenuAsync(hostLocal, memKey);
+            if (!await menuLock.WaitAsync(2000))
+                return DuJavTo.Menu(hostLocal, null, c);
 
-            if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return DuJavTo.Menu(hostLocal, null);
+            try
+            {
+                if (!hybridCache.TryGetValue(memKey, out topics) || topics == null || topics.Count == 0)
+                {
+                    var build = BuildTaxAsync(memKey);
 
-            return await build;
+                    if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
+                        return DuJavTo.Menu(hostLocal, null, c);
+
+                    topics = await build;
+                }
+            }
+            finally
+            {
+                menuLock.Release();
+            }
         }
-        finally
-        {
-            menuLock.Release();
-        }
+
+        return DuJavTo.Menu(host, topics, c);
     }
 
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+    async Task<List<(string name, string path)>> BuildTaxAsync(string memKey)
     {
         try
         {
             // Chi 1 request: topics gom het (~500, khong phan trang).
             var topics = await TaxonomiesAsync("/vi/topics", "topics");
 
-            if (topics.Count > 0)
+            if (topics != null && topics.Count > 0)
             {
-                var menu = DuJavTo.Menu(hostLocal, topics);
-                hybridCache.Set(memKey, menu, cacheTime(720), true);
-                return menu;
+                hybridCache.Set(memKey, topics, cacheTime(720), true);
+                return topics;
             }
         }
         catch { }
 
-        return DuJavTo.Menu(hostLocal, null);
+        return null;
     }
 
     async Task<List<(string name, string path)>> TaxonomiesAsync(string page, string kind, string cacheKey = null)

@@ -109,12 +109,12 @@ public class AsianGirlController : BaseSisiController
             }
             : AsianGirlTo.MenuHead(host, search, sort, c);
 
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
     // /categories/ (33 muc) — cache 6 gio
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
         string key = ipkey("asiangirl:cats");
 
@@ -128,7 +128,8 @@ public class AsianGirlController : BaseSisiController
                 hybridCache.Set(key, cats, cacheTime(360));
         }
 
-        return AsianGirlTo.Menu(host, cats);
+        // Khong cache MenuItem tinh: nhan dong 2 phu thuoc `c`.
+        return AsianGirlTo.Menu(host, cats, c);
     }
     #endregion
 

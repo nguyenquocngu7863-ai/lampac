@@ -818,16 +818,16 @@ Quy tắc:
 Đã xong 52 module (có `CatLabel`/`CatTitle`/`LabelOf` hoặc `title = "Thể loại: " +`).
 Còn TODO (chưa có nhãn động, chưa nằm trong checklist 38 ở trên):
 
-- [ ] Analdin
-- [ ] AnySex
-- [ ] AsianGirl
-- [ ] Av01
-- [ ] Crocotube
-- [ ] DuJav
-- [ ] FamilyPorn
-- [ ] FapClub
-- [ ] Fpo
-- [ ] FreePornVideos
+- [x] Analdin — **không có menu thể loại** (chỉ popup groups) → không tính đợt này
+- [x] AnySex — `Danh sách`, `Thể loại`, `Kênh` (đo 2026-12-24: 24 item; `Danh sách: Tất cả`/`Thể loại: Tất cả`/`Kênh: Tất cả`; `?c=videos/categories/japanese` → `Thể loại: Japanese`; cache taxonomy, Menu dựng theo `c`; `splay` rs=4 err=null; `check.sh` 0 error)
+- [x] AsianGirl — `Danh sách`, `Thể loại` (đo 2026-12-24: 24 item; `?c=new` → `Danh sách: Mới nhất`; `?c=categories/amateur` → `Thể loại: Amateur`; `MenuBaseAsync(c)`; `splay` rs=4 err=null; `check.sh` 0 error)
+- [x] Av01 — `Thể loại`, `Diễn viên`, `Nhà sản xuất` (đo 2026-12-24: 48 item; `?c=tag:1&sort=latest` → `Thể loại: Xuất trong`; `LookId` map id→tên; **splay FAIL là baseline** (stash cũng FAIL `không có qualitys`); `check.sh` 0 error)
+- [x] Crocotube — `Thể loại`, `Thẻ` (code xong 2026-12-24: `Menu(host, cats, tags, c)` → `Thể loại/Thẻ: <tên|Tất cả>`; bỏ `MenuBase` static, cache taxonomy; **manifest `enable:false` từ commit `ab20def1`** (user chủ đích tắt, site chặn stream) → không verify runtime; `check.sh` 0 error)
+- [x] DuJav — `Danh sách`, `Kiểm duyệt`, `Thể loại` (code xong 2026-12-24: `Menu(host, topics, c)`; cache topics list thay `MenuItem` (`dujav:menu` → `dujav:topics`); **verify runtime bị chặn**: `init.conf` `"dujav": {"enable": false}`; `check.sh` 0 error)
+- [x] FamilyPorn — `Thể loại`, `Thẻ` (đo 2026-12-24: 24 item; `?c=categories/cousin` → `Thể loại: Cousin`; bỏ `MenuBase` static; **splay FAIL là baseline** (stash cũng FAIL); `check.sh` 0 error)
+- [x] FapClub — `Thể loại` (đo 2026-12-24: 30 item; `Danh sách: Mới nhất` sẵn; `?c=anal-porn` → `Thể loại: Anal`; `MenuAsync(list, c)`; **splay FAIL là baseline** (stash cũng FAIL Format error CDN vstor.top); `check.sh` 0 error)
+- [x] Fpo — `Thể loại` (code xong 2026-12-24: `Menu(host, cats, c)`; bỏ `MenuBase` static; **site timeout** `www.fpo.xxx` → không verify runtime; `check.sh` 0 error)
+- [x] FreePornVideos — `Danh sách`, `Thể loại`, `Trang web` (đo 2026-12-24: 24 item; `?c=top-rated` → `Danh sách: Đánh giá cao`; `?c=categories/18-years-old` → bucket `#–F` đổi thành `Thể loại: 18 Tuổi`; `splay` rs=4 err=null; `check.sh` 0 error)
 - [ ] GayPornTube
 - [ ] Hclips
 - [ ] Jable

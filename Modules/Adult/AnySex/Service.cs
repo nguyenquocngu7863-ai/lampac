@@ -327,9 +327,38 @@ public static class AnySexTo
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host,
         List<(string name, string slug)> categories,
-        List<(string name, string slug)> channels)
+        List<(string name, string slug)> channels,
+        string c = null)
     {
         host = host.TrimEnd('/');
+
+        // Nhan dong 2 theo `c`: videos/<x> (Danh sách), videos/categories/<slug>, channels/<slug>.
+        string cc = (c ?? "").Trim('/');
+        string selList = null, selCat = null, selCh = null;
+
+        if (cc.StartsWith("videos/categories/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("videos/categories/".Length);
+            foreach (var x in categories ?? new List<(string, string)>())
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)) { selCat = x.name; break; }
+        }
+        else if (cc.StartsWith("channels/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("channels/".Length);
+            foreach (var x in channels ?? new List<(string, string)>())
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)) { selCh = x.name; break; }
+        }
+        else if (cc.StartsWith("videos/", StringComparison.OrdinalIgnoreCase))
+        {
+            switch (cc.ToLowerInvariant())
+            {
+                case "videos/new": selList = "Mới nhất"; break;
+                case "videos/best": selList = "Hay nhất"; break;
+                case "videos/most-viewed": selList = "Xem nhiều nhất"; break;
+                case "videos/top-rated": selList = "Đánh giá cao"; break;
+                case "videos/4k": selList = "4K"; break;
+            }
+        }
 
         var lists = new List<Shared.Models.SISI.Base.MenuItem>()
         {
@@ -344,7 +373,7 @@ public static class AnySexTo
         {
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Danh sách",
+                title = "Danh sách: " + (selList ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = lists
             }
@@ -354,7 +383,7 @@ public static class AnySexTo
         {
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (selCat ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = categories.Select(x =>
                     new Shared.Models.SISI.Base.MenuItem(
@@ -368,7 +397,7 @@ public static class AnySexTo
             // 40 trang /channels (~1240 muc) -> chi lay 300 muc dau cho 1 submenu
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Kênh",
+                title = "Kênh: " + (selCh ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = channels.Take(300).Select(x =>
                     new Shared.Models.SISI.Base.MenuItem(

@@ -501,17 +501,36 @@ public static class DuJavTo
     // KHONG co nhom Dien vien: site co ~38k dien vien, lay vai chuc nguoi
     // top vao menu vua thieu vua kho chiu -> bo han (2026-10-06).
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
-        string host, IReadOnlyList<(string name, string path)> topics)
+        string host, IReadOnlyList<(string name, string path)> topics, string c = null)
     {
         host = host.TrimEnd('/');
         string cat(string c) => host + "/dujav?c=" + HttpUtility.UrlEncode(c);
+
+        // Nhan dong theo `c`: trending/popular | censored/... | topic path (khong co prefix).
+        string cc = (c ?? "").Trim().Trim('/');
+        string selList = null, selRate = null, selTopic = null;
+
+        if (cc.Equals("trending", StringComparison.OrdinalIgnoreCase)) selList = "Thịnh hành";
+        else if (cc.Equals("popular", StringComparison.OrdinalIgnoreCase)) selList = "Phổ biến";
+        else if (cc.Equals("censored", StringComparison.OrdinalIgnoreCase)) selRate = "Có che";
+        else if (cc.Equals("uncensored", StringComparison.OrdinalIgnoreCase)) selRate = "Không che";
+        else if (cc.Equals("uncen-leak", StringComparison.OrdinalIgnoreCase)) selRate = "Rò rỉ không che";
+        else if (cc.Equals("amateur", StringComparison.OrdinalIgnoreCase)) selRate = "Nghiệp dư";
+        else if (cc.Equals("chinese-av", StringComparison.OrdinalIgnoreCase)) selRate = "Trung Quốc";
+        else if (cc.Equals("subtitle", StringComparison.OrdinalIgnoreCase)) selRate = "Có phụ đề";
+        else
+        {
+            foreach (var (name, path) in topics ?? new List<(string, string)>())
+                if (string.Equals((path ?? "").Trim('/'), cc, StringComparison.OrdinalIgnoreCase))
+                { selTopic = name; break; }
+        }
 
         var root = new List<Shared.Models.SISI.Base.MenuItem>();
 
         // Dong 3: list toan cuc (URL rieng, khong phai sort) — xem 9g #3
         root.Add(new Shared.Models.SISI.Base.MenuItem()
         {
-            title = "Danh sách",
+            title = "Danh sách: " + (selList ?? "Tất cả"),
             playlist_url = "submenu",
             submenu = new List<Shared.Models.SISI.Base.MenuItem>()
             {
@@ -522,7 +541,7 @@ public static class DuJavTo
 
         root.Add(new Shared.Models.SISI.Base.MenuItem()
         {
-            title = "Kiểm duyệt",
+            title = "Kiểm duyệt: " + (selRate ?? "Tất cả"),
             playlist_url = "submenu",
             submenu = new List<Shared.Models.SISI.Base.MenuItem>()
             {
@@ -548,7 +567,7 @@ public static class DuJavTo
                     sub.Add(new(name, cat(path)));
                 root.Add(new Shared.Models.SISI.Base.MenuItem()
                 {
-                    title = "Thể loại",
+                    title = "Thể loại: " + (selTopic ?? "Tất cả"),
                     playlist_url = "submenu",
                     submenu = sub
                 });

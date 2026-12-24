@@ -303,15 +303,26 @@ public static class AsianGirlTo
     }
 
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
-        string host, List<(string slug, string name)> cats)
+        string host, List<(string slug, string name)> cats, string c = null)
     {
         host = host.TrimEnd('/');
+
+        string cc = (c ?? "").Trim('/');
+        string selList = null, selCat = null;
+        if (cc.StartsWith("categories/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("categories/".Length);
+            foreach (var (s2, n) in cats ?? new List<(string, string)>())
+                if (string.Equals(s2, slug, StringComparison.OrdinalIgnoreCase)) { selCat = n; break; }
+        }
+        else if (cc.Equals("new", StringComparison.OrdinalIgnoreCase)) selList = "Mới nhất";
+        else if (cc.Equals("hot", StringComparison.OrdinalIgnoreCase)) selList = "Xem nhiều";
 
         var menu = new List<Shared.Models.SISI.Base.MenuItem>()
         {
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Danh sách",
+                title = "Danh sách: " + (selList ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = new List<Shared.Models.SISI.Base.MenuItem>()
                 {
@@ -329,7 +340,7 @@ public static class AsianGirlTo
 
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (selCat ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });

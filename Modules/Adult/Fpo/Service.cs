@@ -337,9 +337,19 @@ public static class FpoTo
 
     public static List<MenuItem> Menu(
         string host,
-        List<(string name, string slug)> categories)
+        List<(string name, string slug)> categories,
+        string c = null)
     {
         host = host.TrimEnd('/');
+
+        string cc = (c ?? "").Trim('/');
+        string selCat = null;
+        if (cc.StartsWith("categories/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("categories/".Length);
+            foreach (var x in categories ?? new List<(string, string)>())
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)) { selCat = x.name; break; }
+        }
 
         var menu = new List<MenuItem>(8);
         if (categories != null && categories.Count > 0)
@@ -349,7 +359,7 @@ public static class FpoTo
                 sub.Add(new MenuItem(x.name, host + "/fpo?c=" + HttpUtility.UrlEncode("categories/" + x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (selCat ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });

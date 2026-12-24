@@ -367,9 +367,40 @@ public static class FreePornVideosTo
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host,
         List<(string name, string slug)> categories = null,
-        List<(string name, string slug)> sites = null)
+        List<(string name, string slug)> sites = null,
+        string c = null)
     {
         host = host.TrimEnd('/');
+
+        // Nhan dong 2 theo `c`: latest-updates/top-rated/most-popular/... | categories/<slug> | sites/<slug>.
+        string cc = (c ?? "").Trim('/');
+        string selList = null, selCat = null, selSite = null;
+
+        if (cc.StartsWith("categories/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("categories/".Length);
+            foreach (var x in categories ?? new List<(string, string)>())
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)) { selCat = x.name; break; }
+        }
+        else if (cc.StartsWith("sites/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("sites/".Length);
+            foreach (var x in sites ?? new List<(string, string)>())
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)) { selSite = x.name; break; }
+        }
+        else
+        {
+            selList = cc.ToLowerInvariant() switch
+            {
+                "latest-updates" => "Mới nhất",
+                "top-rated" => "Đánh giá cao",
+                "most-popular" => "Phổ biến",
+                "most-popular/today" => "Phổ biến hôm nay",
+                "most-popular/week" => "Phổ biến tuần này",
+                "most-popular/month" => "Phổ biến tháng này",
+                _ => null
+            };
+        }
 
         var lists = new List<Shared.Models.SISI.Base.MenuItem>()
         {
@@ -385,7 +416,7 @@ public static class FreePornVideosTo
         {
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Danh sách",
+                title = "Danh sách: " + (selList ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = lists
             }
@@ -396,9 +427,13 @@ public static class FreePornVideosTo
         {
             foreach (var (title, items) in LetterBuckets(host, categories))
             {
+                string bucketTitle = "Thể loại " + title;
+                // Bucket chua muc dang chon -> tiêu đề ghi tên thật.
+                if (selCat != null && items.Any(x => string.Equals(x.title, selCat, StringComparison.OrdinalIgnoreCase)))
+                    bucketTitle = "Thể loại: " + selCat;
                 menu.Add(new Shared.Models.SISI.Base.MenuItem()
                 {
-                    title = "Thể loại " + title,
+                    title = bucketTitle,
                     playlist_url = "submenu",
                     submenu = items
                 });
@@ -409,7 +444,7 @@ public static class FreePornVideosTo
         {
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Trang web",
+                title = "Trang web: " + (selSite ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sites.Select(x =>
                     new Shared.Models.SISI.Base.MenuItem(

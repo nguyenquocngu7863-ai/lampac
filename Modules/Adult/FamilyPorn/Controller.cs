@@ -170,19 +170,15 @@ public class FamilyPornController : BaseSisiController
         return Json(await MenuAsync(null, null, null));
     }
 
-    static List<MenuItem> MenuBase = null;
-
     async Task<List<MenuItem>> MenuAsync(string search, string c, string list)
     {
         var res = FamilyPornTo.MenuHead(host, search, c, list);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        if (MenuBase != null)
-            return MenuBase;
 
         string key = ipkey("familyporn:taxonomy");
 
@@ -190,7 +186,7 @@ public class FamilyPornController : BaseSisiController
             || tax.categories == null || tax.categories.Count == 0)
         {
             if (!await menuLock.WaitAsync(3000))
-                return MenuBase ?? new List<MenuItem>();
+                return new List<MenuItem>();
 
             try
             {
@@ -221,10 +217,8 @@ public class FamilyPornController : BaseSisiController
             }
         }
 
-        var menu = FamilyPornTo.Menu(host, tax.categories, tax.tags);
-        if (tax.categories != null && tax.categories.Count > 0)
-            MenuBase = menu;
-        return menu;
+        // Khong cache MenuItem tinh: nhan dong phu thuoc `c`; chi cache taxonomy.
+        return FamilyPornTo.Menu(host, tax.categories, tax.tags, c);
     }
 
     [HttpGet, Staticache(manually: true)]

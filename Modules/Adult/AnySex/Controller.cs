@@ -95,11 +95,11 @@ public class AnySexController : BaseSisiController
             }
             : AnySexTo.MenuHead(host, search, sort, c);
 
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
         string key = ipkey("anysex:taxonomy");
 
@@ -135,7 +135,8 @@ public class AnySexController : BaseSisiController
                 hybridCache.Set(key, tax, cacheTime(720));
         }
 
-        return AnySexTo.Menu(host, tax.categories, tax.channels);
+        // Khong cache MenuItem tinh: nhan "Danh sách/Thể loại/Kênh: <dang chon>" phu thuoc `c`.
+        return AnySexTo.Menu(host, tax.categories, tax.channels, c);
     }
 
     [HttpGet, Staticache(manually: true)]

@@ -94,11 +94,11 @@ public class FreePornVideosController : BaseSisiController
             }
             : FreePornVideosTo.MenuHead(host, search, sort, c);
 
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
         string key = ipkey("fpv:taxonomy");
 
@@ -134,7 +134,8 @@ public class FreePornVideosController : BaseSisiController
                 hybridCache.Set(key, tax, cacheTime(720));
         }
 
-        return FreePornVideosTo.Menu(host, tax.categories, tax.sites);
+        // Khong cache MenuItem tinh: nhan dong 2 phu thuoc `c`.
+        return FreePornVideosTo.Menu(host, tax.categories, tax.sites, c);
     }
 
     [HttpGet, Staticache(manually: true)]

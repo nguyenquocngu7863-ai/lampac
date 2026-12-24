@@ -393,9 +393,26 @@ public static class CrocotubeTo
     public static List<MenuItem> Menu(
         string host,
         List<(string name, string slug)> categories,
-        List<(string name, string slug)> tags)
+        List<(string name, string slug)> tags,
+        string c = null)
     {
         host = host.TrimEnd('/');
+
+        string cc = (c ?? "").Trim('/');
+        string selCat = null, selTag = null;
+
+        if (cc.StartsWith("categories/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("categories/".Length);
+            foreach (var x in categories ?? new List<(string, string)>())
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)) { selCat = x.name; break; }
+        }
+        else if (cc.StartsWith("tags/", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = cc.Substring("tags/".Length);
+            foreach (var x in tags ?? new List<(string, string)>())
+                if (string.Equals(x.slug, slug, StringComparison.OrdinalIgnoreCase)) { selTag = x.name; break; }
+        }
 
         var menu = new List<MenuItem>(4);
         if (categories != null && categories.Count > 0)
@@ -405,7 +422,7 @@ public static class CrocotubeTo
                 sub.Add(new MenuItem(x.name, host + "/crocotube?c=" + HttpUtility.UrlEncode("categories/" + x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (selCat ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });
@@ -418,7 +435,7 @@ public static class CrocotubeTo
                 sub.Add(new MenuItem(x.name, host + "/crocotube?c=" + HttpUtility.UrlEncode("tags/" + x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thẻ",
+                title = "Thẻ: " + (selTag ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = sub
             });

@@ -110,27 +110,22 @@ public class FpoController : BaseSisiController
         return Json(await MenuAsync(null, null, null));
     }
 
-    static List<MenuItem> MenuBase = null;
-
     async Task<List<MenuItem>> MenuAsync(string search, string c, string list)
     {
         var res = FpoTo.MenuHead(host, search, c, list);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        if (MenuBase != null)
-            return MenuBase;
-
         string key = ipkey("fpo:taxonomy");
 
         if (!hybridCache.TryGetValue(key, out List<(string name, string slug)> categories)
             || categories == null || categories.Count == 0)
         {
             if (!await menuLock.WaitAsync(3000))
-                return MenuBase ?? new List<MenuItem>();
+                return new List<MenuItem>();
 
             try
             {
@@ -153,10 +148,8 @@ public class FpoController : BaseSisiController
             }
         }
 
-        var menu = FpoTo.Menu(host, categories);
-        if (categories != null && categories.Count > 0)
-            MenuBase = menu;
-        return menu;
+        // Khong cache MenuItem tinh: nhan "Thể loại: <dang chon>" phu thuoc `c`.
+        return FpoTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]

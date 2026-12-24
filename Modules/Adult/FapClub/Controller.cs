@@ -44,7 +44,7 @@ public class FapClubController : BaseSisiController
         list = FapClubTo.ClampList(list, search, c);
 
         // menu dòng 1 phải có trong MỌI response playlist (sisi.js đọc json.menu)
-        var menuTask = MenuAsync(list);
+        var menuTask = MenuAsync(list, c);
 
     rhubFallback:
         var cache = await InvokeCacheResult($"fapclub:{c}:{search}:{list}:{pg}", 60, jsonContext.ListPlaylistItem, async e =>
@@ -84,7 +84,7 @@ public class FapClubController : BaseSisiController
     //           Theo luật "site không có sort thì bỏ hẳn dòng 2".
     //   dòng 3  Danh sách (Mới nhất · Top đánh giá · Phổ biến) — FILTER, tập phim khác nhau
     //   dòng 4  Thể loại (50 category)
-    async Task<List<MenuItem>> MenuAsync(string list)
+    async Task<List<MenuItem>> MenuAsync(string list, string c = null)
     {
         var menu = new List<MenuItem>()
         {
@@ -101,9 +101,22 @@ public class FapClubController : BaseSisiController
         var categories = await CategoriesAsync();
         if (categories.Count > 0)
         {
+            // Nhan "Thể loại: <dang chon>" — c = slug category.
+            string cc = (c ?? "").Trim().Trim('/').ToLowerInvariant();
+            string sel = null;
+            if (!string.IsNullOrEmpty(cc))
+            {
+                foreach (var x in categories)
+                {
+                    string u = x.playlist_url ?? "";
+                    int q = u.IndexOf("?c=", StringComparison.OrdinalIgnoreCase);
+                    if (q >= 0 && string.Equals(u.Substring(q + 3).Trim('/'), cc, StringComparison.OrdinalIgnoreCase))
+                    { sel = x.title; break; }
+                }
+            }
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (sel ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = new List<MenuItem>(categories)
             });

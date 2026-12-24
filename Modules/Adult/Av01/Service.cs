@@ -330,6 +330,16 @@ public static class Av01To
     public static string ClampSort(string sort)
         => sort == "hottest" ? "hottest" : "latest";
 
+    static string LookId(List<(string id, string name)> list, string id)
+    {
+        if (list == null || string.IsNullOrEmpty(id))
+            return null;
+        foreach (var x in list)
+            if (string.Equals(x.id, id, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        return id;
+    }
+
     public static List<MenuItem> Menu(
         string host,
         string sort,
@@ -363,11 +373,21 @@ public static class Av01To
             }
         });
 
+        // Nhan "Thể loại/Diễn viên/Nhà sản xuất: <dang chon>" — c = "tag:<id>" | "actress:<id>" | "maker:<id>".
+        string selTag = null, selAct = null, selMaker = null;
+        string cc = (c ?? "").Trim();
+        if (cc.StartsWith("tag:", StringComparison.OrdinalIgnoreCase))
+            selTag = LookId(tags, cc.Substring(4));
+        else if (cc.StartsWith("actress:", StringComparison.OrdinalIgnoreCase))
+            selAct = LookId(actresses, cc.Substring(8));
+        else if (cc.StartsWith("maker:", StringComparison.OrdinalIgnoreCase))
+            selMaker = LookId(makers, cc.Substring(6));
+
         if (tags != null && tags.Count > 0)
         {
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (selTag ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = tags.Select(t => new MenuItem(t.name, link("tag:" + t.id, sort))).ToList()
             });
@@ -377,7 +397,7 @@ public static class Av01To
         {
             menu.Add(new MenuItem()
             {
-                title = "Diễn viên",
+                title = "Diễn viên: " + (selAct ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = actresses.Select(a => new MenuItem(a.name, link("actress:" + a.id, sort))).ToList()
             });
@@ -387,7 +407,7 @@ public static class Av01To
         {
             menu.Add(new MenuItem()
             {
-                title = "Nhà sản xuất",
+                title = "Nhà sản xuất: " + (selMaker ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = makers.Select(m => new MenuItem(m.name, link("maker:" + m.id, sort))).ToList()
             });
