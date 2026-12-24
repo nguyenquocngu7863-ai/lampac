@@ -52,6 +52,30 @@
     { slug: 'the-thao', name: 'Thể Thao' }
   ];
 
+  // ── CSS: poster dọc 2:3 chuẩn kiểu Lampa ──
+  function installStyle() {
+    if (document.getElementById('kkphim-style')) return;
+    var st = document.createElement('style');
+    st.id = 'kkphim-style';
+    st.textContent = [
+      // activity KKPhim: card poster dọc 2:3, bo góc, tiêu đề 2 dòng
+      'body.kkphim-active .card .card__view { padding-bottom: 150% !important; }',
+      'body.kkphim-active .card .card__img { border-radius: 1em !important; width: 100% !important; height: 100% !important; object-fit: cover !important; }',
+      'body.kkphim-active .card .card__title { font-size: 1.3em !important; line-height: 1.2 !important; max-height: 3.2em !important; -webkit-line-clamp: 2; line-clamp: 2; }',
+      'body.kkphim-active .card .card__age { margin-top: .35em !important; font-size: .9em !important; opacity: .6; }',
+      // lưới trong trang chủ: 3 cột (row), card rộng theo tỉ lệ
+      'body.kkphim-active .items-line .card { width: 12.75em !important; padding-bottom: 0 !important; }',
+      // trang danh sách (Category): 3 cột như Lampa
+      'body.kkphim-active .category-full .card { width: 12.75em !important; }'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function mark(on) {
+    if (!document.body) return;
+    document.body.classList.toggle('kkphim-active', !!on);
+  }
+
   var mem = {};
   function mget(k) {
     var c = mem[k];
@@ -226,7 +250,7 @@
   function prepareResults(results) {
     results.forEach(function (el) {
       el.source = SOURCE;
-      el.params = { style: { name: 'collection' }, emit: cardEmit(el) };
+      el.params = { emit: cardEmit(el) };
     });
     return results;
   }
@@ -430,6 +454,14 @@
     if (!Lampa.Maker && !Lampa.Component) return;
     window.plugin_kkphim_started = true;
 
+    installStyle();
+    try {
+      Lampa.Listener.follow('activity', function (e) {
+        if (e.type === 'start' && e.component) {
+          mark(e.component === 'kkphim' || e.component === 'kkphim_list');
+        }
+      });
+    } catch (e) { }
     Lampa.Component.add('kkphim', Feed);
     Lampa.Component.add('kkphim_list', List);
 
