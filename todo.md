@@ -813,6 +813,56 @@ Quy tắc:
 - [x] SexVietDam — `Thể loại`, `Từ khoá` (đo 2026-12-24: 24 item; `Thể loại: Tất cả` / `Từ khoá: Tất cả` → `?c=the-loai/tu-quay` `Thể loại: Tự Quay`; cache `MenuTax` thay cache MenuItem; `splay` rs=4 err=null; `check.sh` 0 error)
 - [x] SexVietTuyChon — `Thể loại` (code xong 2026-12-24: `Menu(host, c)` + tra `Categories` → `Thể loại: <tên|Tất cả>`; **site chết DNS** `dongsexviet.com` (thử `dongsexviet.{net,vn,xyz}`, `sexviettuyenchon.{com,net,xyz}` — không có) nên **không verify runtime được**; `check.sh` 0 error)
 
+### Menu động — đợt 2026-12-24: còn 42 module dùng `title = "Thể loại"` tĩnh (quét bằng grep `Service.cs`)
+
+Đã xong 52 module (có `CatLabel`/`CatTitle`/`LabelOf` hoặc `title = "Thể loại: " +`).
+Còn TODO (chưa có nhãn động, chưa nằm trong checklist 38 ở trên):
+
+- [ ] Analdin
+- [ ] AnySex
+- [ ] AsianGirl
+- [ ] Av01
+- [ ] Crocotube
+- [ ] DuJav
+- [ ] FamilyPorn
+- [ ] FapClub
+- [ ] Fpo
+- [ ] FreePornVideos
+- [ ] GayPornTube
+- [ ] Hclips
+- [ ] Jable
+- [ ] Jav18
+- [ ] JavBangers
+- [ ] JavCt
+- [ ] JavGuru
+- [ ] JavHDToday
+- [ ] JavMit
+- [ ] JavTsunami
+- [ ] JopaOnline
+- [ ] OMGJAV
+- [ ] Po85
+- [ ] SexTb
+- [ ] SexVietop
+- [ ] Sexgenz2
+- [ ] SupJav
+- [ ] TangThon
+- [ ] ThichSex
+- [ ] ThreeMovs
+- [ ] TopGai
+- [ ] Txxx
+- [ ] Upornia
+- [ ] VNsexTop1
+- [ ] Viet69kz
+- [ ] Viet69z
+- [ ] Vietmup
+- [ ] Vjav
+- [ ] Vlxx
+- [ ] Watchporn
+- [ ] YouJizz
+- [ ] Youporn
+
+> `SupJav` đang PAUSED (Cloudflare) — không probe. `SexTb` cần đo lại. Các module khác làm theo khuôn: `Menu(..., string c = null)` + nhãn `Nhóm: <đang chọn | Tất cả>`, cache taxonomy list (lớp `TaxItem`/`MenuTax`, KHÔNG cache `MenuItem` tĩnh), `check.sh` 0 error → `nreload` → đo `?c=<slug>` nhãn tên thật → `splay` không hồi quy.
+
 ### Nhóm C — KHÔNG có submenu (để sau, khảo sát site trước)
 
 - [ ] CamSoda
