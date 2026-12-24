@@ -109,20 +109,20 @@
   function installSetting() {
     if (!window.Lampa || !Lampa.SettingsApi || window.lampac_auto_landscape_setting) return;
     window.lampac_auto_landscape_setting = true;
-    // Dùng chung component 'fasthide' ("Ẩn control nhanh") nếu plugin đó có
-    // mặt — để bật/tắt cạnh nhau trong Cài đặt > Ẩn control nhanh.
-    // Nếu fasthide chưa kịp tạo component (thứ tự nạp plugin khác nhau) thì
-    // tự tạo (addComponent idempotent theo tên component).
+    // Dùng chung component 'player_tweaks' ("Tùy chỉnh player") với fasthide —
+    // để bật/tắt cạnh nhau trong Cài đặt > Tùy chỉnh player.
+    // Nếu component chưa kịp tạo (thứ tự nạp plugin khác nhau) thì tự tạo
+    // (addComponent idempotent theo tên component).
     try {
       Lampa.SettingsApi.addComponent({
-        component: 'fasthide',
-        name: 'Ẩn control nhanh',
+        component: 'player_tweaks',
+        name: 'Tùy chỉnh player',
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>'
       });
     } catch (e) { }
 
     Lampa.SettingsApi.addParam({
-      component: 'fasthide',
+      component: 'player_tweaks',
       param: { name: SETTING, type: 'trigger', values: '', default: true },
       field: {
         name: 'Tự xoay ngang khi phát',

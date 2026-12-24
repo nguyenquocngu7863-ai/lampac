@@ -48,12 +48,12 @@
     try {
       if (!Lampa.SettingsApi) return;
       Lampa.SettingsApi.addComponent({
-        component: 'fasthide',
-        name: 'Ẩn control nhanh',
+        component: 'player_tweaks',
+        name: 'Tùy chỉnh player',
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>'
       });
       Lampa.SettingsApi.addParam({
-        component: 'fasthide',
+        component: 'player_tweaks',
         param: { name: 'hide_ms', type: 'input', values: '', default: '1200' },
         field: { name: 'Thời gian chờ ẩn (ms)', description: 'Mặc định Lampa: 5000 (điện thoại), 3000 (TV). Nhập ví dụ 1200 = 1,2 giây, tối thiểu 300.' },
         onChange: function (value) {
