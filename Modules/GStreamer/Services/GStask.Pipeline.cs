@@ -247,7 +247,13 @@ public partial class GStask
         mq.sink_1
         """);
 
-        if (selectedAudio?.IsAAC == true)
+        // AAC goc chi copy khi KHONG can doi so kenh; neu conf.aac_channels
+        // dat (vd 2) ma track goc nhieu kenh hon (5.1/7.1) thi phai decode +
+        // downmix lai, neu khong center/long tieng (dialogue) bi nho tren loa 2 kenh.
+        bool aacPassthrough = selectedAudio?.IsAAC == true &&
+            (conf.aac_channels <= 0 || (selectedAudio.Channels <= conf.aac_channels));
+
+        if (aacPassthrough)
         {
             sb.AppendLine("""
             mq.src_1 !
