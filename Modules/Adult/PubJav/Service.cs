@@ -1602,7 +1602,8 @@ public static class PubJavTo
 
     public static List<MenuItem> Menu(string host,
         List<(string slug, string name)> genres,
-        List<(string slug, string name)> studios)
+        List<(string slug, string name)> studios,
+        string c = null)
     {
         host = host.TrimEnd('/');
 
@@ -1618,6 +1619,50 @@ public static class PubJavTo
         // THIEU `censored` (form dropdown moi co) nen them `Censored` vao
         // dau. `Uncensored`/`Amateur` da co san trong danh sach nen khong
         // them lai de tranh trung.
+        // Nhãn "Thể loại: <đang chọn>" — đọc từ `c` (genre/<slug> hoặc ?genre=<slug>).
+        var (cpath, cquery) = SplitC(c);
+        string selGenre = null, selStudio = null, selQuality = null;
+
+        string cGenreQ = QVal(cquery, "genre");
+        if (!string.IsNullOrEmpty(cGenreQ) && !cGenreQ.Equals("all", StringComparison.OrdinalIgnoreCase))
+            selGenre = cGenreQ;
+
+        if (cpath.StartsWith("genre/", StringComparison.OrdinalIgnoreCase))
+            selGenre = cpath.Substring(6);
+        else if (cpath.StartsWith("studio/", StringComparison.OrdinalIgnoreCase))
+            selStudio = cpath.Substring(7);
+
+        string cQualQ = QVal(cquery, "quality");
+        if (!string.IsNullOrEmpty(cQualQ))
+            selQuality = cQualQ.ToLowerInvariant() == "hd" ? "HD" : cQualQ.ToLowerInvariant() == "sd" ? "SD" : cQualQ;
+
+        string selGenreName = null;
+        if (!string.IsNullOrEmpty(selGenre))
+        {
+            if (selGenre.Equals("censored", StringComparison.OrdinalIgnoreCase))
+                selGenreName = "Censored";
+            else
+            {
+                foreach (var (slug, name) in genres ?? new List<(string, string)>())
+                    if (string.Equals(slug, selGenre, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selGenreName = string.IsNullOrEmpty(name) ? slug : name;
+                        break;
+                    }
+            }
+        }
+
+        string selStudioName = null;
+        if (!string.IsNullOrEmpty(selStudio))
+        {
+            foreach (var (slug, name) in studios ?? new List<(string, string)>())
+                if (string.Equals(slug, selStudio, StringComparison.OrdinalIgnoreCase))
+                {
+                    selStudioName = string.IsNullOrEmpty(name) ? slug : name;
+                    break;
+                }
+        }
+
         var genreMenu = new List<MenuItem>()
         {
             new("Censored", url("movies?genre=censored&quality=all&year=all&sort=desc"))
@@ -1634,7 +1679,7 @@ public static class PubJavTo
 
         root.Add(new MenuItem()
         {
-            title = "Thể loại",
+            title = "Thể loại: " + (selGenreName ?? "Tất cả"),
             playlist_url = "submenu",
             submenu = genreMenu
         });
@@ -1644,7 +1689,7 @@ public static class PubJavTo
         if (studioMenu.Count > 0)
             root.Add(new MenuItem()
             {
-                title = "Hãng phim",
+                title = "Hãng phim: " + (selStudioName ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = studioMenu
             });
@@ -1652,7 +1697,7 @@ public static class PubJavTo
         // Dong 5: chat luong
         root.Add(new MenuItem()
         {
-            title = "Chất lượng",
+            title = "Chất lượng: " + (selQuality ?? "Tất cả"),
             playlist_url = "submenu",
             submenu = new List<MenuItem>()
             {

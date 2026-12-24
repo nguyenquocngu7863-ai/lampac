@@ -803,14 +803,14 @@ Quy tắc:
 - [x] Pornobriz — `Thể loại` (đo 2026-12-17: home 42 tp 343; `Thể loại: Tất cả|Quan hệ hậu môn (anal)|Khẩu giao (blowjob)` tp 71/222; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=5.9 err=null; `check.sh` 0 error)
 - [x] Pornokaef — `Thể loại` (đo 2026-12-17: home 48 tp 303; `Thể loại: Tất cả|Nga (russkie) tp 79|Hậu môn (anal) tp 58`; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=5.3 err=null; `check.sh` 0 error)
 - [x] Pornve — `Thể loại` (đo 2026-12-17: home 20 item tp 16419; `Thể loại: Tất cả|Quan hệ hậu môn (anal) tp 1452`; `?c=lesbi` 0 item 200; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=1.2 err=null (lần 1 rs=0 do proxy khởi động chậm, proxy đo 676 KB/s); `check.sh` 0 error)
-- [ ] PubJav
+- [x] PubJav — `Sắp xếp`/`Năm` (đã có) + `Thể loại`/`Hãng phim`/`Chất lượng` (đo 2026-12-24: `Thể loại: Tất cả` → `?c=genre/creampie` `Thể loại: Creampie`; `?c=studio/caribbeancom` `Hãng phim: Caribbeancom`; bỏ cache `MenuItem` (`pubjav:menu3`) — cache taxonomy list `pubjav:tax:*`, Menu dựng lại theo `c`; **splay FAIL là baseline** (stash cũng FAIL rs=0, embed site)); `check.sh` 0 error)
 - [x] RusPornoNet — `Thể loại` (đo 2026-12-24: 30 item tp 16; `Thể loại: Tất cả`, `?c=masturbaciya` → `Thể loại: Thủ dâm`; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; slug rác → 200 tên prettify; `splay` rs=4 err=null; `check.sh` 0 error)
-- [ ] Rusvideos
-- [ ] SexDep
-- [ ] SexHihi
-- [ ] SexNetVc
-- [ ] SexPhim
-- [ ] SexVietDam
+- [x] Rusvideos — `Thể loại`, `Sắp xếp` (đo 2026-12-24: 42 item tp 67; `Thể loại: Tất cả` → `?c=zrelye` `Thể loại: Trưởng thành`; `?sort=popularnoe` `Sắp xếp: Phổ biến`; bỏ cache `MenuBase` tĩnh; `splay` rs=4 err=null; `check.sh` 0 error)
+- [x] SexDep — `Thể loại` (code xong 2026-12-24: `MenuCats` + `Menu(host, c)` → `Thể loại: <tên|Tất cả>`; **verify runtime bị chặn**: `init.conf` `"SexDep": {"enable": false}` → `/sexdep` `accsdb/disable`; KHÔNG tự bật; `check.sh` 0 error)
+- [x] SexHihi — `Thể loại`, `Quốc gia` (code xong 2026-12-24: `Menu(host, tax, c)` → `Thể loại: <tên|Tất cả>` / `Quốc gia: <tên|Tất cả>`; cache taxonomy list thay cache MenuItem; **verify runtime bị chặn**: `init.conf` `"SexHihi": {"enable": false}`; `check.sh` 0 error)
+- [x] SexNetVc — `Thể loại`, `Từ khoá` (đo 2026-12-24: 24 item tp 417; `Thể loại: Tất cả` / `Từ khoá: Tất cả` → `?c=the-loai/viet-nam` `Thể loại: Việt Nam` tp 286; cache `MenuTax` thay cache MenuItem; `splay` rs=4 err=null; `check.sh` 0 error)
+- [x] SexPhim — `Danh mục` (đo 2026-12-24: 24 item tp 1137; `Danh mục: Tất cả` → `?c=the-loai/khong-che` `Danh mục: AV Không che`; `?c=danh-sach/phim-le` `Danh mục: Phim lẻ` 20 item; cache taxonomy thay cache MenuItem; **splay FAIL là baseline** — stash cũng FAIL rs=0, embed site trả HTML blogspot; `check.sh` 0 error)
+- [x] SexVietDam — `Thể loại`, `Từ khoá` (đo 2026-12-24: 24 item; `Thể loại: Tất cả` / `Từ khoá: Tất cả` → `?c=the-loai/tu-quay` `Thể loại: Tự Quay`; cache `MenuTax` thay cache MenuItem; `splay` rs=4 err=null; `check.sh` 0 error)
 - [x] SexVietTuyChon — `Thể loại` (code xong 2026-12-24: `Menu(host, c)` + tra `Categories` → `Thể loại: <tên|Tất cả>`; **site chết DNS** `dongsexviet.com` (thử `dongsexviet.{net,vn,xyz}`, `sexviettuyenchon.{com,net,xyz}` — không có) nên **không verify runtime được**; `check.sh` 0 error)
 
 ### Nhóm C — KHÔNG có submenu (để sau, khảo sát site trước)

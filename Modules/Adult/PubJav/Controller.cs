@@ -58,43 +58,18 @@ public class PubJavController : BaseSisiController
     // va chi tao lai 1 lan; neu khong cache thi phai FETCH.
     async Task<List<MenuItem>> MenuAsync(string search, string c)
     {
-        // Base (taxonomy + Chất lượng + Năm) context-free -> cache 1 lần.
-        string memKey = ipkey("pubjav:menu3");
+        // Taxonomy (genres/studios) cache 12h; MenuItem KHONG cache vi nhan
+        // "Thể loại/Hãng phim/Chất lượng: <dang chon>" phu thuoc `c`.
+        var genresTask = TaxonomiesAsync("genres", "genre/");
+        var studiosTask = TaxonomiesAsync("studios", "studio/");
+        await Task.WhenAll(genresTask, studiosTask);
 
-        List<MenuItem> baseMenu = null;
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) &&
-            hit != null && hit.Count > 0)
-        {
-            baseMenu = hit;
-        }
-        else
-        {
-            string hostLocal = host;
-            try
-            {
-                var genresTask = TaxonomiesAsync("genres", "genre/");
-                var studiosTask = TaxonomiesAsync("studios", "studio/");
-                await Task.WhenAll(genresTask, studiosTask);
-
-                var g = await genresTask;
-                var s = await studiosTask;
-
-                if (g.Count > 0 || s.Count > 0)
-                {
-                    baseMenu = PubJavTo.Menu(hostLocal, g, s);
-                    hybridCache.Set(memKey, baseMenu, cacheTime(720), true);
-                }
-            }
-            catch { }
-
-            if (baseMenu == null)
-                baseMenu = PubJavTo.Menu(hostLocal, null, null);
-        }
+        var g = await genresTask;
+        var s = await studiosTask;
 
         // Head (dòng 1 + 2) dựng lại mỗi request — rẻ, phụ thuộc search/c.
         var menu = PubJavTo.MenuHead(host, search, c);
-        if (baseMenu != null)
-            menu.AddRange(baseMenu);
+        menu.AddRange(PubJavTo.Menu(host, g, s, c));
         return menu;
     }
 

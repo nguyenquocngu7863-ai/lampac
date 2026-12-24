@@ -104,7 +104,7 @@ public class SexVietDamController : BaseSisiController
         if (rch?.enable == true)
             StatiCacheDisabled = true;
 
-        return PlaylistResult(cache, await MenuAsync());
+        return PlaylistResult(cache, await MenuAsync(c));
     }
 
     // App CACHE response DAU CA PHIEN -> phai tra menu day du ngay lan dau.
@@ -112,42 +112,49 @@ public class SexVietDamController : BaseSisiController
     static readonly SemaphoreSlim menuLock = new(1, 1);
     const int MenuFetchBudget = 8_000;
 
-    async Task<List<MenuItem>> MenuAsync()
+    sealed class MenuTax
     {
-        string memKey = ipkey("svd:menu");
-
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) &&
-            hit != null && hit.Count > 0)
-            return hit;
-
-        string hostLocal = host;
-
-        if (!await menuLock.WaitAsync(3000))
-            return Fallback(hostLocal);
-
-        try
-        {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) &&
-                hit2 != null && hit2.Count > 0)
-                return hit2;
-
-            var build = BuildMenuAsync(hostLocal, memKey);
-
-            if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return Fallback(hostLocal);
-
-            return await build;
-        }
-        finally
-        {
-            menuLock.Release();
-        }
+        public IReadOnlyList<(string name, string path)> genres { get; set; }
+        public IReadOnlyList<(string name, string path)> tags { get; set; }
     }
 
-    List<MenuItem> Fallback(string hostLocal)
-        => SvdTo.Menu(hostLocal, SvdTo.FallbackGenres, SvdTo.FallbackTags);
+    async Task<List<MenuItem>> MenuAsync(string c)
+    {
+        string memKey = ipkey("svd:taxonomy");
 
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+        if (!hybridCache.TryGetValue(memKey, out MenuTax tax) || tax == null)
+        {
+            string hostLocal = host;
+
+            if (!await menuLock.WaitAsync(3000))
+                return Fallback(hostLocal, c);
+
+            try
+            {
+                if (!hybridCache.TryGetValue(memKey, out tax) || tax == null)
+                {
+                    var build = BuildTaxAsync(memKey);
+
+                    if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
+                        return Fallback(hostLocal, c);
+
+                    tax = await build;
+                }
+            }
+            finally
+            {
+                menuLock.Release();
+            }
+        }
+
+        // Khong cache MenuItem tinh: nhan "Thể loại/Từ khoá: <dang chon>" phu thuoc `c`.
+        return SvdTo.Menu(host, tax.genres, tax.tags, c);
+    }
+
+    List<MenuItem> Fallback(string hostLocal, string c)
+        => SvdTo.Menu(hostLocal, SvdTo.FallbackGenres, SvdTo.FallbackTags, c);
+
+    async Task<MenuTax> BuildTaxAsync(string memKey)
     {
         var genres = (IReadOnlyList<(string name, string path)>)SvdTo.FallbackGenres;
         var tags = SvdTo.FallbackTags;
@@ -168,9 +175,9 @@ public class SexVietDamController : BaseSisiController
         }
         catch { }
 
-        var menu = SvdTo.Menu(hostLocal, genres, tags);
-        hybridCache.Set(memKey, menu, cacheTime(720), true);
-        return menu;
+        var tax = new MenuTax { genres = genres, tags = tags };
+        hybridCache.Set(memKey, tax, cacheTime(720), true);
+        return tax;
     }
 
     // Site khong can Chrome nhung hay bi loi SSL lan dau -> retry + dual path
@@ -541,7 +548,7 @@ public class SexVietDamController : BaseSisiController
             return Json(new { total_pages = 1, list = new List<PlaylistItem>() });
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            await MenuAsync(), total_pages: 1);
+            await MenuAsync(null), total_pages: 1);
     }
 
     async Task<List<PlaylistItem>> LoadRelated(string pageUrl)

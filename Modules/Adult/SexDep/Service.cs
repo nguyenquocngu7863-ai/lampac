@@ -531,8 +531,35 @@ public static class SexDepTo
         return items;
     }
 
-    public static List<MenuItem> Menu(string host)
+    static readonly (string name, string slug)[] MenuCats =
     {
+        ("Việt Nam", "quoc-gia/viet-nam"),
+        ("JAV HD", "the-loai/jav-hd"),
+        ("JAV", "the-loai/jav"),
+        ("Không Che", "the-loai/sex-khong-che"),
+        ("Vietsub", "the-loai/vietsub"),
+        ("Trung Quốc", "quoc-gia/trung-quoc"),
+        ("Âu Mỹ", "quoc-gia/au-my"),
+        ("Hàn Quốc", "quoc-gia/han-quoc"),
+        ("Gái Xinh", "the-loai/gai-xinh")
+    };
+
+    public static List<MenuItem> Menu(string host, string c = null)
+    {
+        string sel = null;
+        string cc = (c ?? "").Trim('/').ToLowerInvariant();
+        if (!string.IsNullOrEmpty(cc))
+        {
+            foreach (var x in MenuCats)
+            {
+                if (string.Equals(x.slug, cc, StringComparison.OrdinalIgnoreCase))
+                {
+                    sel = x.name;
+                    break;
+                }
+            }
+        }
+
         return new List<MenuItem>()
         {
             new MenuItem()
@@ -543,7 +570,7 @@ public static class SexDepTo
             },
             new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (sel ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = new List<MenuItem>()
                 {

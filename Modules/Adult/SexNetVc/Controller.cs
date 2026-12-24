@@ -34,7 +34,7 @@ public class SexNetVcController : BaseSisiController
         if (pg < 1)
             pg = 1;
 
-        var menuTask = MenuAsync();
+        var menuTask = MenuAsync(c);
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
             ipkey($"nvc:{search}:{c}:{pg}"), 10, async e =>
@@ -248,44 +248,52 @@ public class SexNetVcController : BaseSisiController
     }
 
     // ===== menu =====
-    async Task<List<MenuItem>> MenuAsync()
+    sealed class MenuTax
     {
-        string memKey = ipkey("nvc:menu");
+        public IReadOnlyList<(string name, string path)> genres { get; set; }
+        public IReadOnlyList<(string name, string path)> tags { get; set; }
+    }
 
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
+    async Task<List<MenuItem>> MenuAsync(string c)
+    {
+        string memKey = ipkey("nvc:taxonomy");
 
-        if (!await menuLock.WaitAsync(3000))
-            return NvcTo.Menu(host, NvcTo.FallbackGenres, NvcTo.FallbackTags);
-
-        try
+        if (!hybridCache.TryGetValue(memKey, out MenuTax tax) || tax == null)
         {
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) && hit2 != null && hit2.Count > 0)
-                return hit2;
-
-            IReadOnlyList<(string name, string path)> genres = NvcTo.FallbackGenres;
-            IReadOnlyList<(string name, string path)> tags = NvcTo.FallbackTags;
+            if (!await menuLock.WaitAsync(3000))
+                return NvcTo.Menu(host, NvcTo.FallbackGenres, NvcTo.FallbackTags, c);
 
             try
             {
-                var g = NvcTo.Genres(await GetHtmlAsync(NvcTo.SiteHost + "/?view=the-loai"));
-                if (g.Count > 0)
-                    genres = g;
+                if (!hybridCache.TryGetValue(memKey, out tax) || tax == null)
+                {
+                    IReadOnlyList<(string name, string path)> genres = NvcTo.FallbackGenres;
+                    IReadOnlyList<(string name, string path)> tags = NvcTo.FallbackTags;
 
-                var t = NvcTo.Tags(await GetHtmlAsync(NvcTo.SiteHost + "/"));
-                if (t.Count > 0)
-                    tags = t;
+                    try
+                    {
+                        var g = NvcTo.Genres(await GetHtmlAsync(NvcTo.SiteHost + "/?view=the-loai"));
+                        if (g.Count > 0)
+                            genres = g;
+
+                        var t = NvcTo.Tags(await GetHtmlAsync(NvcTo.SiteHost + "/"));
+                        if (t.Count > 0)
+                            tags = t;
+                    }
+                    catch { }
+
+                    tax = new MenuTax { genres = genres, tags = tags };
+                    hybridCache.Set(memKey, tax, cacheTime(720));
+                }
             }
-            catch { }
+            finally
+            {
+                menuLock.Release();
+            }
+        }
 
-            var menu = NvcTo.Menu(host, genres, tags);
-            hybridCache.Set(memKey, menu, cacheTime(720));
-            return menu;
-        }
-        finally
-        {
-            menuLock.Release();
-        }
+        // Khong cache MenuItem tinh: nhan "Thể loại/Từ khoá: <dang chon>" phu thuoc `c`.
+        return NvcTo.Menu(host, tax.genres, tax.tags, c);
     }
 
     async Task<string> GetHtmlAsync(string url, string referer = null)

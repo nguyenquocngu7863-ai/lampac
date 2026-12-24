@@ -257,7 +257,7 @@ public static class SpbTo
         "the-loai/viet-nam-clip"
     };
 
-    public static List<MenuItem> Menu(string host, List<(string kind, string slug, string name)> tax = null)
+    public static List<MenuItem> Menu(string host, List<(string kind, string slug, string name)> tax = null, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/sexphim";
@@ -293,6 +293,26 @@ public static class SpbTo
             new MenuItem() { title = "Tìm kiếm", search_on = "search_on", playlist_url = root }
         };
 
+        // Nhan "Danh mục: <dang chon>" — c la path site ("the-loai/x", "quoc-gia/y", "danh-sach/phim-le").
+        string cc = (c ?? "").Trim('/').ToLowerInvariant();
+        string sel = null;
+        if (!string.IsNullOrEmpty(cc))
+        {
+            if (cc == "danh-sach/phim-le")
+                sel = "Phim lẻ";
+            else
+            {
+                foreach (var t in tax)
+                {
+                    if (string.Equals((t.kind + "/" + t.slug).ToLowerInvariant(), cc, StringComparison.OrdinalIgnoreCase))
+                    {
+                        sel = t.name;
+                        break;
+                    }
+                }
+            }
+        }
+
         var all = new List<MenuItem>() { new MenuItem("Mới nhất", root) };
 
         // List toan cuc cua site: /danh-sach/phim-le co item that (20/trang, co phan trang);
@@ -303,7 +323,7 @@ public static class SpbTo
         all.AddRange(countries);
 
         if (all.Count > 0)
-            menu.Add(new MenuItem() { title = "Danh mục", playlist_url = "submenu", submenu = all });
+            menu.Add(new MenuItem() { title = "Danh mục: " + (sel ?? "Tất cả"), playlist_url = "submenu", submenu = all });
 
         return menu;
     }

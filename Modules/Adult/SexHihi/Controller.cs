@@ -26,7 +26,7 @@ public class SexHihiController : BaseSisiController
         if (pg < 1)
             pg = 1;
 
-        var menuTask = MenuAsync();
+        var menuTask = MenuAsync(c);
 
         // cache key phai du search/c/pg (checklist 9e) + version de doi hinh
         // thay doi khong doc nham cache cu.
@@ -59,34 +59,34 @@ public class SexHihiController : BaseSisiController
     }
 
     // ================= Menu (2 tang) =================
-    async Task<List<MenuItem>> MenuAsync()
+    async Task<List<MenuItem>> MenuAsync(string c)
     {
-        string memKey = ipkey("sexhihi:menu:v2");
+        string memKey = ipkey("sexhihi:taxonomy:v2");
 
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
-
-        var tax = ShhTo.FallbackTax;
-
-        try
+        if (!hybridCache.TryGetValue(memKey, out List<(string kind, string slug, string name)> tax) || tax == null || tax.Count == 0)
         {
-            // Nav day du (the loai + quoc gia) chi co o TRANG CHU "/" —
-            // trang danh sach /danh-sach/phim-moi khong co link quoc-gia.
-            string homeUrl = (string.IsNullOrEmpty(init.host) ? ShhTo.SiteHost : init.host).TrimEnd('/') + "/";
-            string html = await GetPageAsync(homeUrl);
-            if (!string.IsNullOrEmpty(html))
+            tax = ShhTo.FallbackTax;
+
+            try
             {
-                var t = ShhTo.Taxonomy(html);
-                if (t.Count > 0)
-                    tax = t;
+                // Nav day du (the loai + quoc gia) chi co o TRANG CHU "/" —
+                // trang danh sach /danh-sach/phim-moi khong co link quoc-gia.
+                string homeUrl = (string.IsNullOrEmpty(init.host) ? ShhTo.SiteHost : init.host).TrimEnd('/') + "/";
+                string html = await GetPageAsync(homeUrl);
+                if (!string.IsNullOrEmpty(html))
+                {
+                    var t = ShhTo.Taxonomy(html);
+                    if (t.Count > 0)
+                        tax = t;
+                }
             }
+            catch { }
+
+            hybridCache.Set(memKey, tax, cacheTime(720), true);
         }
-        catch { }
 
-        var menu = ShhTo.Menu(host, tax);
-        hybridCache.Set(memKey, menu, cacheTime(720), true);
-
-        return menu;
+        // Khong cache MenuItem tinh: nhan "Thể loại/Quốc gia: <dang chon>" phu thuoc `c`.
+        return ShhTo.Menu(host, tax, c);
     }
 
     // ================= Vidosik =================

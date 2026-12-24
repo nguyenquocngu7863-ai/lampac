@@ -92,7 +92,7 @@ public class SexDepController : BaseSisiController
         if (rch?.enable == true)
             StatiCacheDisabled = true;
 
-        return PlaylistResult(cache, SexDepTo.Menu(host));
+        return PlaylistResult(cache, SexDepTo.Menu(host, c));
     }
 
     // ===== POPUP: /sexdep/genres?uri=<uri detail> + /sexdep?rel=<uri detail> =====

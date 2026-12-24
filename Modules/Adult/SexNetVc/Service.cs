@@ -341,8 +341,11 @@ public static class NvcTo
     public static List<MenuItem> Menu(
         string host,
         IReadOnlyList<(string name, string path)> genres = null,
-        IReadOnlyList<(string name, string path)> tags = null)
+        IReadOnlyList<(string name, string path)> tags = null,
+        string c = null)
     {
+        string cc = (c ?? "").Trim('/').ToLowerInvariant();
+        string selG = null, selT = null;
         var root = new List<MenuItem>()
         {
             new MenuItem()
@@ -357,16 +360,24 @@ public static class NvcTo
         {
             var sub = new List<MenuItem>();
             foreach (var g in genres)
+            {
                 sub.Add(new MenuItem(g.name, host + "/sexnetvc?c=" + g.path));
-            root.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = sub });
+                if (string.Equals((g.path ?? "").Trim('/'), cc, StringComparison.OrdinalIgnoreCase))
+                    selG = g.name;
+            }
+            root.Add(new MenuItem() { title = "Thể loại: " + (selG ?? "Tất cả"), playlist_url = "submenu", submenu = sub });
         }
 
         if (tags != null && tags.Count > 0)
         {
             var sub = new List<MenuItem>();
             foreach (var t in tags)
+            {
                 sub.Add(new MenuItem(t.name, host + "/sexnetvc?c=" + t.path));
-            root.Add(new MenuItem() { title = "Từ khoá", playlist_url = "submenu", submenu = sub });
+                if (string.Equals((t.path ?? "").Trim('/'), cc, StringComparison.OrdinalIgnoreCase))
+                    selT = t.name;
+            }
+            root.Add(new MenuItem() { title = "Từ khoá: " + (selT ?? "Tất cả"), playlist_url = "submenu", submenu = sub });
         }
 
         return root;

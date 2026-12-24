@@ -174,22 +174,17 @@ public class RusvideosController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = RusvideosTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(await MenuBaseAsync(search, c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    // Khong cache MenuItem tinh: nhan "Thể loại: <dang chon>" phu thuoc `c`.
+    Task<List<MenuItem>> MenuBaseAsync(string search, string c)
     {
         if (!string.IsNullOrWhiteSpace(search))
             return Task.FromResult(new List<MenuItem>());
 
-        if (MenuBase != null)
-            return Task.FromResult(MenuBase);
-
-        MenuBase = RusvideosTo.Menu(host);
-        return Task.FromResult(MenuBase);
+        return Task.FromResult(RusvideosTo.Menu(host, c));
     }
 
     [HttpGet, Staticache(manually: true)]

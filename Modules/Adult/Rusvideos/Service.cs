@@ -354,7 +354,7 @@ public static class RusvideosTo
         return res;
     }
 
-    public static List<MenuItem> Menu(string host)
+    public static List<MenuItem> Menu(string host, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/rusvideos";
@@ -363,9 +363,12 @@ public static class RusvideosTo
         foreach (var x in CatsFallback)
             sub.Add(new MenuItem(x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug)));
 
+        string cc = ClampC(c);
+        string sel = string.IsNullOrEmpty(cc) ? null : CatTitle(cc);
+
         return new List<MenuItem>(1)
         {
-            new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = sub }
+            new MenuItem() { title = "Thể loại: " + (sel ?? "Tất cả"), playlist_url = "submenu", submenu = sub }
         };
     }
 

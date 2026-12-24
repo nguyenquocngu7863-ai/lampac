@@ -211,7 +211,7 @@ public static class ShhTo
         ("quoc-gia", "trung-quoc", "Trung Quốc")
     };
 
-    public static List<MenuItem> Menu(string host, List<(string kind, string slug, string name)> tax)
+    public static List<MenuItem> Menu(string host, List<(string kind, string slug, string name)> tax, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/sexhihi";
@@ -219,13 +219,25 @@ public static class ShhTo
         var genres = new List<MenuItem>();
         var countries = new List<MenuItem>();
 
+        string cc = (c ?? "").Trim('/').ToLowerInvariant();
+        string selG = null, selC = null;
+
         foreach (var t in tax ?? new List<(string, string, string)>())
         {
-            string url = root + "?c=" + HttpUtility.UrlEncode(t.kind + "/" + t.slug);
+            string slugFull = t.kind + "/" + t.slug;
+            string url = root + "?c=" + HttpUtility.UrlEncode(slugFull);
             if (t.kind == "quoc-gia")
+            {
                 countries.Add(new MenuItem(t.name, url));
+                if (string.Equals(slugFull, cc, StringComparison.OrdinalIgnoreCase))
+                    selC = t.name;
+            }
             else
+            {
                 genres.Add(new MenuItem(t.name, url));
+                if (string.Equals(slugFull, cc, StringComparison.OrdinalIgnoreCase))
+                    selG = t.name;
+            }
         }
 
         var menu = new List<MenuItem>()
@@ -235,10 +247,10 @@ public static class ShhTo
         };
 
         if (genres.Count > 0)
-            menu.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = genres });
+            menu.Add(new MenuItem() { title = "Thể loại: " + (selG ?? "Tất cả"), playlist_url = "submenu", submenu = genres });
 
         if (countries.Count > 0)
-            menu.Add(new MenuItem() { title = "Quốc gia", playlist_url = "submenu", submenu = countries });
+            menu.Add(new MenuItem() { title = "Quốc gia: " + (selC ?? "Tất cả"), playlist_url = "submenu", submenu = countries });
 
         return menu;
     }

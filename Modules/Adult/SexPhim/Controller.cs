@@ -92,7 +92,7 @@ public class SexPhimController : BaseSisiController
         if (pg < 1)
             pg = 1;
 
-        var menuTask = MenuAsync();
+        var menuTask = MenuAsync(c);
 
         var cache = await InvokeCacheResult<(List<PlaylistItem> playlists, int total_pages)>(
             ipkey($"sexphim:v1:{search}:{c}:{pg}"), 10, async e =>
@@ -126,30 +126,31 @@ public class SexPhimController : BaseSisiController
     }
 
     // ================= Menu =================
-    async Task<List<MenuItem>> MenuAsync()
+    async Task<List<MenuItem>> MenuAsync(string c)
     {
-        string memKey = ipkey("sexphim:menu:v1");
+        string memKey = ipkey("sexphim:taxonomy:v1");
 
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
-
-        var tax = SpbTo.FallbackTax;
-
-        try
+        if (!hybridCache.TryGetValue(memKey, out List<(string kind, string slug, string name)> tax) || tax == null || tax.Count == 0)
         {
-            string html = await GetPageAsync(SpbTo.SiteHost + "/");
-            if (!SpbTo.IsBlocked(html))
-            {
-                var t = SpbTo.Taxonomy(html);
-                if (t.Count > 0)
-                    tax = t;
-            }
-        }
-        catch { }
+            tax = SpbTo.FallbackTax;
 
-        var menu = SpbTo.Menu(host, tax);
-        hybridCache.Set(memKey, menu, cacheTime(720), true);
-        return menu;
+            try
+            {
+                string html = await GetPageAsync(SpbTo.SiteHost + "/");
+                if (!SpbTo.IsBlocked(html))
+                {
+                    var t = SpbTo.Taxonomy(html);
+                    if (t.Count > 0)
+                        tax = t;
+                }
+            }
+            catch { }
+
+            hybridCache.Set(memKey, tax, cacheTime(720), true);
+        }
+
+        // Khong cache MenuItem tinh: nhan "Danh mục: <dang chon>" phu thuoc `c`.
+        return SpbTo.Menu(host, tax, c);
     }
 
     // ================= Popup =================
