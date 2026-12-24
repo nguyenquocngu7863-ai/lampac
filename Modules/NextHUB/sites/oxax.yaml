@@ -1,4 +1,4 @@
-enable: true
+enable: false # đã port sang module Modules/Adult/Oxax (2026-12-24)
 displayindex: 211
 displayname: oxax
 stream_access: apk,cors,web
