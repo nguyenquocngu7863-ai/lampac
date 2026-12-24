@@ -194,7 +194,10 @@
       return {
         url: track.url,
         label: track.label,
-        language: track.language
+        language: track.language,
+        fileName: track.fileName || '',
+        releaseName: track.releaseName || '',
+        source: track.source || ''
       };
     });
   }
@@ -272,10 +275,22 @@
       if (seen[key]) return;
       seen[key] = true;
 
+      // Giữ tên file/release để người dùng và plugin chọn sub khớp file
+      // (submatch) đọc được — trước đây label hiện `subsense-srt-...-0`.
+      var fileName = sub.fileName || sub.filename || '';
+      var releaseName = sub.releaseName || sub.release_name || '';
+      var label = String(sub.label || fileName || sub.id || '');
+      var display = fileName || releaseName || label;
+
       result.push({
         id: sub.id || sub.label || '',
         url: url,
-        lang: sub.lang || sub.language || 'vi'
+        lang: sub.lang || sub.language || 'vi',
+        label: label || sub.id || '',
+        fileName: fileName || releaseName || '',
+        releaseName: releaseName || '',
+        display: display || '',
+        source: sub.source || ''
       });
     });
 
@@ -486,8 +501,11 @@
         if (text) {
           tracks[index] = {
             url: makeVttBlob(text),
-            label: sub.id || 'Sub ' + (index + 1),
-            language: sub.lang || 'vi'
+            label: sub.display || sub.label || sub.id || ('Sub ' + (index + 1)),
+            language: sub.lang || 'vi',
+            fileName: sub.fileName || '',
+            releaseName: sub.releaseName || '',
+            source: sub.source || ''
           };
         } else if (error) {
           log('subtitle file failed:', error.reason);

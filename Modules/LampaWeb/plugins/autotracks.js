@@ -107,9 +107,97 @@
     }
   }
 
+  /* ── Chọn phụ đề khớp file nhất ──
+   * Player.play(params) -> params.title là tên file đang phát (vd
+   * "Mechanic.Resurrection.2016.2160p.HEVC.DV.HDR.Atmos-FraMeSToR.mkv").
+   * Các bản sub có label/fileName/releaseName (AIOStreams API trả fileName
+   * + releaseName; SubDL/SubSource trả release_name).
+   * Chấm điểm theo token trùng: năm, độ phân giải, source (bluray/web-dl),
+   * codec (x264/x265/hevc), group (sau dấu '-' cuối), episode (S01E02). */
+  var currentFileHint = '';
+
+  function tokenize(text) {
+    return (text || '').toString().toLowerCase()
+      .replace(/[\[\]\(\)\{\},;]/g, ' ')
+      .replace(/\.(mkv|mp4|avi|mov|webm|srt|ass|vtt|ssa|sub)\b/g, ' ')
+      .split(/[^a-z0-9]+/)
+      .filter(function (t) { return t && t.length > 1; });
+  }
+
+  function normRes(t) {
+    if (t === '2160' || t === '4k' || t === 'uhd') return '2160p';
+    if (t === '1440') return '1440p';
+    if (t === '1080') return '1080p';
+    if (t === '720') return '720p';
+    if (t === '480') return '480p';
+    return t;
+  }
+
+  var STOP = {
+    the: 1, a: 1, an: 1, and: 1, of: 1, to: 1, in: 1, on: 1, for: 1, with: 1,
+    mkv: 1, mp4: 1, srt: 1, vtt: 1, ass: 1, sub: 1, subtitle: 1, subtitles: 1
+  };
+
+  function scoreTrack(track, hint) {
+    if (!hint) return 0;
+    var ht = tokenize(hint);
+    if (!ht.length) return 0;
+    var hset = Object.create(null), hres = false, hyear = false, hep = '';
+    ht.forEach(function (t) {
+      if (STOP[t]) return;
+      t = normRes(t);
+      if (/^(19|20)\d{2}$/.test(t)) { hyear = true; }
+      if (/^s\d{1,2}$/.test(t) || /^e\d{1,2}$/.test(t)) hep += t + ' ';
+      if (/^\d{3,4}p$/.test(t)) hres = true;
+      hset[t] = 1;
+    });
+
+    var tt = tokenize([
+      track.label, track.fileName, track.releaseName, track.name, track.title
+    ].filter(Boolean).join(' '));
+    if (!tt.length) return 0;
+
+    var score = 0, seen = Object.create(null);
+    tt.forEach(function (t) {
+      if (STOP[t]) return;
+      t = normRes(t);
+      if (seen[t]) return;
+      seen[t] = 1;
+      if (t === '2160p' && hset[t]) score += 6;
+      else if (/^\d{3,4}p$/.test(t)) { if (hset[t]) score += 5; }
+      else if (/^(19|20)\d{2}$/.test(t)) { if (hset[t]) score += 4; }
+      else if (/^s\d{1,2}$/.test(t) || /^e\d{1,2}$/.test(t)) { if (hep.indexOf(t + ' ') >= 0) score += 4; }
+      else if (hset[t]) score += 2;
+    });
+
+    // release group: token cuối của hint nằm sau '-' -> cộng thêm
+    var m = /-([A-Za-z0-9]+)$/.exec((hint || '').replace(/\.(mkv|mp4|avi|m3u8)$/i, ''));
+    if (m) {
+      var g = m[1].toLowerCase();
+      if (tt.indexOf(g) >= 0) score += 5;
+    }
+    return score;
+  }
+
+  function saveHintFromParams(params) {
+    try {
+      var hint = '';
+      if (params) {
+        hint = params.title || params.file || '';
+        if (!hint && params.movie) hint = params.movie.title || params.movie.name || '';
+      }
+      if (!hint && Lampa.Player && typeof Lampa.Player.playlist === 'function') {
+        var pl = Lampa.Player.playlist();
+        if (pl && pl[0] && pl[0].title) hint = pl[0].title;
+      }
+      if (hint) currentFileHint = hint;
+    } catch (e) { }
+  }
+
   /* ── Subtitles ── */
   function selectSub(subs, code) {
     if (!subs || !subs.length) return;
+    var matchOn = storageGet('autotracks_sub_match', 'true') !== 'false';
 
     var i;
 
@@ -119,10 +207,14 @@
     }
 
     var target = null;
+    var bestScore = -1;
     for (i = 0; i < subs.length; i++) {
       if (subs[i].index === -1) continue; // mục "Tắt"
-      if (matchLang(subs[i], code)) { target = subs[i]; break; }
+      if (!matchLang(subs[i], code)) continue;
+      var sc = matchOn ? scoreTrack(subs[i], currentFileHint) : 0;
+      if (sc > bestScore || target === null) { target = subs[i]; bestScore = sc; }
     }
+    if (target && bestScore > 0) log('chon sub khop file nhat:', textOf(target), 'score=' + bestScore);
     if (!target) {
       log('khong co sub', code, 'trong', subs.length, 'ban');
       return;
@@ -175,6 +267,20 @@
     Lampa.SettingsApi.addParam({
       component: 'player',
       param: {
+        name: 'autotracks_sub_match',
+        type: 'trigger',
+        values: '',
+        default: true
+      },
+      field: {
+        name: 'Chọn sub khớp file nhất',
+        description: 'Khi có nhiều phụ đề cùng ngôn ngữ, tự chọn bản trùng nhiều token nhất với tên file đang phát (năm, 1080p, HEVC, nhóm).'
+      }
+    });
+
+    Lampa.SettingsApi.addParam({
+      component: 'player',
+      param: {
         name: SET_SUB,
         type: 'select',
         values: {
@@ -192,11 +298,22 @@
   }
 
   /* ── Hook player events ── */
+  function hookPlay() {
+    if (!Lampa.Player || typeof Lampa.Player.play !== 'function' || Lampa.Player.play.__atHintWrapped) return;
+    var orig = Lampa.Player.play;
+    Lampa.Player.play = function (params) {
+      saveHintFromParams(params);
+      return orig.apply(this, arguments);
+    };
+    Lampa.Player.play.__atHintWrapped = true;
+  }
+
   function start() {
     if (start.done) return;
     start.done = true;
 
     installSettings();
+    hookPlay();
 
     if (!Lampa.PlayerVideo || !Lampa.PlayerVideo.listener || typeof Lampa.PlayerVideo.listener.follow !== 'function') {
       log('PlayerVideo.listener khong kha dung — bo qua');
