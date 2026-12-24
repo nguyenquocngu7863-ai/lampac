@@ -92,6 +92,7 @@ NextHUB hiện giữ **16 site** `enable: true` (xem `grep -l '^enable: true' si
 | `sosushka` | `Sosushka` (`/sosushka`) | 2026-12-21 |
 | `ebasos` | `Ebasos` (`/ebasos`) | 2026-12-21 |
 | `porndig` | `Porndig` (`/porndig`) | 2026-12-21 |
+| `sex-studentki` | `SexStudentki` (`/sexstudentki`) | 2026-12-24 |
 | `youjizz` | `YouJizz` (`/youjizz`) | |
 
 ### Skip / chết (yaml giữ `enable: false`, không port)
@@ -102,10 +103,15 @@ NextHUB hiện giữ **16 site** `enable: true` (xem `grep -l '^enable: true' si
 | `film-adult` | chưa port (`hd.film-adult.com`) |
 | `rusporno` | `wwv.rusporno.org` khác domain với module `RusPornoNet` (`wvw.russkoe-porno.net`), chưa port |
 
-### Còn `enable: true` (12 site chưa port)
+### Còn `enable: true` (10 site chưa port)
 
 `24rolika`, `batsa`, `fapguru`, `hochutv`, `huyamba`, `oxax`,
-`prostoporno`, `sex-studentki`, `trahkino`, `vporno`, `vtrahetv`, `yaeby`.
+`prostoporno`, `trahkino`, `vporno`, `vtrahetv`, `yaeby`.
+
+> Đo 2026-12-24 (lượt port `sex-studentki`): trong 11 site trên, 8 domain đã chết/DNS lỗi
+> (`vporno`, `vtrahetv`, `24rolika`, `huyamba`, `prostoporno`, `trahkino`) hoặc chặn
+> 403/Cloudflare (`batsa`, `fapguru`, `yaeby`); chỉ `hochutv` (200) và `oxax` (200, redirect `ox.oxax.tv`)
+> còn sống. `sex-studentki` đã port (`SexStudentki`) và `enable:false`.
 
 > Khi port tiếp: đặt `enable: false` trong repo **và** `cp` sang
 > `~/lampac-run/module/NextHUB/sites/` rồi `nrestart` (cache `goInit` đến hết ngày + `lowMemoryMode`

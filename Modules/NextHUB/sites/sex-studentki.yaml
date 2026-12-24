@@ -1,4 +1,4 @@
-enable: true
+enable: false
 # Always use the local NextHUB definition. Account/device Kit profiles can
 # otherwise replace this channel with api.xsena.red, whose copy may still point
 # at the retired sex-studentki.live domain.
