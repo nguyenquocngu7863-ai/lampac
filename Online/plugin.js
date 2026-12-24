@@ -1242,6 +1242,12 @@
         var fully = window.innerWidth > 480;
         var scroll_to_element = false;
         var scroll_to_mark = false;
+        // `hash_behold` khong unique khi cac item co cung voice_name (vd phim
+        // le: voice_name = element.text hoac 'Неизвестно' chung cho moi ban).
+        // Khi do `choice.movie_view == hash_behold` dung voi MOI item ->
+        // scroll_to_element bi ghi de, focus nhay xuong item cuoi du van
+        // phat duoc link dau. Chi scroll khi hash khop DUY NHAT.
+        var beholds = {};
         items.forEach(function (element, index) {
           var episode =
             serial && episodes.length && !params.similars
@@ -1324,7 +1330,11 @@
           var image = html.find('.online-prestige__img');
           if (object.balanser) image.hide();
           if (!serial) {
-            if (choice.movie_view == hash_behold) scroll_to_element = html;
+            if (choice.movie_view == hash_behold) {
+              beholds[hash_behold] = (beholds[hash_behold] || 0) + 1;
+              if (beholds[hash_behold] == 1) scroll_to_element = html;
+              else scroll_to_element = false;
+            }
           } else if (typeof episode_last !== 'undefined' && episode_last == episode_num) {
             scroll_to_element = html;
           }
@@ -1357,7 +1367,8 @@
           }
           html.find('.online-prestige__timeline').append(Lampa.Timeline.render(element.timeline));
           if (viewed.indexOf(hash_behold) !== -1) {
-            scroll_to_mark = html;
+            // Cung loi hash trung: chi lay item dau co mark.
+            if (!scroll_to_mark) scroll_to_mark = html;
             html
               .find('.online-prestige__img')
               .append('<div class="online-prestige__viewed">' + Lampa.Template.get('icon_viewed', {}, true) + '</div>');
