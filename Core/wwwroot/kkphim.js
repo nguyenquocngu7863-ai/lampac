@@ -58,15 +58,15 @@
     var st = document.createElement('style');
     st.id = 'kkphim-style';
     st.textContent = [
-      // activity KKPhim: card poster dọc 2:3, bo góc, tiêu đề 2 dòng
-      'body.kkphim-active .card .card__view { padding-bottom: 150% !important; }',
+      // card poster dọc 2:3, bo góc, tiêu đề 2 dòng (chỉ khi đang ở activity KKPhim)
+      'body.kkphim-active .card .card__view { padding-bottom: 150% !important; width: 100% !important; }',
       'body.kkphim-active .card .card__img { border-radius: 1em !important; width: 100% !important; height: 100% !important; object-fit: cover !important; }',
       'body.kkphim-active .card .card__title { font-size: 1.3em !important; line-height: 1.2 !important; max-height: 3.2em !important; -webkit-line-clamp: 2; line-clamp: 2; }',
       'body.kkphim-active .card .card__age { margin-top: .35em !important; font-size: .9em !important; opacity: .6; }',
-      // lưới trong trang chủ: 3 cột (row), card rộng theo tỉ lệ
+      // row ngang: card rộng chuẩn Lampa
       'body.kkphim-active .items-line .card { width: 12.75em !important; padding-bottom: 0 !important; }',
-      // trang danh sách (Category): 3 cột như Lampa
-      'body.kkphim-active .category-full .card { width: 12.75em !important; }'
+      // trang danh sách (grid 5 cột): card theo cột, padding của category-full
+      'body.kkphim-active .category-full .card { width: 100% !important; padding: 0 0.5em 1em 0.5em !important; }'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -257,7 +257,7 @@
 
   function makeLine(row) {
     row.total_pages = row.total_pages || 1;
-    row.params = { items: { mapping: 'grid', cols: 3, align_left: true } };
+    row.params = { items: { mapping: 'line', view: 7, align_left: false }, scroll: { horizontal: true, step: 300 } };
     prepareResults(row.results);
     return Lampa.Utils.addSource(row, SOURCE);
   }
@@ -315,6 +315,9 @@
 
   // ── Component: danh sách (phân trang + đổi loại/thể loại) ──
   function List(object) {
+    // Category đọc params.items từ object.params (object.params = params của activity) → grid 5 cột poster
+    object.params = object.params || {};
+    object.params.items = object.params.items || { mapping: 'grid', cols: 5 };
     var comp = Lampa.Maker.make('Category', object, function (module) {
       module.toggle(Lampa.Maker.module('Category').MASK.base, 'Pagination');
     });
@@ -342,7 +345,7 @@
           results: prepareResults(out.results),
           total_pages: out.total_pages,
           page: out.page,
-          params: { items: { mapping: 'grid', cols: 3 } }
+          params: { items: { mapping: 'grid', cols: 5 } }
         };
         if (resolve) resolve(data);
         else self.build(data);
@@ -385,7 +388,7 @@
         if (!params || !params.query) return;
         var q = params.query;
         Lampa.Activity.push({
-          url: API + '/v1/api/tim-kiem?keyword=' + encodeURIComponent(q) + '&limit=64',
+          url: searchUrl(q),
           title: title + ' — ' + q,
           component: 'kkphim_list',
           page: 1,
@@ -398,6 +401,58 @@
         if (el && el.slug) playSlug(el.slug, el.title);
       }
     };
+  }
+
+  // ── Nút tìm phim (input → kkphim_list với /v1/api/tim-kiem) ──
+  function searchUrl(q) {
+    return API + '/v1/api/tim-kiem?keyword=' + encodeURIComponent(q) + '&limit=64';
+  }
+
+  function openSearch(value) {
+    value = (value || '').trim();
+    if (!value) return;
+    Lampa.Activity.push({
+      url: searchUrl(value),
+      title: TITLE + ' — ' + value,
+      component: 'kkphim_list',
+      page: 1,
+      search: value
+    });
+  }
+
+  function askSearch() {
+    var controller = (Lampa.Controller && Lampa.Controller.enabled) ? Lampa.Controller.enabled().name : 'content';
+    Lampa.Input.edit({
+      title: 'Tìm phim trên ' + TITLE,
+      value: '',
+      free: true,
+      nosave: true
+    }, function (value) {
+      if (value) openSearch(value);
+      else if (Lampa.Controller) Lampa.Controller.toggle(controller);
+    });
+  }
+
+  var SEARCH_ICON = '<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+    '<circle cx="88" cy="88" r="54" stroke="currentColor" stroke-width="14"/>' +
+    '<path d="M128 128l42 42" stroke="currentColor" stroke-width="16" stroke-linecap="round"/></svg>';
+
+  function addSearchButton() {
+    if (window.kkphim_search_btn) return;
+    if (!Lampa.Head || typeof Lampa.Head.addIcon !== 'function') return;
+    window.kkphim_search_btn = true;
+    var btn = Lampa.Head.addIcon(SEARCH_ICON, function () { askSearch(); });
+    if (btn && btn.hide) btn.hide();
+    // chỉ hiện nút khi đang ở activity KKPhim
+    try {
+      Lampa.Listener.follow('activity', function (e) {
+        if (!btn) return;
+        if (e.type === 'start') {
+          if (e.component === 'kkphim' || e.component === 'kkphim_list') btn.show();
+          else btn.hide();
+        }
+      });
+    } catch (e) { }
   }
 
   // ── Sidebar menu item ──
@@ -472,8 +527,9 @@
     try { setupManifest(); } catch (e) { }
 
     addMenu();
+    addSearchButton();
     Lampa.Listener.follow('app', function (e) {
-      if (e.type === 'ready') addMenu();
+      if (e.type === 'ready') { addMenu(); addSearchButton(); }
     });
   }
 
