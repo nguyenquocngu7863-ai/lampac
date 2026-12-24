@@ -77,7 +77,7 @@ public class SexVietTuyChonController : BaseSisiController
             StatiCacheDisabled = true;
 
         return PlaylistResult(cache.Value.playlists, cache.ISingleCache,
-            SexVietTuyChonTo.Menu(host), total_pages: cache.Value.total_pages);
+            SexVietTuyChonTo.Menu(host, c), total_pages: cache.Value.total_pages);
     }
 
     [HttpGet, Staticache(manually: true)]

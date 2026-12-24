@@ -175,24 +175,19 @@ public class RusPornoNetController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c)
     {
         var res = RusPornoNetTo.MenuHead(host, search);
-        res.AddRange(await MenuBaseAsync(search));
+        res.AddRange(await MenuBaseAsync(search, c));
         return res;
     }
 
-    static List<MenuItem> MenuBase = null;
-
-    Task<List<MenuItem>> MenuBaseAsync(string search)
+    // Khong cache MenuItem tinh: dung lai theo `c` moi request (nhan "Thể loại: <dang chon>").
+    async Task<List<MenuItem>> MenuBaseAsync(string search, string c)
     {
         if (!string.IsNullOrWhiteSpace(search))
-            return Task.FromResult(new List<MenuItem>());
+            return new List<MenuItem>();
 
-        if (MenuBase != null)
-            return Task.FromResult(MenuBase);
-
-        // Danh sach the loai tinh tieng Viet (on dinh, khong phu thuoc menu dong).
         var categories = new List<(string name, string slug)>(RusPornoNetTo.CatsFallback);
-        MenuBase = RusPornoNetTo.Menu(host, categories);
-        return Task.FromResult(MenuBase);
+        await Task.CompletedTask;
+        return RusPornoNetTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]

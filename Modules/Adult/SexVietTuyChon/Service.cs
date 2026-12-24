@@ -294,7 +294,7 @@ public static List<(string group, string name, string cpath)> Chips(string html)
 
 // ===== menu (2 tang, khong co sort) =====
     // Site khong co sap xep -> BO HANG dong 2 (khong lam no-op).
-    public static List<Shared.Models.SISI.Base.MenuItem> Menu(string host)
+    public static List<Shared.Models.SISI.Base.MenuItem> Menu(string host, string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/sexviettuyenchon";
@@ -314,9 +314,23 @@ public static List<(string group, string name, string cpath)> Chips(string html)
             sub.Add(new Shared.Models.SISI.Base.MenuItem(
                 name, root + "?c=" + HttpUtility.UrlEncode(slug)));
 
+        string sel = null;
+        if (!string.IsNullOrWhiteSpace(c))
+        {
+            string cc = c.Trim('/').ToLowerInvariant();
+            foreach (var (name, slug) in Categories)
+            {
+                if (string.Equals(slug.Trim('/').ToLowerInvariant(), cc, StringComparison.OrdinalIgnoreCase))
+                {
+                    sel = name;
+                    break;
+                }
+            }
+        }
+
         res.Add(new Shared.Models.SISI.Base.MenuItem
         {
-            title = "Thể loại",
+            title = "Thể loại: " + (sel ?? "Tất cả"),
             playlist_url = "submenu",
             submenu = sub
         });

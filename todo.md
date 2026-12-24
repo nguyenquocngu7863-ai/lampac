@@ -804,14 +804,14 @@ Quy tắc:
 - [x] Pornokaef — `Thể loại` (đo 2026-12-17: home 48 tp 303; `Thể loại: Tất cả|Nga (russkie) tp 79|Hậu môn (anal) tp 58`; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=5.3 err=null; `check.sh` 0 error)
 - [x] Pornve — `Thể loại` (đo 2026-12-17: home 20 item tp 16419; `Thể loại: Tất cả|Quan hệ hậu môn (anal) tp 1452`; `?c=lesbi` 0 item 200; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; `splay` rs=4 t=1.2 err=null (lần 1 rs=0 do proxy khởi động chậm, proxy đo 676 KB/s); `check.sh` 0 error)
 - [ ] PubJav
-- [ ] RusPornoNet
+- [x] RusPornoNet — `Thể loại` (đo 2026-12-24: 30 item tp 16; `Thể loại: Tất cả`, `?c=masturbaciya` → `Thể loại: Thủ dâm`; `Menu(..., c)` + `CatTitle`, bỏ cache tĩnh `MenuBase`; slug rác → 200 tên prettify; `splay` rs=4 err=null; `check.sh` 0 error)
 - [ ] Rusvideos
 - [ ] SexDep
 - [ ] SexHihi
 - [ ] SexNetVc
 - [ ] SexPhim
 - [ ] SexVietDam
-- [ ] SexVietTuyChon
+- [x] SexVietTuyChon — `Thể loại` (code xong 2026-12-24: `Menu(host, c)` + tra `Categories` → `Thể loại: <tên|Tất cả>`; **site chết DNS** `dongsexviet.com` (thử `dongsexviet.{net,vn,xyz}`, `sexviettuyenchon.{com,net,xyz}` — không có) nên **không verify runtime được**; `check.sh` 0 error)
 
 ### Nhóm C — KHÔNG có submenu (để sau, khảo sát site trước)
 
