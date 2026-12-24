@@ -266,15 +266,17 @@ public partial class GStask
         }
         else
         {
-            // Night-mode: nen tieng dong + nang gain giong noi truoc khi encode.
+            // Night-mode: nen dai dong roi nang gain (~+9.5 dB) — tuong duong
+            // Kodi center boost +14 / downmix +6 khi loa 2 kenh (center bi
+            // audioconvert tron -3 dB -> loi thoai rat nho).
             string dialogFilter = conf.dialog_boost ? """
             audiodynamic
                 characteristics=soft-knee
                 mode=compressor
-                threshold=0.12
-                ratio=5.0 !
+                threshold=0.05
+                ratio=8.0 !
             audioamplify
-                amplification=1.5 !
+                amplification=3.0 !
             """ : "";
 
             sb.AppendLine($$"""
