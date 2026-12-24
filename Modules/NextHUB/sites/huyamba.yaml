@@ -4,7 +4,7 @@ displayname: Huyamba
 rch_access: apk,cors
 stream_access: apk,cors
 rchstreamproxy: web
-host: https://play.huyamba.mobi
+host: https://mamba.huyamba.icu
 priorityBrowser: http
 streamproxy_preview: true
 
