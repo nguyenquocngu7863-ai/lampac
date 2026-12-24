@@ -93,6 +93,7 @@ NextHUB hiện giữ **16 site** `enable: true` (xem `grep -l '^enable: true' si
 | `ebasos` | `Ebasos` (`/ebasos`) | 2026-12-21 |
 | `porndig` | `Porndig` (`/porndig`) | 2026-12-21 |
 | `sex-studentki` | `SexStudentki` (`/sexstudentki`) | 2026-12-24 |
+| `hochutv` | `HochuTV` (`/hochutv`) | 2026-12-24 — yaml đổi tên `hochutv.yaml.disabled` |
 | `youjizz` | `YouJizz` (`/youjizz`) | |
 
 ### Skip / chết (yaml giữ `enable: false`, không port)
@@ -105,7 +106,7 @@ NextHUB hiện giữ **16 site** `enable: true` (xem `grep -l '^enable: true' si
 
 ### Còn `enable: true` (10 site chưa port)
 
-`24rolika`, `batsa`, `fapguru`, `hochutv`, `huyamba`, `oxax`,
+`24rolika`, `batsa`, `fapguru`, `huyamba`, `oxax`,
 `prostoporno`, `trahkino`, `vporno`, `vtrahetv`, `yaeby`.
 
 > Đo 2026-12-24 (lượt port `sex-studentki`): trong 11 site trên, 8 domain đã chết/DNS lỗi
