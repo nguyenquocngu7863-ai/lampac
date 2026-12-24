@@ -2,338 +2,338 @@
   "secuses": true,
   "results": [
     {
-      "title": "Популярные",
+      "title": "Phổ biến",
       "results": [
         {
           "name": "BwaRC",
           "author": "bwa.ad",
           "link": "http://bwa.ad/rc",
-          "descr": "Фильмы и сериалы в онлайн",
+          "descr": "Phim lẻ và phim bộ trực tuyến",
           "available_lampa": 1
         },
         {
-          "name": "Онлайн Мод",
+          "name": "Mod trực tuyến",
           "author": "@t_anton",
           "link": "https://nb557.github.io/plugins/online_mod.js",
-          "descr": "Фильмы и сериалы в онлайн.",
+          "descr": "Phim lẻ và phim bộ trực tuyến.",
           "available_lampa": 1
         },
         {
-          "name": "Телевидение by Skaz ",
+          "name": "Truyền hình by Skaz",
           "author": "@helpiptv",
           "link": "http://skaz.tv/tv.js",
-          "descr": "Бесплатные каналы и 1500+ каналов по подписке, IPTV плейлисты @skaztv_bot",
+          "descr": "Kênh miễn phí và 1500+ kênh theo gói đăng ký, danh sách IPTV @skaztv_bot",
           "available_lampa": 1
         },
         {
           "name": "MODS's",
           "author": "@modss_group",
           "link": "http://lampa.stream/modss",
-          "descr": "Фильмы и сериалы в онлайн. Плюс различные дополнения через меню настроек Modss",
+          "descr": "Phim lẻ và phim bộ trực tuyến. Kèm nhiều tiện ích qua menu cài đặt Modss",
           "available_lampa": 1
         },
         {
           "name": "Showy",
           "author": "Showy",
           "link": "http://showy.online/m.js",
-          "descr": "Фильмы и сериалы в онлайн",
+          "descr": "Phim lẻ và phim bộ trực tuyến",
           "available_lampa": 1
         }
       ],
       "hpu": "best"
     },
     {
-      "title": "Видео",
+      "title": "Video",
       "results": [
         {
           "name": "BwaRC",
           "author": "bwa.ad",
           "link": "http://bwa.ad/rc",
-          "descr": "Фильмы и сериалы в онлайн",
+          "descr": "Phim lẻ và phim bộ trực tuyến",
           "available_lampa": 1
         },
         {
-          "name": "Онлайн Мод",
+          "name": "Mod trực tuyến",
           "author": "@t_anton",
           "link": "https://nb557.github.io/plugins/online_mod.js",
-          "descr": "Фильмы и сериалы в онлайн",
+          "descr": "Phim lẻ và phim bộ trực tuyến",
           "available_lampa": 1
         },
         {
-          "name": "Клубничка 18+",
+          "name": "Nội dung 18+",
           "author": "bwa.ad",
           "link": "http://bwa.ad/re",
-          "descr": "Онлайн просмотр контента для взрослых, больше 30 сайтов",
+          "descr": "Xem nội dung người lớn trực tuyến, hơn 30 trang",
           "available_lampa": 1
         },
         {
           "name": "Xsena 18+",
           "author": "xsena",
           "link": "http://e.xsena.red",
-          "descr": "Онлайн просмотр контента для взрослых, больше 40 сайтов",
+          "descr": "Xem nội dung người lớn trực tuyến, hơn 40 trang",
           "available_lampa": 1
         },
         {
           "name": "Filmix",
           "author": "@lampa_land",
           "link": "https://lampaplugins.github.io/store/fx.js",
-          "descr": "Фильмы и сериалы в онлайн",
+          "descr": "Phim lẻ và phim bộ trực tuyến",
           "available_lampa": 1
         },
         {
           "name": "Showy",
           "author": "Showy",
           "link": "http://showy.online/m.js",
-          "descr": "Фильмы и сериалы в онлайн",
+          "descr": "Phim lẻ và phim bộ trực tuyến",
           "available_lampa": 1
         },
         {
           "name": "MODS's",
           "author": "@modss_group",
           "link": "http://lampa.stream/modss",
-          "descr": "Фильмы и сериалы в онлайн. Плюс различные дополнения через меню настроек Modss",
+          "descr": "Phim lẻ và phim bộ trực tuyến. Kèm nhiều tiện ích qua menu cài đặt Modss",
           "available_lampa": 1
         },
         {
-          "name": "Онлайн Stream",
+          "name": "Trực tuyến Stream",
           "author": "",
           "link": "http://arkmv.ru/vod",
-          "descr": "Онлайн",
+          "descr": "Trực tuyến",
           "available_lampa": 1
         },
         {
-          "name": "Онлайн Stream 2",
+          "name": "Trực tuyến Stream 2",
           "author": "",
           "link": "http://llpp.in/v/vod.js",
-          "descr": "Онлайн",
+          "descr": "Trực tuyến",
           "available_lampa": 1
         }
       ],
       "hpu": "video"
     },
     {
-      "title": "Управление",
+      "title": "Điều khiển",
       "results": [
         {
-          "name": "Подборки",
+          "name": "Tuyển tập",
           "author": "@lampa_land",
           "link": "https://lampaplugins.github.io/store/p.js",
-          "descr": "Подборки от онлайн кинотеатров, мультсериалы и мультфильмы.",
+          "descr": "Tuyển tập từ rạp trực tuyến, phim hoạt hình.",
           "available_lampa": 1
         },
         {
-          "name": "Добавляет пункт \"Парсер\" в меню",
+          "name": "Thêm mục \"Trình phân tích\" vào menu",
           "author": "@lampa",
           "link": "http://cub.best/plugin/etor",
-          "descr": "Плагин для ТВ, на которых Lampa установлена через официальные магазины LG Store и Tizen App Store. Включает в настройках отображение пунктов Парсер и Torrserver",
+          "descr": "Dành cho TV cài Lampa qua LG Store và Tizen App Store. Bật mục Trình phân tích và Torrserver trong cài đặt",
           "available_lampa": 1
         },
         {
-          "name": "Публичные парсеры",
+          "name": "Trình phân tích công khai",
           "author": "@lme",
           "link": "{localhost}/plugins/pubtorr.js",
-          "descr": "Сборник публичных парсеров отображением статуса доступности",
+          "descr": "Bộ sưu tập trình phân tích công khai, có hiển thị trạng thái hoạt động",
           "available_lampa": 1
         },
         {
-          "name": "Вторая кнопка Торренты",
+          "name": "Nút Torrent thứ hai",
           "author": "@VitalikPVA",
           "link": "{localhost}/plugins/torrents.js",
-          "descr": "Плагин добавляет вторую кнопку Торренты",
+          "descr": "Thêm nút Torrent thứ hai vào thẻ phim",
           "available_lampa": 1
         },
         {
-          "name": "Горячие кнопки",
+          "name": "Phím tắt nhanh",
           "author": "@nnmd",
           "link": "{localhost}/plugins/hotkeys.js",
-          "descr": "Плагин вызывает меню плеера лампы по кнопкам пульта: 5 - плейлист, 8 - аудиодорожки, 0 - субтитры, channel+/- следующий/предыдущий файл в плейлисте",
+          "descr": "Mở menu trình phát Lampa bằng phím điều khiển: 5 - danh sách phát, 8 - âm thanh, 0 - phụ đề, channel+/- file tiếp/trước",
           "available_lampa": 1
         },
         {
-          "name": "Золотая Тема",
+          "name": "Giao diện vàng",
           "author": "@BazZziliuS",
           "link": "{localhost}/plugins/gold_theme.js",
-          "descr": "Плагин включает золотую тему",
+          "descr": "Bật giao diện vàng",
           "available_lampa": 1
         },
         {
-          "name": "Дополнительные категории",
+          "name": "Danh mục bổ sung",
           "author": "@lme",
           "link": "{localhost}/plugins/nc.js",
-          "descr": "Добавление категорий Мультфильмы, Netflix, Концерты, и прочее",
+          "descr": "Thêm danh mục Hoạt hình, Netflix, Concert và khác",
           "available_lampa": 1
         },
         {
-          "name": "Тип управления",
+          "name": "Kiểu điều khiển",
           "author": "@nemiroff",
           "link": "{localhost}/plugins/select_weapon.js",
-          "descr": "Позволяет выбрать тип управления (Пульт без мышки, Пульт с мышью, Тачскрин), а так же сбросить тип управления выбранный ранее",
+          "descr": "Chọn kiểu điều khiển (điều khiển không chuột, có chuột, cảm ứng) và đặt lại kiểu đã chọn",
           "available_lampa": 1
         },
         {
-          "name": "Старый стиль (Закладки, Нравится, Позже)",
+          "name": "Kiểu cũ (Dấu trang, Thích, Xem sau)",
           "author": "@VitalikPVA",
           "link": "{localhost}/plugins/want.js",
-          "descr": "Возвращает в главное меню старый стиль отображения пунктов (Закладки, Нравится, Позже)",
+          "descr": "Khôi phục kiểu menu cũ (Dấu trang, Thích, Xem sau)",
           "available_lampa": 1
         },
         {
-          "name": "Сброс настроек субтитров",
+          "name": "Đặt lại cài đặt phụ đề",
           "author": "@t_anton",
           "link": "{localhost}/plugins/reset_subs.js",
-          "descr": "Сбрасывает настройки субтитров по умолчанию",
+          "descr": "Đặt lại cài đặt phụ đề về mặc định",
           "available_lampa": 1
         },
         {
-          "name": "Мультфильмы",
+          "name": "Hoạt hình",
           "author": "@AndreyURL54",
           "link": "{localhost}/plugins/mult.js",
-          "descr": "Заменяет пункт Аниме на Мульт",
+          "descr": "Đổi mục Anime thành Hoạt hình",
           "available_lampa": 1
         },
         {
-          "name": "Выключение тача",
+          "name": "Tắt cảm ứng",
           "author": "@t_anton",
           "link": "{localhost}/plugins/not_mobile.js",
-          "descr": "Выключает сенсорное управление, если оно было включено по ошибке",
+          "descr": "Tắt điều khiển cảm ứng nếu lỡ bật",
           "available_lampa": 1
         }
       ],
       "hpu": "control"
     },
     {
-      "title": "Телевидение",
+      "title": "Truyền hình",
       "results": [
         {
-          "name": "ТВ by skaz",
+          "name": "Truyền hình by Skaz",
           "author": "@helpiptv",
           "link": "http://skaz.tv/tv.js",
-          "descr": "Бесплатные каналы и 1500+ каналов по подписке, IPTV плейлисты @skaztv_bot",
+          "descr": "Kênh miễn phí và 1500+ kênh theo gói đăng ký, danh sách IPTV @skaztv_bot",
           "available_lampa": 1
         },
         {
           "name": "Kulik",
           "author": "@SawamuraRen",
           "link": "http://cdn.kulik.uz/cors",
-          "descr": "Просмотр IPTV каналов, отсортированных по различным категориям. Есть возможность поменять стиль плагина, сервер вещания, а также добавить каналы в избранное",
+          "descr": "Xem kênh IPTV theo danh mục. Có thể đổi giao diện, máy chủ phát và thêm kênh vào yêu thích",
           "available_lampa": 1
         },
         {
-          "name": "ТВ by skaz 2.0",
+          "name": "Truyền hình by Skaz 2.0",
           "author": "@helpiptv",
           "link": "http://skaz.tv/tv2.js",
-          "descr": "Версия ТВ by skaz плагина на основе IPTV",
+          "descr": "Bản truyền hình by Skaz dựa trên IPTV",
           "available_lampa": 1
         },
         {
-          "name": "Дизель ТВ",
+          "name": "Diesel TV",
           "author": "@AndreyURL54",
           "link": "https://andreyurl54.github.io/diesel5/diesel.js",
-          "descr": "Бесплатный просмотр телеканалов и коммерческих плейлистов с телепрограммой и записью архива",
+          "descr": "Xem kênh truyền hình và danh sách thương mại miễn phí, có lịch phát sóng và ghi lại",
           "available_lampa": 1
         }
       ],
       "hpu": "tv"
     },
     {
-      "title": "Разное",
+      "title": "Linh tinh",
       "results": [
         {
-          "name": "Логотипы вместо названий",
+          "name": "Dùng logo thay tên phim",
           "author": "@lampa_land",
           "link": "https://lampaplugins.github.io/store/logo.js",
-          "descr": "Отображает логотипы фильмов, вместо названий в карточках",
+          "descr": "Hiển thị logo phim thay cho tên trong thẻ",
           "available_lampa": 1
         },
         {
-          "name": "Кинопоиск",
+          "name": "Kinopoisk",
           "author": "and7ey",
           "link": "https://and7ey.github.io/lampa/kinopoisk.js",
-          "descr": "Отображает в приложении список фильмов из папки Буду смотреть на Кинопоиске",
+          "descr": "Hiển thị danh sách phim trong thư mục Xem sau trên Kinopoisk",
           "available_lampa": 1
         },
         {
           "name": "SomaFM",
           "author": "@tsynik",
           "link": "https://tsynik.github.io/lampa/soma.js",
-          "descr": "Радио для Lampa",
+          "descr": "Radio cho Lampa",
           "available_lampa": 1
         },
         {
-          "name": "Оригинальные названия",
+          "name": "Tên gốc",
           "author": "@BDV_Burik",
           "link": "https://bdvburik.github.io/title.js",
-          "descr": "Добавляет оригинальные названия к фильмам, сериалам.",
+          "descr": "Thêm tên gốc cho phim lẻ, phim bộ.",
           "available_lampa": 1
         },
         {
-          "name": "Импорт/Экспорт закладок, истории",
+          "name": "Nhập/Xuất dấu trang, lịch sử",
           "author": "@lampa_land",
           "link": "https://skaz.tv/export.js",
-          "descr": "Плагин для импорта экспорта закладок, истории",
+          "descr": "Nhập/xuất dấu trang và lịch sử",
           "available_lampa": 1
         },
         {
-          "name": "Shikimori - Каталог аниме",
+          "name": "Shikimori - Danh mục anime",
           "author": "@lme",
           "link": "{localhost}/plugins/shikimori.js",
-          "descr": "Отображает информацию по аниме с Shikimori, так же пытается найти по оригинальному названию на ТМДБ, если найдено множество результато в то покажет меню с выбором",
+          "descr": "Hiển thị thông tin anime từ Shikimori, cũng cố tìm theo tên gốc trên TMDB; nếu nhiều kết quả sẽ hiện menu chọn",
           "available_lampa": 1
         },
-		{
-          "name": "Радио Рекорд (мод плагина от @Tw1cker)",
+        {
+          "name": "Radio Record (bản mod @Tw1cker)",
           "author": "@elenatv99",
           "link": "https://lampaplugins.github.io/store/record.js",
-          "descr": "Радио Рекорд + Радио Вера)))",
+          "descr": "Radio Record + Radio Vera)))",
           "available_lampa": 1
         },
-		{
-          "name": "Радио Records",
+        {
+          "name": "Radio Records",
           "author": "@nemiroff",
           "link": "https://nemiroff.github.io/lampa/rr.js",
-          "descr": "Радио Records",
+          "descr": "Radio Records",
           "available_lampa": 1
         },
         {
-          "name": "Отзывы и рецензии",
+          "name": "Đánh giá và nhận xét",
           "author": "@elenatv99",
           "link": "https://lampaplugins.github.io/store/o.js",
-          "descr": "Добавляет кнопку чтения отзывов с КиноПоиск в карточку фильма или сериала",
+          "descr": "Thêm nút đọc đánh giá Kinopoisk vào thẻ phim",
           "available_lampa": 1
         },
         {
-          "name": "Комментарии с HDRezka",
+          "name": "Bình luận từ HDRezka",
           "author": "@BDV_Burik",
           "link": "{localhost}/plugins/rezkacomment.js",
-          "descr": "Добавляет кнопку чтения отзывов с rezka.ag в карточку фильма или сериала",
+          "descr": "Thêm nút đọc đánh giá từ rezka.ag vào thẻ phim",
           "available_lampa": 1
         },
         {
-          "name": "Рейтинг КиноПоиск и IMDB",
+          "name": "Điểm Kinopoisk và IMDb",
           "author": "@t_anton",
           "link": "{localhost}/plugins/rating.js",
-          "descr": "Показ рейтинга КиноПоиск и IMDB в карточке. Функционал аналогичен части из MODSs, так что их не следует использовать вместе",
+          "descr": "Hiển thị điểm Kinopoisk và IMDb trên thẻ phim. Chức năng tương tự MODSs nên đừng bật cùng nhau",
           "available_lampa": 1
         },
         {
-          "name": "Предзагрузка ts",
+          "name": "Tải trước torrent (ts)",
           "author": "@rootu",
           "link": "{localhost}/plugins/ts-preload.js",
-          "descr": "Плагин визуализации предзагрузки торрентов для встроенного клиента TorrServer",
+          "descr": "Hiển thị tiến trình tải trước torrent cho TorrServer tích hợp",
           "available_lampa": 1
         },
         {
-          "name": "Отключение Websocket",
+          "name": "Tắt Websocket",
           "author": "@rootu",
           "link": "http://plugin.rootu.top/wsoff.js",
-          "descr": "Плагин отключает протокол Websocket, помогает при ошибках на некоторых устройствах",
+          "descr": "Tắt giao thức Websocket, giúp hết lỗi trên một số thiết bị",
           "available_lampa": 1
         },
         {
-          "name": "Поиск локального TorrServer",
+          "name": "Tìm TorrServer nội bộ",
           "author": "@AndreyURL54",
           "link": "{localhost}/plugins/checker.js",
-          "descr": "Плагин позволяет произвести поиск вашего локального TorrServer",
+          "descr": "Tìm TorrServer nội bộ của bạn",
           "available_lampa": 1
         }
       ],

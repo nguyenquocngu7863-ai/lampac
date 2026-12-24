@@ -13,6 +13,20 @@
   var pendingRoots = [];
 
   var exact = {
+    "Store": "Cửa hàng",
+    "Plugin": "Tiện ích",
+    "Plugins": "Tiện ích",
+    "Install": "Cài đặt",
+    "Delete": "Xóa",
+    "Remove": "Xóa",
+    "Turn on": "Bật",
+    "Disable": "Tắt",
+    "Check status": "Kiểm tra trạng thái",
+    "Free": "Miễn phí",
+    "Freemium": "Dùng thử",
+    "Paid": "Trả phí",
+    "Recommendations": "Đề xuất",
+    "Toggle": "Bật/tắt",
     'Online': 'Trực tuyến',
     'Source': 'Nguồn',
     'Filter': 'Bộ lọc',
@@ -263,7 +277,15 @@
       lampac_balanser_timeout: { vi: 'Nguồn sẽ tự đổi sau <span class="timeout">10</span> giây.' },
       lampac_does_not_answer_text: { vi: 'Nguồn ({balanser}) không trả về kết quả' },
       lampac_sisiname: { vi: 'Nội dung 18+' },
-      pirate_store: { vi: 'Kho tiện ích' }
+      pirate_store: { vi: 'Kho tiện ích' },
+      extensions_store: { vi: "Tiện ích mở rộng" },
+      extensions_recomend: { vi: "Đề xuất" },
+      extensions_block: { vi: "Tiện ích" },
+      extensions_item: { vi: "Tiện ích" },
+      extensions_line: { vi: "Dòng tiện ích" },
+      extensions_price_free: { vi: "Miễn phí" },
+      extensions_price_shareware: { vi: "Dùng thử" },
+      extensions_price_paid: { vi: "Trả phí" },
     });
   }
 
