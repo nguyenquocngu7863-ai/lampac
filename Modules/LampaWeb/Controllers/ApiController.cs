@@ -903,7 +903,10 @@ public class ApiController : BaseController
                 plugins.Add(new("{localhost}/sisi-restyle.js", 1, "SISI Restyle", "lampac"));
 
             if (ModInit.conf.initPlugins.sync)
+            {
+                plugins.Add(new("{localhost}/sync-settings.js", 1, "Sync Settings", "lampac"));
                 plugins.Add(new("{localhost}/sync.js", 1, "Синхронизация", "lampac"));
+            }
 
             if (ModInit.conf.initPlugins.timecode)
                 plugins.Add(new("{localhost}/timecode.js", 1, "Синхронизация тайм-кодов", "lampac"));
@@ -1127,7 +1130,10 @@ public class ApiController : BaseController
                 send("sisi-restyle", false);
 
             if (ModInit.conf.initPlugins.sync)
+            {
+                send("sync-settings", false);
                 send("sync", true);
+            }
 
             if (ModInit.conf.initPlugins.timecode)
                 send("timecode", true);
@@ -1269,6 +1275,15 @@ public class ApiController : BaseController
     {
         SetHeadersNoCache();
         string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/online-compact.js", "online-compact.js");
+        return ContentTo(plugin, "application/javascript; charset=utf-8");
+    }
+
+    [HttpGet, AllowAnonymous]
+    [Route("sync-settings.js")]
+    public ActionResult SyncSettingsJs()
+    {
+        SetHeadersNoCache();
+        string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/sync-settings.js", "sync-settings.js", saveCache: false);
         return ContentTo(plugin, "application/javascript; charset=utf-8");
     }
 
