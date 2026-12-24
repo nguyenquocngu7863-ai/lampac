@@ -88,4 +88,7 @@ public class InitPlugins
 
     /// <summary>Loads the GStreamer player helper when the GStreamer module is installed.</summary>
     public bool gst { get; set; } = true;
+
+    /// <summary>Loads AutoLandscape — tự xoay ngang khi vào player (cần fullscreen).</summary>
+    public bool autoLandscape { get; set; } = true;
 }

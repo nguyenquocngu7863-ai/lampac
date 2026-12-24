@@ -838,6 +838,9 @@ public class ApiController : BaseController
             if (ModInit.conf.initPlugins.onlineCompact)
                 plugins.Add(new("{localhost}/online-compact.js", 1, "Online Compact", "lampac"));
 
+            if (ModInit.conf.initPlugins.autoLandscape)
+                plugins.Add(new("{localhost}/auto-landscape.js", 1, "Auto Landscape", "lampac"));
+
             if (ModInit.conf.initPlugins.watch_together)
                 plugins.Add(new("{localhost}/watchtogether.js", 1, "Watch Together", "lampac"));
 
@@ -1108,6 +1111,9 @@ public class ApiController : BaseController
             if (ModInit.conf.initPlugins.onlineCompact)
                 send("online-compact", false);
 
+            if (ModInit.conf.initPlugins.autoLandscape)
+                send("auto-landscape", false);
+
             if (ModInit.conf.initPlugins.watch_together)
                 send("watchtogether", false);
 
@@ -1263,6 +1269,15 @@ public class ApiController : BaseController
     {
         SetHeadersNoCache();
         string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/online-compact.js", "online-compact.js");
+        return ContentTo(plugin, "application/javascript; charset=utf-8");
+    }
+
+    [HttpGet, AllowAnonymous]
+    [Route("auto-landscape.js")]
+    public ActionResult AutoLandscapeJs()
+    {
+        SetHeadersNoCache();
+        string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/auto-landscape.js", "auto-landscape.js");
         return ContentTo(plugin, "application/javascript; charset=utf-8");
     }
 
