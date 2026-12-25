@@ -16,6 +16,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.WebSockets;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -891,7 +893,16 @@ public class MirageController : BaseOnlineController<ModuleConf>
             if (qlist == null || qlist.Count == 0)
                 return;
 
-            edgeHash = await GetEdgeHashFromPage();
+            edgeHash = await GetEdgeHashFromPage(TimeSpan.FromMilliseconds(1200));
+            if (string.IsNullOrEmpty(edgeHash))
+            {
+                string _pnr = jo.Value<string>("pnr");
+                string _pnk = jo.Value<string>("pnk");
+                if (!string.IsNullOrEmpty(_pnr) && !string.IsNullOrEmpty(_pnk))
+                {
+                    edgeHash = await GetEdgeHash(_pnr, _pnk, qlist[0].Name);
+                }
+            }
             if (string.IsNullOrEmpty(edgeHash))
                 return;
 
@@ -975,11 +986,12 @@ public class MirageController : BaseOnlineController<ModuleConf>
         catch { }
     }
 
-    static async Task<string> GetEdgeHashFromPage()
+    static async Task<string> GetEdgeHashFromPage(TimeSpan? timeout = null)
     {
         // trang player tu mo WebSocket va nhan edge_hash; doc tu bien __edge do init script ghi lai
+        var limit = timeout ?? TimeSpan.FromSeconds(20);
         var sw = Stopwatch.StartNew();
-        while (sw.Elapsed < TimeSpan.FromSeconds(20))
+        while (sw.Elapsed < limit)
         {
             var pg = page;
             if (pg == null)
@@ -1004,6 +1016,100 @@ public class MirageController : BaseOnlineController<ModuleConf>
         }
 
         return null;
+    }
+
+    static ClientWebSocket edgeWs;
+    static CancellationTokenSource edgeCts;
+    static string edgeResolution = "1080";
+
+    static async Task<string> GetEdgeHash(string pnr, string pnk, string resolution = "1080")
+    {
+        if (string.IsNullOrEmpty(pnr) || string.IsNullOrEmpty(pnk))
+            return null;
+
+        StartEdgeWatch(pnr, pnk, resolution);
+
+        var sw = Stopwatch.StartNew();
+        while (string.IsNullOrEmpty(edgeHash) && sw.Elapsed < TimeSpan.FromSeconds(15))
+            await Task.Delay(100);
+
+        return edgeHash;
+    }
+
+    static void StartEdgeWatch(string pnr, string pnk, string resolution)
+    {
+        if (edgeWs != null && edgeWs.State == WebSocketState.Open)
+            return;
+
+        edgeCts?.Cancel();
+        try { edgeWs?.Dispose(); } catch { }
+
+        edgeHash = null;
+        edgeResolution = resolution;
+
+        var cts = new CancellationTokenSource();
+        edgeCts = cts;
+
+        var ws = new ClientWebSocket();
+        edgeWs = ws;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                ws.Options.SetRequestHeader("User-Agent", Http.UserAgent);
+
+                await ws.ConnectAsync(new Uri($"{pnr}?sid={pnk}&v=2.1&t={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"), cts.Token);
+
+                async Task Send(string type)
+                {
+                    string payload = JsonConvert.SerializeObject(new
+                    {
+                        type,
+                        current_time = 0,
+                        resolution = edgeResolution,
+                        track_id = "1",
+                        speed = 1,
+                        subtitle = -1,
+                        ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                    });
+
+                    await ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(payload)), WebSocketMessageType.Text, true, cts.Token);
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var buffer = new byte[16 * 1024];
+
+                        while (!cts.IsCancellationRequested && ws.State == WebSocketState.Open)
+                        {
+                            var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), cts.Token);
+                            if (result.MessageType == WebSocketMessageType.Close)
+                                break;
+
+                            string hash = Regex.Match(Encoding.UTF8.GetString(buffer, 0, result.Count), "\"edge_hash\":\"([^\"]+)\"")
+                                .Groups[1].Value;
+
+                            if (!string.IsNullOrEmpty(hash))
+                                edgeHash = hash;
+                        }
+                    }
+                    catch { }
+                }, cts.Token);
+
+                await Send("playback_start");
+                await Send("init");
+
+                while (!cts.IsCancellationRequested && ws.State == WebSocketState.Open)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30), cts.Token);
+                    await Send("playing");
+                }
+            }
+            catch { }
+        });
     }
 
     static void AddStreamHeaders(System.Net.Http.HttpRequestMessage req)
