@@ -220,12 +220,19 @@ public class GstFfmpegController : BaseController
         try
         {
             int segmentSeconds = Math.Max(1, task.conf.segment_seconds);
-            int count = task.SegmentCount;
+
+            // ffmpeg ghi file ro le; HLS van dang chay -> playlist kieu EVENT,
+            // liet ke so segment seam co + ENDLIST khi da xong.
+            int available = task.SegmentCount;
+            int count = available;
             if (count <= 0)
                 count = 1;
 
+            bool finished = task.IsEos || task.IsDead;
+            
+
             sb.AppendLine("#EXTM3U");
-            sb.AppendLine("#EXT-X-PLAYLIST-TYPE:VOD");
+            sb.AppendLine(finished ? "#EXT-X-PLAYLIST-TYPE:VOD" : "#EXT-X-PLAYLIST-TYPE:EVENT");
             sb.AppendLine("#EXT-X-VERSION:7");
             sb.Append("#EXT-X-TARGETDURATION:").Append(segmentSeconds).Append('\n');
             sb.AppendLine("#EXT-X-MEDIA-SEQUENCE:0");
@@ -237,7 +244,8 @@ public class GstFfmpegController : BaseController
                 sb.Append("seg/").Append(i).AppendLine(".m4s");
             }
 
-            sb.AppendLine("#EXT-X-ENDLIST");
+            if (finished)
+                sb.AppendLine("#EXT-X-ENDLIST");
 
             return ContentTo(sb, "application/vnd.apple.mpegurl; charset=utf-8");
         }
