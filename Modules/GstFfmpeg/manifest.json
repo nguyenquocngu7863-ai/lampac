@@ -1,0 +1,9 @@
+{
+  "enable": true,
+  "tree": [
+    "Services",
+    "Models",
+    "Controller.cs",
+    "ModInit.cs"
+  ]
+}
