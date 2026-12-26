@@ -150,14 +150,14 @@
   }
 
   function keepSubsShort(subs) {
-    // Gửi tối đa 3 sub (vi trước) — URL intent quá dài bị Android cắt/WebView chặn.
+    // Gửi TẤT CẢ sub (vi trước) — không giới hạn.
     var sorted = (subs || []).slice().sort(function (a, b) {
       var av = /^v[ie]/i.test(String(a.lang || '')) ? 0 : 1;
       var bv = /^v[ie]/i.test(String(b.lang || '')) ? 0 : 1;
       return av - bv;
     });
     var out = [];
-    for (var i = 0; i < sorted.length && out.length < 3; i++) {
+    for (var i = 0; i < sorted.length; i++) {
       if (sorted[i] && isHttp(sorted[i].url)) out.push(sorted[i]);
     }
     return out;
@@ -190,7 +190,7 @@
     var list = (subList && subList.length) ? subList : (subUrl ? [{ url: subUrl }] : []);
     if (list.length) {
       var urls = [];
-      for (var i = 0; i < list.length && urls.length < 3; i++) {
+      for (var i = 0; i < list.length; i++) {
         var raw = list[i] && (list[i].url || list[i]);
         if (!isHttp(raw)) continue;
         // nếu đã là url /subs/file thì giữ; còn origin url thì bọc qua /subs/file (server đã chuẩn hóa vtt)

@@ -113,7 +113,7 @@ public class BridgeActivity extends Activity {
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(6000);
-            c.setReadTimeout(8000);
+            c.setReadTimeout(15000);
             c.setInstanceFollowRedirects(true);
             int code = c.getResponseCode();
             if (code != 200) return null;
