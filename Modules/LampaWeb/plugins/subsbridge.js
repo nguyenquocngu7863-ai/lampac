@@ -88,11 +88,27 @@
   }
 
   /* ── movie info helpers ── */
+  var lastFullMovie = null;
+
+  function hookFullMovie() {
+    try {
+      if (!Lampa.Listener || typeof Lampa.Listener.follow !== 'function') return;
+      Lampa.Listener.follow('full', function (e) {
+        if (e && e.type === 'complite' && e.data && e.data.movie) lastFullMovie = e.data.movie;
+      });
+    } catch (e) {}
+  }
+
   function movieFromPlay(data) {
-    if (!data || typeof data !== 'object') return null;
-    if (data.movie) return data.movie;
-    if (data.item && typeof data.item === 'object') return data.item;
-    return data;
+    if (data && typeof data === 'object' && data.movie) return data.movie;
+    if (data && typeof data === 'object' && data.item && typeof data.item === 'object') return data.item;
+    try {
+      var act = Lampa.Activity && Lampa.Activity.active && Lampa.Activity.active();
+      if (act && (act.movie || act.card)) return act.movie || act.card;
+    } catch (e) {}
+    if (lastFullMovie) return lastFullMovie;
+    if (data && typeof data === 'object') return data;
+    return null;
   }
 
   function buildSubsQuery(movie, data) {
@@ -249,12 +265,16 @@
         log('session error; fallback bridge');
         launchBridge(videoUrl, tracks.length ? tracks : null, null, null, mode);
       };
+      var mImdb = movie ? (movie.imdb_id || (movie.external_ids && movie.external_ids.imdb_id) || '') : '';
+      var mTmdb = movie ? (movie.tmdb_id || (movie.id && /^\d+$/.test(String(movie.id)) ? parseInt(movie.id, 10) : 0)) : 0;
+      if (!/^tt\d+/i.test(mImdb) && movie && /^tt\d+/i.test(String(movie.id || ''))) mImdb = movie.id;
+      log('session movie', mImdb, mTmdb, movie ? (movie.title || '') : 'no-movie');
       xhr.send(JSON.stringify({
         streamUrl: videoUrl,
-        imdb_id: movie ? (movie.imdb_id || (movie.external_ids && movie.external_ids.imdb_id) || '') : '',
-        tmdb_id: movie ? (movie.tmdb_id || 0) : 0,
-        stremio_id: movie && /^tt\d+/i.test(movie.id || '') ? movie.id : '',
-        q: movie ? (movie.title || '') : '',
+        imdb_id: mImdb || '',
+        tmdb_id: mTmdb || 0,
+        stremio_id: movie && /^tt\d+/i.test(String(movie.id || '')) ? movie.id : '',
+        q: movie ? (movie.title || movie.name || movie.original_title || '') : '',
         serial: movie && (movie.serial || movie.number_of_seasons) ? 1 : 0,
         s: movie ? (movie.season || 0) : 0,
         e: movie ? (movie.episode || 0) : 0,
@@ -395,6 +415,7 @@
     if (start.done) return;
     start.done = true;
     installSettings();
+    hookFullMovie();
     hookOpened();
     hookSubtitles();
     hookPlay();
