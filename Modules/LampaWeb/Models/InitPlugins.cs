@@ -91,4 +91,7 @@ public class InitPlugins
 
     /// <summary>Loads AutoLandscape — tự xoay ngang khi vào player (cần fullscreen).</summary>
     public bool autoLandscape { get; set; } = true;
+
+    /// <summary>Loads SubsBridge — nút "Phát bằng player ngoài" (VLC/MX) kèm sub lampac.</summary>
+    public bool subsbridge { get; set; } = true;
 }

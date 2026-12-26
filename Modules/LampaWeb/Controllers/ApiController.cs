@@ -793,6 +793,17 @@ public class ApiController : BaseController
     }
     #endregion
 
+    #region SubsBridge plugin (nut "Phat bang player ngoai")
+    [HttpGet, AllowAnonymous]
+    [Staticache(20, always: true, setHeadersNoCache: true)]
+    [Route("subsbridge.js")]
+    public ActionResult SubsBridge()
+    {
+        string script = FileCache.ReadAllText($"{ModInit.modpath}/plugins/subsbridge.js", "subsbridge.js", saveCache: false);
+        return ContentTo(script, "application/javascript; charset=utf-8");
+    }
+    #endregion
+
     #region lampainit.js
     [HttpGet, AllowAnonymous]
     [Staticache(20, always: true, setHeadersNoCache: true)]
@@ -883,6 +894,9 @@ public class ApiController : BaseController
 
             if (ModInit.conf.initPlugins.fasthide)
                 plugins.Add(new("{localhost}/fasthide.js", 1, "FastHide — ẩn control nhanh", "lampac"));
+
+            if (ModInit.conf.initPlugins.subsbridge)
+                plugins.Add(new("{localhost}/subsbridge.js", 1, "SubsBridge — phát bằng player ngoài", "lampac"));
 
             if (ModInit.conf.initPlugins.jackett)
                 plugins.Add(new("{localhost}/jackett.js", 1, "Jackett local", "lampac"));
@@ -1107,6 +1121,9 @@ public class ApiController : BaseController
 
             if (ModInit.conf.initPlugins.gst)
                 send("gst", true);
+
+            if (ModInit.conf.initPlugins.subsbridge)
+                send("subsbridge", true);
 
             if (ModInit.conf.initPlugins.online)
                 send("online", true);
