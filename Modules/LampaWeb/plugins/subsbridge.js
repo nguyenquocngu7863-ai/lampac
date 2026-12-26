@@ -187,7 +187,30 @@
     }
     if (lastPlay && lastPlay.movie && lastPlay.movie.title)
       u += '&title=' + encodeURIComponent(lastPlay.movie.title);
-    window.location.href = u;
+
+    // WebView của Lampa APK chặn scheme lạ (window.location.href = lampacbridge://... không mở được).
+    // Dùng Android.openBrowser (AndroidJS.openBrowser) nếu có; fallback location/anchor.
+    try {
+      var android = (typeof Lampa !== 'undefined' && Lampa.Android) ||
+        (typeof window !== 'undefined' && window.Android) || null;
+      if (android && typeof android.openBrowser === 'function') {
+        android.openBrowser(u);
+        return u;
+      }
+      if (typeof AndroidJS !== 'undefined' && typeof AndroidJS.openBrowser === 'function') {
+        AndroidJS.openBrowser(u);
+        return u;
+      }
+    } catch (e) { log('openBrowser bridge error', e && e.message); }
+
+    try {
+      var a = document.createElement('a');
+      a.href = u;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { try { a.remove(); } catch (e) {} }, 500);
+    } catch (e) {}
     return u;
   }
 
