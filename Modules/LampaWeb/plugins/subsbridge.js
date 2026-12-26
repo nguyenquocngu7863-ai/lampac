@@ -179,49 +179,43 @@
   /* ── LampacBridge APK: /lampacbridge.apk ──
    * Scheme: lampacbridge://play?url=<video>&sub=<sub1>|<sub2>|...&title=<ten>
    * Bridge tải sub về thư mục app rồi mở video bằng MX/VLC kèm sub. */
-  function openBridge(videoUrl, subUrl, subList) {
-    var u = 'lampacbridge://play?url=' + encodeURIComponent(videoUrl);
+  function buildBridgeQuery(videoUrl, subUrl, subList) {
+    var u = 'url=' + encodeURIComponent(videoUrl);
     var list = (subList && subList.length) ? subList : (subUrl ? [{ url: subUrl }] : []);
     if (list.length) {
       u += '&sub=' + list.map(function (x) { return encodeURIComponent(x.url || x); }).join('|');
     }
     if (lastPlay && lastPlay.movie && lastPlay.movie.title)
       u += '&title=' + encodeURIComponent(lastPlay.movie.title);
+    return u;
+  }
 
-    // WebView chặn location.href tới scheme lạ (lampacbridge://) → mở bằng Android Intent cho
-    // đúng package bridge (top.rootu.lampacbridge). Dùng Android.openBrowser nếu nó thực thi
-    // được intent; nếu không thì thử window.open _system, anchor _system, rồi location.href.
-    try {
-      var android = (typeof Lampa !== 'undefined' && Lampa.Android) ||
-        (typeof window !== 'undefined' && window.Android) || null;
-      if (android && typeof android.openBrowser === 'function') {
-        android.openBrowser(u);
-        return u;
-      }
-    } catch (e) { log('openBrowser error', e && e.message); }
+  function openBridge(videoUrl, subUrl, subList) {
+    var q = buildBridgeQuery(videoUrl, subUrl, subList);
 
-    try {
-      var w = window.open(u, '_system');
-      if (w) { log('opened via window.open _system'); return u; }
-    } catch (e) {}
+    // Trình duyệt Android (Opera/Chrome): intent:// được chuyển sang Intent hệ thống.
+    // Không dùng AndroidJS/Android.openBrowser (chỉ có trong APK Lampa).
+    var intent = 'intent://play?' + q +
+      '#Intent;scheme=lampacbridge;package=top.rootu.lampacbridge;end';
+    log('open intent', intent.slice(0, 120));
 
     try {
       var a = document.createElement('a');
-      a.href = u;
-      a.target = '_system';
+      a.href = intent;
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { try { a.remove(); } catch (e) {} }, 500);
-      return u;
-    } catch (e) {}
+      return intent;
+    } catch (e) {
+      log('intent anchor error', e && e.message);
+    }
 
-    try { window.location.href = u; } catch (e) {}
-    return u;
+    try { window.location.href = intent; } catch (e) {}
+    return intent;
   }
 
   function openMx(videoUrl, subUrl, subList) {
-    // Ưu tiên bridge APK nếu đã cài; nếu không thì intent trực tiếp MX (không sub).
     try {
       var list = subList || window.__subsbridgeSubList || null;
       var u = openBridge(videoUrl, subUrl, list);
