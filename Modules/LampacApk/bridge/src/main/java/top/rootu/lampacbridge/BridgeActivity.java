@@ -148,7 +148,10 @@ public class BridgeActivity extends Activity {
             "com.brouken.player"
         };
         Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(Uri.parse(videoUrl), "video/*");
+        // Không bắt mime video/* cứng: link .mkv của lampac (stream proxy) nhiều player/OS
+        // không nhận → Android rơi vào DownloadManager (tải 56GB). Chỉ set Data (URI),
+        // để player tự nhận; nếu không có player nào match mới thử video/*.
+        intent.setData(Uri.parse(videoUrl));
         // sub dạng cùng tên file (nếu player tự dò) + extra cho MX/VLC
         if (!subs.isEmpty()) {
             intent.putExtra("subtitle", subs.get(0).getAbsolutePath());
