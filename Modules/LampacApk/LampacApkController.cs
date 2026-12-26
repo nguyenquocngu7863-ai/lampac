@@ -58,6 +58,20 @@ public class LampacApkController : BaseController
 
     [HttpGet]
     [AllowAnonymous]
+    [Route("/lampacbridge.apk")]
+    [Route("/bridge.apk")]
+    public ActionResult LampacBridgeApk()
+    {
+        SetHeadersNoCache();
+        string apk = Path.Combine(ModDir, "assets", "bridge", "lampacbridge.apk");
+        if (!System.IO.File.Exists(apk))
+            return StatusCode(404);
+        Response.Headers[HeaderNames.ContentDisposition] = "attachment; filename=\"lampacbridge.apk\"";
+        return PhysicalFile(apk, ApkContentType);
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
     [Route("/lampac.apk")]
     [Route("/android.apk")]
     public async System.Threading.Tasks.Task<ActionResult> LampacApk(string overwritehost)

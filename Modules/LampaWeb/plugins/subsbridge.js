@@ -166,39 +166,40 @@
   }
 
   function openVlc(videoUrl, subUrl) {
-    // VLC Android không nhận sub kèm URL; sub URL được lưu localStorage + /subs/file
+    // Đi qua bridge APK (sub gắn bằng file cùng tên) nếu đã cài; nếu chưa thì vlc:// thuần.
+    try {
+      var u = openBridge(videoUrl, subUrl, window.__subsbridgeSubList || null);
+      if (u) return u;
+    } catch (e) {}
     var scheme = 'vlc://' + videoUrl;
     window.location.href = scheme;
     return scheme;
   }
 
+  /* ── LampacBridge APK: /lampacbridge.apk ──
+   * Scheme: lampacbridge://play?url=<video>&sub=<sub1>|<sub2>|...&title=<ten>
+   * Bridge tải sub về thư mục app rồi mở video bằng MX/VLC kèm sub. */
+  function openBridge(videoUrl, subUrl, subList) {
+    var u = 'lampacbridge://play?url=' + encodeURIComponent(videoUrl);
+    var list = (subList && subList.length) ? subList : (subUrl ? [{ url: subUrl }] : []);
+    if (list.length) {
+      u += '&sub=' + list.map(function (x) { return encodeURIComponent(x.url || x); }).join('|');
+    }
+    if (lastPlay && lastPlay.movie && lastPlay.movie.title)
+      u += '&title=' + encodeURIComponent(lastPlay.movie.title);
+    window.location.href = u;
+    return u;
+  }
+
   function openMx(videoUrl, subUrl) {
-    var m = /^(https?):\/\/(.*)$/i.exec(videoUrl || '');
-    if (!m) return null;
-
-    // Lampa APK bridge: Lampa.Android.openPlayer(link, data) -> AndroidJS.openPlayer
-    // (app có sẵn package MX: com.mxtech.videoplayer.ad / .pro / .beta).
-    // Truyền sub qua data.subtitle/url để app có thể gắn nếu hỗ trợ.
+    // Ưu tiên bridge APK nếu đã cài; nếu không thì intent trực tiếp MX (không sub).
     try {
-      var android = (typeof Lampa !== 'undefined' && Lampa.Android) ||
-        (typeof window !== 'undefined' && window.Android) || null;
-      if (android && typeof android.openPlayer === 'function') {
-        // APK bridge tự chọn player đã cài (VLC/MX Player/...). Không có tham số
-        // phụ đề chuẩn nên gắn kèm dưới dạng playlist/subs nếu bridge đọc.
-        var payload = { url: videoUrl, title: lastPlay && lastPlay.movie ? (lastPlay.movie.title || '') : '' };
-        if (subUrl) {
-          payload.subtitleUrl = subUrl;
-          payload.subtitles = [{ url: subUrl, language: 'vi', label: 'SubsBridge' }];
-        }
-        android.openPlayer(videoUrl, payload);
-        return 'android.openPlayer';
-      }
-    } catch (e) { log('openPlayer bridge error', e && e.message); }
-
-    var intent = 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() +
-      ';package=' + MX_PACKAGE + ';end';
-    window.location.href = intent;
-    return intent;
+      var list = window.__subsbridgeSubList || null;
+      var u = openBridge(videoUrl, subUrl, list);
+      log('open bridge', u.slice(0, 140));
+      return u;
+    } catch (e) { log('openBridge error', e && e.message); }
+    return null;
   }
 
   function playExternal(mode, data) {
@@ -222,6 +223,7 @@
       var subUrl = buildSubUrl(best);
 
       try {
+        window.__subsbridgeSubList = subs;
         Lampa.Storage.set('subsbridge_last', JSON.stringify({
           url: videoUrl,
           movie: movie ? { title: movie.title, imdb_id: movie.imdb_id, tmdb_id: movie.tmdb_id } : null,

@@ -1,0 +1,188 @@
+package top.rootu.lampacbridge;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Điểm vào của bridge:
+ *
+ *   lampacbridge://play?url=<video>&sub=<sub1>|<sub2>|...&title=<ten>&lang=vi
+ *
+ * Nhận link video, tải phụ đề về /sdcard/Android/data/top.rootu.lampacbridge/files/
+ * (hoặc cache nội bộ) với tên <video-base>.<lang>.srt/.vtt, rồi mở video bằng
+ * MX Player / VLC kèm file phụ đề cùng tên (MX Player tự dò sub cùng thư mục/tên).
+ *
+ * Ngoài ra còn hỗ trợ intent VIEW trên URL với query ?sub=... để mở từ app
+ * khác (LampacAPK).
+ */
+public class BridgeActivity extends Activity {
+
+    static final String TAG = "LampacBridge";
+    static final String DIR_NAME = "subs";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        TextView tv = new TextView(this);
+        tv.setPadding(40, 40, 40, 40);
+        tv.setText("Lampac Bridge\nĐang nhận link...");
+        setContentView(tv);
+
+        Intent i = getIntent();
+        Uri data = i.getData();
+        if (data == null) {
+            tv.setText("Lampac Bridge — mở từ Lampa (lampacbridge://play?url=...&sub=...)");
+            return;
+        }
+
+        // lampacbridge://play?url=...&sub=a|b|c&title=...
+        if ("lampacbridge".equalsIgnoreCase(data.getScheme())) {
+            String url = data.getQueryParameter("url");
+            String subParam = data.getQueryParameter("sub");
+            String title = data.getQueryParameter("title");
+            if (url == null) { tv.setText("Thiếu tham số url"); return; }
+            start(url, subParam, title, tv);
+            return;
+        }
+
+        // fallback: http(s) URL có ?sub=
+        String url = data.toString();
+        String subParam = data.getQueryParameter("sub");
+        start(url, subParam, null, tv);
+    }
+
+    private void start(final String videoUrl, final String subParam, final String title, final TextView status) {
+        new Thread(() -> {
+            try {
+                List<String> subs = new ArrayList<>();
+                if (subParam != null && !subParam.isEmpty()) {
+                    for (String s : subParam.split("\\|")) {
+                        if (!s.trim().isEmpty()) subs.add(s.trim());
+                    }
+                }
+                final List<File> files = new ArrayList<>();
+                if (!subs.isEmpty()) {
+                    File dir = subtitleDir();
+                    if (dir != null && (dir.exists() || dir.mkdirs())) {
+                        for (int i = 0; i < subs.size(); i++) {
+                            File f = download(subs.get(i), dir, "bridge-" + i);
+                            if (f != null) files.add(f);
+                        }
+                    }
+                }
+                runOnUiThread(() -> {
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("Video: ").append(videoUrl).append("\n");
+                    sb.append("Sub tải được: ").append(files.size()).append("\n");
+                    for (File f : files) sb.append("  - ").append(f.getAbsolutePath()).append("\n");
+                    status.setText(sb.toString());
+                    playWithSub(videoUrl, files, title);
+                });
+            } catch (Throwable t) {
+                Log.e(TAG, "bridge", t);
+                runOnUiThread(() -> status.setText("Lỗi: " + t.getMessage()));
+            }
+        }).start();
+    }
+
+    /** Thư mục phụ đề: ưu tiên external app dir (visible cho player), fallback cache */
+    private File subtitleDir() {
+        try {
+            File dir = getExternalFilesDir("subs");
+            if (dir == null) dir = new File(getCacheDir(), "subs");
+            return dir;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private File download(String url, File dir, String name) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setInstanceFollowRedirects(true);
+            int code = c.getResponseCode();
+            if (code != 200) return null;
+            String ct = c.getContentType();
+            String ext = ".vtt";
+            if (ct != null && ct.toLowerCase().contains("subrip")) ext = ".srt";
+            if (url.toLowerCase().contains(".srt")) ext = ".srt";
+            File out = new File(dir, name + ext);
+            try (InputStream in = c.getInputStream(); FileOutputStream fo = new FileOutputStream(out)) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+            }
+            return out;
+        } catch (Exception e) {
+            Log.e(TAG, "download " + url, e);
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** Mở video bằng MX Player / VLC; attach sub nếu có. */
+    private void playWithSub(String videoUrl, List<File> subs, String title) {
+        String[] packages = {
+            "com.mxtech.videoplayer.pro",
+            "com.mxtech.videoplayer.ad",
+            "org.videolan.vlc",
+            "com.brouken.player"
+        };
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(Uri.parse(videoUrl), "video/*");
+        // sub dạng cùng tên file (nếu player tự dò) + extra cho MX/VLC
+        if (!subs.isEmpty()) {
+            intent.putExtra("subtitle", subs.get(0).getAbsolutePath());
+            intent.putExtra("subtitle_path", subs.get(0).getAbsolutePath());
+            intent.putExtra("subtitle_filename", subs.get(0).getAbsolutePath());
+            String[] arr = new String[subs.size()];
+            for (int i = 0; i < subs.size(); i++) arr[i] = subs.get(i).getAbsolutePath();
+            intent.putExtra("subtitle_files", arr);
+        }
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        boolean launched = false;
+        for (String pkg : packages) {
+            Intent i = new Intent(intent);
+            i.setPackage(pkg);
+            if (i.resolveActivity(getPackageManager()) != null) {
+                try {
+                    startActivity(i);
+                    launched = true;
+                    break;
+                } catch (Exception e) {
+                    Log.e(TAG, "launch " + pkg, e);
+                }
+            }
+        }
+        if (!launched) {
+            try {
+                startActivity(Intent.createChooser(intent, "Chọn player"));
+            } catch (Exception e) {
+                Log.e(TAG, "chooser", e);
+            }
+        }
+        finish();
+    }
+}
