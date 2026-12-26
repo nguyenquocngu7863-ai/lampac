@@ -69,35 +69,33 @@ public class BridgeActivity extends Activity {
     }
 
     private void start(final String videoUrl, final String subParam, final String title, final TextView status) {
+        // Mở player NGAY lập tức, không chờ tải sub (tránh người dùng thấy "đơ").
+        runOnUiThread(() -> playWithSub(videoUrl, new ArrayList<>(), title));
+
+        if (subParam == null || subParam.isEmpty()) return;
+
         new Thread(() -> {
             try {
                 List<String> subs = new ArrayList<>();
-                if (subParam != null && !subParam.isEmpty()) {
-                    for (String s : subParam.split("\\|")) {
-                        if (!s.trim().isEmpty()) subs.add(s.trim());
-                    }
+                for (String s : subParam.split("\\|")) {
+                    if (!s.trim().isEmpty()) subs.add(s.trim());
                 }
-                final List<File> files = new ArrayList<>();
-                if (!subs.isEmpty()) {
-                    File dir = subtitleDir();
-                    if (dir != null && (dir.exists() || dir.mkdirs())) {
-                        for (int i = 0; i < subs.size(); i++) {
-                            File f = download(subs.get(i), dir, "bridge-" + i);
-                            if (f != null) files.add(f);
-                        }
-                    }
+                if (subs.isEmpty()) return;
+
+                File dir = subtitleDir();
+                if (dir == null || (!dir.exists() && !dir.mkdirs())) return;
+
+                List<File> files = new ArrayList<>();
+                for (int i = 0; i < subs.size(); i++) {
+                    File f = download(subs.get(i), dir, "bridge-" + i);
+                    if (f != null) files.add(f);
                 }
-                runOnUiThread(() -> {
-                    StringBuilder sb = new StringBuilder();
-                    sb.append("Video: ").append(videoUrl).append("\n");
-                    sb.append("Sub tải được: ").append(files.size()).append("\n");
-                    for (File f : files) sb.append("  - ").append(f.getAbsolutePath()).append("\n");
-                    status.setText(sb.toString());
-                    playWithSub(videoUrl, files, title);
-                });
+                Log.i(TAG, "subs downloaded: " + files.size());
+                if (!files.isEmpty()) {
+                    runOnUiThread(() -> playWithSub(videoUrl, files, title));
+                }
             } catch (Throwable t) {
                 Log.e(TAG, "bridge", t);
-                runOnUiThread(() -> status.setText("Lỗi: " + t.getMessage()));
             }
         }).start();
     }
@@ -117,8 +115,8 @@ public class BridgeActivity extends Activity {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(30000);
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(8000);
             c.setInstanceFollowRedirects(true);
             int code = c.getResponseCode();
             if (code != 200) return null;
@@ -183,6 +181,7 @@ public class BridgeActivity extends Activity {
                 Log.e(TAG, "chooser", e);
             }
         }
-        finish();
+        // close bridge activity immediately (avoid a frozen-looking screen behind player)
+        runOnUiThread(this::finish);
     }
 }

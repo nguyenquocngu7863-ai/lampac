@@ -165,10 +165,10 @@
       '&lang=' + encodeURIComponent(best.lang || 'und') + '&fmt=vtt';
   }
 
-  function openVlc(videoUrl, subUrl) {
+  function openVlc(videoUrl, subUrl, subList) {
     // Đi qua bridge APK (sub gắn bằng file cùng tên) nếu đã cài; nếu chưa thì vlc:// thuần.
     try {
-      var u = openBridge(videoUrl, subUrl, window.__subsbridgeSubList || null);
+      var u = openBridge(videoUrl, subUrl, subList || window.__subsbridgeSubList || null);
       if (u) return u;
     } catch (e) {}
     var scheme = 'vlc://' + videoUrl;
@@ -214,10 +214,10 @@
     return u;
   }
 
-  function openMx(videoUrl, subUrl) {
+  function openMx(videoUrl, subUrl, subList) {
     // Ưu tiên bridge APK nếu đã cài; nếu không thì intent trực tiếp MX (không sub).
     try {
-      var list = window.__subsbridgeSubList || null;
+      var list = subList || window.__subsbridgeSubList || null;
       var u = openBridge(videoUrl, subUrl, list);
       log('open bridge', u.slice(0, 140));
       return u;
@@ -233,12 +233,25 @@
     var subsEnabled = storeGet(SET_SUBTITLE, 'on') !== 'off';
     lastPlay = { url: videoUrl, movie: movie, mode: mode };
 
-    var launch = function (subUrl) {
-      if (mode === 'mx') openMx(videoUrl, subUrl);
-      else openVlc(videoUrl, subUrl);
+    var launch = function (subUrl, subList) {
+      if (mode === 'mx') openMx(videoUrl, subUrl, subList);
+      else openVlc(videoUrl, subUrl, subList);
     };
 
-    if (!subsEnabled) { launch(null); return true; }
+    if (!subsEnabled) { launch(null, null); return true; }
+
+    // Không chờ /subs.json: mở bridge/player ngay (sub tải nền nếu có).
+    // Nếu mạng chậm, player vẫn mở đúng lúc, không bị "đơ".
+    var opened = false;
+    var openOnce = function (subUrl, subs) {
+      if (opened) return;
+      opened = true;
+      launch(subUrl, subs);
+      log('external', mode, subs ? subs.length : 0, 'subs; sub=', subUrl ? subUrl.slice(0, 80) : 'none');
+    };
+
+    // mở ngay sau ~250ms để gom sub nhanh (đa số <1s) — nếu chưa xong vẫn mở không sub.
+    var timer = setTimeout(function () { openOnce(null, null); }, 250);
 
     loadSubs(movie, data, function (subs) {
       subs = keepSubsShort(subs || []);
@@ -256,8 +269,10 @@
         }));
       } catch (e) {}
 
-      launch(subUrl);
-      log('external', mode, subs.length, 'subs; best=', best ? best.lang : 'none', videoUrl.slice(0, 90));
+      if (!opened) {
+        clearTimeout(timer);
+        openOnce(subUrl, subs);
+      }
     });
 
     return true;
