@@ -175,6 +175,26 @@
   function openMx(videoUrl, subUrl) {
     var m = /^(https?):\/\/(.*)$/i.exec(videoUrl || '');
     if (!m) return null;
+
+    // Lampa APK bridge: Lampa.Android.openPlayer(link, data) -> AndroidJS.openPlayer
+    // (app có sẵn package MX: com.mxtech.videoplayer.ad / .pro / .beta).
+    // Truyền sub qua data.subtitle/url để app có thể gắn nếu hỗ trợ.
+    try {
+      var android = (typeof Lampa !== 'undefined' && Lampa.Android) ||
+        (typeof window !== 'undefined' && window.Android) || null;
+      if (android && typeof android.openPlayer === 'function') {
+        // APK bridge tự chọn player đã cài (VLC/MX Player/...). Không có tham số
+        // phụ đề chuẩn nên gắn kèm dưới dạng playlist/subs nếu bridge đọc.
+        var payload = { url: videoUrl, title: lastPlay && lastPlay.movie ? (lastPlay.movie.title || '') : '' };
+        if (subUrl) {
+          payload.subtitleUrl = subUrl;
+          payload.subtitles = [{ url: subUrl, language: 'vi', label: 'SubsBridge' }];
+        }
+        android.openPlayer(videoUrl, payload);
+        return 'android.openPlayer';
+      }
+    } catch (e) { log('openPlayer bridge error', e && e.message); }
+
     var intent = 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() +
       ';package=' + MX_PACKAGE + ';end';
     window.location.href = intent;
