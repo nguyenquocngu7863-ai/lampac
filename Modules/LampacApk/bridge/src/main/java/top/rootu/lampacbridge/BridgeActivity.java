@@ -52,11 +52,18 @@ public class BridgeActivity extends Activity {
             return;
         }
 
-        // lampacbridge://play?url=...&sub=a|b|c&title=...
+        // lampacbridge://play?url=...&sub=a|b|c&title=...&session=...&endpoint=...
         if ("lampacbridge".equalsIgnoreCase(data.getScheme())) {
             String url = data.getQueryParameter("url");
             String subParam = data.getQueryParameter("sub");
             String title = data.getQueryParameter("title");
+            String session = data.getQueryParameter("session");
+            String endpoint = data.getQueryParameter("endpoint");
+            if (session != null && !session.isEmpty() && endpoint != null && !endpoint.isEmpty()) {
+                // Torr-shelf style: bridge tự GET session (stream+subs) rồi mở player
+                resolveSession(endpoint, session, tv);
+                return;
+            }
             if (url == null) { tv.setText("Thiếu tham số url"); return; }
             start(url, subParam, title, tv);
             return;
@@ -66,6 +73,59 @@ public class BridgeActivity extends Activity {
         String url = data.toString();
         String subParam = data.getQueryParameter("sub");
         start(url, subParam, null, tv);
+    }
+
+    // GET endpoint/subs/session/<token> → {streamUrl,title,subs:[{url,lang,label}]}
+    private void resolveSession(final String endpoint, final String token, final TextView status) {
+        new Thread(() -> {
+            try {
+                String base = endpoint.endsWith("/") ? endpoint : endpoint + "/";
+                URL u = new URL(base + "subs/session/" + token);
+                HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(15000);
+                int code = c.getResponseCode();
+                if (code != 200) {
+                    Log.e(TAG, "session http " + code);
+                    runOnUiThread(() -> status.setText("Session lỗi " + code));
+                    return;
+                }
+                java.io.InputStream in = c.getInputStream();
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                in.close();
+                c.disconnect();
+                String body = new String(bos.toByteArray(), "UTF-8");
+                org.json.JSONObject root = new org.json.JSONObject(body);
+                String streamUrl = root.optString("streamUrl", "");
+                String title = root.optString("title", "");
+                org.json.JSONArray subsArr = root.optJSONArray("subs");
+                List<String> subUrls = new ArrayList<>();
+                if (subsArr != null) {
+                    for (int i = 0; i < subsArr.length(); i++) {
+                        org.json.JSONObject so = subsArr.optJSONObject(i);
+                        if (so == null) continue;
+                        String su = so.optString("url", "");
+                        if (su.startsWith("http://") || su.startsWith("https://")) subUrls.add(su);
+                    }
+                }
+                Log.i(TAG, "session resolved: stream=" + (streamUrl.isEmpty() ? "none" : "ok") + " subs=" + subUrls.size());
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < subUrls.size(); i++) {
+                    if (i > 0) sb.append('|');
+                    sb.append(subUrls.get(i));
+                }
+                final String subParam = sb.toString();
+                final String frUrl = streamUrl;
+                final String frTitle = title;
+                runOnUiThread(() -> start(frUrl, subParam.isEmpty() ? null : subParam, frTitle, status));
+            } catch (Throwable t) {
+                Log.e(TAG, "session resolve", t);
+                runOnUiThread(() -> status.setText("Session lỗi: " + t.getMessage()));
+            }
+        }).start();
     }
 
     private void start(final String videoUrl, final String subParam, final String title, final TextView status) {

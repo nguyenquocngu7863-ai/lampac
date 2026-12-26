@@ -171,45 +171,23 @@
       '&lang=' + encodeURIComponent(best.lang || 'und') + '&fmt=vtt';
   }
 
-  function openVlc(videoUrl, subUrl, subList) {
-    // Đi qua bridge APK (sub gắn bằng file cùng tên) nếu đã cài; nếu chưa thì vlc:// thuần.
-    try {
-      var u = openBridge(videoUrl, subUrl, subList || window.__subsbridgeSubList || null);
-      if (u) return u;
-    } catch (e) {}
-    var scheme = 'vlc://' + videoUrl;
-    window.location.href = scheme;
-    return scheme;
-  }
-
-  /* ── LampacBridge APK: /lampacbridge.apk ──
-   * Scheme: lampacbridge://play?url=<video>&sub=<sub1>|<sub2>|...&title=<ten>
-   * Bridge tải sub về thư mục app rồi mở video bằng MX/VLC kèm sub. */
-  function buildBridgeQuery(videoUrl, subUrl, subList) {
-    var u = 'url=' + encodeURIComponent(videoUrl);
-    var list = (subList && subList.length) ? subList : (subUrl ? [{ url: subUrl }] : []);
+  function launchBridge(videoUrl, subList, token, endpoint, mode) {
+    var q = 'url=' + encodeURIComponent(videoUrl);
+    if (token) q += '&session=' + encodeURIComponent(token) + '&endpoint=' + encodeURIComponent(endpoint || SERVER);
+    var list = subList || [];
     if (list.length) {
+      // fallback: nhúng tối đa 6 sub http vào query nếu bridge không có session
       var urls = [];
-      for (var i = 0; i < list.length; i++) {
+      for (var i = 0; i < list.length && urls.length < 6; i++) {
         var raw = list[i] && (list[i].url || list[i]);
         if (!isHttp(raw)) continue;
-        // nếu đã là url /subs/file thì giữ; còn origin url thì bọc qua /subs/file (server đã chuẩn hóa vtt)
-        if (raw.indexOf('/subs/file') >= 0) urls.push(raw);
-        else if (SERVER) urls.push(SERVER + '/subs/file?u=' + encodeURIComponent(raw) + '&lang=' + encodeURIComponent(list[i].lang || 'und') + '&fmt=vtt');
-        else urls.push(raw);
+        urls.push(raw);
       }
-      if (urls.length) u += '&sub=' + urls.map(encodeURIComponent).join('|');
+      if (urls.length) q += '&sub=' + urls.map(encodeURIComponent).join('|');
     }
     if (lastPlay && lastPlay.movie && lastPlay.movie.title)
-      u += '&title=' + encodeURIComponent(lastPlay.movie.title);
-    return u;
-  }
+      q += '&title=' + encodeURIComponent(lastPlay.movie.title);
 
-  function openBridge(videoUrl, subUrl, subList) {
-    var q = buildBridgeQuery(videoUrl, subUrl, subList);
-
-    // Trình duyệt Android (Opera/Chrome): intent:// được chuyển sang Intent hệ thống.
-    // Không dùng AndroidJS/Android.openBrowser (chỉ có trong APK Lampa).
     var intent = 'intent://play?' + q +
       '#Intent;scheme=lampacbridge;package=top.rootu.lampacbridge;end';
     log('open intent', intent.slice(0, 120));
@@ -222,22 +200,9 @@
       a.click();
       setTimeout(function () { try { a.remove(); } catch (e) {} }, 500);
       return intent;
-    } catch (e) {
-      log('intent anchor error', e && e.message);
-    }
-
+    } catch (e) { log('intent anchor error', e && e.message); }
     try { window.location.href = intent; } catch (e) {}
     return intent;
-  }
-
-  function openMx(videoUrl, subUrl, subList) {
-    try {
-      var list = subList || window.__subsbridgeSubList || null;
-      var u = openBridge(videoUrl, subUrl, list);
-      log('open bridge', u.slice(0, 140));
-      return u;
-    } catch (e) { log('openBridge error', e && e.message); }
-    return null;
   }
 
   function playExternal(mode, data) {
@@ -246,55 +211,59 @@
     var videoUrl = data.url;
     var movie = movieFromPlay(data);
     var subsEnabled = storeGet(SET_SUBTITLE, 'on') !== 'off';
-    // phim mới → xoá tracks cũ của StremioSub (nếu không sẽ gắn sub phim trước)
     if (lastPlay && lastPlay.url !== videoUrl) {
       capturedTracks = [];
       window.__subsbridgeTracks = [];
     }
     lastPlay = { url: videoUrl, movie: movie, mode: mode };
 
-    var launch = function (subUrl, subList) {
-      if (mode === 'mx') openMx(videoUrl, subUrl, subList);
-      else openVlc(videoUrl, subUrl, subList);
-    };
-
-    if (!subsEnabled) { launch(null, null); return true; }
-
-    // Ưu tiên tracks đã được StremioSub/SubSense bắt (blob: URLs) — không tự gọi /subs.json.
-    var tracks = trackUrls();
-
-    var opened = false;
-    var openOnce = function (subList) {
-      if (opened) return;
-      opened = true;
-      var best = pickBest(subList || []);
-      var subUrl = best ? buildSubUrl(best) : null;
-      launch(subUrl, subList || []);
-      log('external', mode, (subList || []).length, 'subs; best=', best ? best.lang : 'none', videoUrl.slice(0, 80));
-    };
-
-    if (tracks.length) {
-      // StremioSub đã có tracks rồi → mở ngay với tracks, không chờ gì
-      openOnce(tracks);
+    if (!subsEnabled) {
+      launchBridge(videoUrl, [], null, null, mode);
       return true;
     }
 
-    // Chưa có tracks: chờ StremioSub tải (nó gọi Player.subtitles sau khi Player.play)
-    // → uploadBlobs đẩy blob lên /subs/upload → trackUrls() có http URL.
-    // Chờ tối đa 4s; có URL thì mở ngay, hết giờ mở không sub (không treo).
-    var done = false;
-    var finish = function (list) {
-      if (done) return;
-      done = true;
-      clearInterval(poll); clearTimeout(timer);
-      openOnce(list || []);
-    };
-    var timer = setTimeout(function () { finish(trackUrls()); }, 4000);
-    var poll = setInterval(function () {
-      var t = trackUrls();
-      if (t.length) finish(t);
-    }, 100);
+    // Lấy thông tin phim (imdb/tmdb/tập) để server gom sub từ AIO/SubDL/SubSource/OpenSubtitles
+    var q = buildSubsQuery(movie, data);
 
+    // StremioSub đã bắt được tracks (blob đã upload http) → dùng luôn
+    var tracks = trackUrls();
+
+    // Tạo play session trên server: trả token + danh sách sub http; bridge tự GET session.
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', SERVER + '/subs/session', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.timeout = 20000;
+      xhr.onload = function () {
+        var json = null;
+        try { json = JSON.parse(xhr.responseText); } catch (e) {}
+        if (!json || !json.token) {
+          log('session failed; fallback bridge with tracks', tracks.length);
+          launchBridge(videoUrl, tracks.length ? tracks : null, null, null, mode);
+          return;
+        }
+        log('session', json.token.slice(0, 8), 'subs:', json.subtitleCount);
+        launchBridge(videoUrl, tracks.length ? tracks : null, json.token, json.endpoint, mode);
+      };
+      xhr.onerror = xhr.ontimeout = function () {
+        log('session error; fallback bridge');
+        launchBridge(videoUrl, tracks.length ? tracks : null, null, null, mode);
+      };
+      xhr.send(JSON.stringify({
+        streamUrl: videoUrl,
+        imdb_id: movie ? (movie.imdb_id || (movie.external_ids && movie.external_ids.imdb_id) || '') : '',
+        tmdb_id: movie ? (movie.tmdb_id || 0) : 0,
+        stremio_id: movie && /^tt\d+/i.test(movie.id || '') ? movie.id : '',
+        q: movie ? (movie.title || '') : '',
+        serial: movie && (movie.serial || movie.number_of_seasons) ? 1 : 0,
+        s: movie ? (movie.season || 0) : 0,
+        e: movie ? (movie.episode || 0) : 0,
+        title: movie ? (movie.title || '') : ''
+      }));
+    } catch (e) {
+      log('session ex', e && e.message);
+      launchBridge(videoUrl, tracks.length ? tracks : null, null, null, mode);
+    }
     return true;
   }
 

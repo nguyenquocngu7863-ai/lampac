@@ -253,6 +253,94 @@ public class SubsBridgeController : BaseController
     }
     #endregion
 
+    #region play session (torr-shelf style: token → bridge tự fetch stream+subs)
+    sealed class PlaySession
+    {
+        public string streamUrl;
+        public string title;
+        public List<SubItem> subs;
+        public DateTime expires;
+    }
+
+    static readonly Dictionary<string, PlaySession> Sessions = new();
+    static readonly object SessionsLock = new();
+
+    [HttpPost, AllowAnonymous]
+    [Route("/subs/session")]
+    public async Task<ActionResult> CreateSession()
+    {
+        SetHeadersNoCache();
+        string body;
+        using (var sr = new StreamReader(Request.Body, System.Text.Encoding.UTF8))
+            body = await sr.ReadToEndAsync().ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(body)) return BadRequest("empty");
+
+        JObject root;
+        try { root = JObject.Parse(body); } catch { return BadRequest("bad json"); }
+
+        string streamUrl = root.Value<string>("streamUrl") ?? root.Value<string>("url") ?? "";
+        if (!Regex.IsMatch(streamUrl, "^https?://", RegexOptions.IgnoreCase))
+            return BadRequest("streamUrl");
+
+        string imdb = root.Value<string>("imdb_id") ?? root.Value<string>("imdb") ?? "";
+        long tmdb = root.Value<long>("tmdb_id");
+        string stremio = root.Value<string>("stremio_id") ?? "", id = root.Value<string>("id") ?? "";
+        int serial = root.Value<int>("serial");
+        short s = (short)root.Value<int>("s"), e = (short)root.Value<int>("e");
+        string q = root.Value<string>("q");
+        int limit = root.Value<int>("limit"); if (limit <= 0) limit = 30;
+
+        var subs = await SearchAll(imdb, tmdb, stremio, id, null, serial, s, e, "vi,en", q, limit).ConfigureAwait(false);
+
+        string token = Guid.NewGuid().ToString("N");
+        var session = new PlaySession
+        {
+            streamUrl = streamUrl,
+            title = root.Value<string>("title") ?? "",
+            subs = subs,
+            expires = DateTime.UtcNow.AddMinutes(15)
+        };
+        lock (SessionsLock)
+        {
+            foreach (var k in Sessions.Where(kv => kv.Value.expires < DateTime.UtcNow).Select(kv => kv.Key).ToList())
+                Sessions.Remove(k);
+            while (Sessions.Count >= 50) Sessions.Remove(Sessions.OrderBy(kv => kv.Value.expires).First().Key);
+            Sessions[token] = session;
+        }
+
+        string endpoint = Host();
+        return Json(new
+        {
+            ok = true,
+            token,
+            endpoint,
+            subtitleCount = subs.Count,
+            subs = subs.Select(x => new { url = x.url, lang = x.lang, label = x.label }).ToList()
+        });
+    }
+
+    [HttpGet, AllowAnonymous]
+    [Route("/subs/session/{token}")]
+    public ActionResult GetSession(string token)
+    {
+        SetHeadersNoCache();
+        PlaySession found = null;
+        lock (SessionsLock)
+        {
+            if (!string.IsNullOrWhiteSpace(token) && Sessions.TryGetValue(token, out var s) && s.expires >= DateTime.UtcNow)
+                found = s;
+        }
+        if (found == null) return NotFound();
+        return Json(new
+        {
+            ok = true,
+            streamUrl = found.streamUrl,
+            title = found.title,
+            subs = found.subs.Select(x => new { url = x.url, lang = x.lang, label = x.label }).ToList()
+        });
+    }
+    #endregion
+
     #region file
     [HttpGet, AllowAnonymous]
     [Route("/subs/file")]
@@ -363,7 +451,21 @@ public class SubsBridgeController : BaseController
             catch { }
         }));
 
-        // 4) SubDL API (nếu có key + query tên phim)
+        // 4) OpenSubtitles v3 Stremio addon (torr-shelf dùng mặc định)
+        if (!string.IsNullOrWhiteSpace(sid))
+        {
+            tasks.Add(Task.Run(async () =>
+            {
+                try
+                {
+                    var list = await OpenSubtitlesAddon(type, contentId).ConfigureAwait(false);
+                    lock (result) Merge(result, seen, list);
+                }
+                catch { }
+            }));
+        }
+
+        // 5) SubDL API (nếu có key + query tên phim)
         if (!string.IsNullOrWhiteSpace(q))
         {
             tasks.Add(Task.Run(async () =>
@@ -460,6 +562,36 @@ public class SubsBridgeController : BaseController
             if (token is not JObject sub) continue;
             string subUrl = sub.Value<string>("url") ?? sub.Value<string>("file") ?? sub.Value<string>("link");
             if (string.IsNullOrWhiteSpace(subUrl)) continue;
+            list.Add(new SubItem
+            {
+                id = sub.Value<string>("id") ?? "",
+                lang = sub.Value<string>("lang") ?? sub.Value<string>("language") ?? "und",
+                label = sub.Value<string>("fileName") ?? sub.Value<string>("filename") ?? sub.Value<string>("label") ?? "",
+                url = subUrl
+            });
+        }
+        return list;
+    }
+
+    async Task<List<SubItem>> OpenSubtitlesAddon(string type, string contentId)
+    {
+        var list = new List<SubItem>();
+        string url = "https://opensubtitles-v3.strem.io/subtitles/" + type + "/" + Uri.EscapeDataString(contentId) + ".json";
+        string text = null;
+        try { text = await Http.GetStringAsync(url).ConfigureAwait(false); }
+        catch { return list; }
+        if (string.IsNullOrWhiteSpace(text)) return list;
+        JToken root;
+        try { root = JToken.Parse(text); } catch { return list; }
+        var arr = root is JArray ja ? ja : root["subtitles"] as JArray;
+        if (arr == null) return list;
+        foreach (var token in arr)
+        {
+            if (token is not JObject sub) continue;
+            string subUrl = sub.Value<string>("url");
+            if (string.IsNullOrWhiteSpace(subUrl)) continue;
+            var parsed = Uri.TryCreate(subUrl, UriKind.Absolute, out var pu) ? pu : null;
+            if (parsed == null || (parsed.Scheme != "http" && parsed.Scheme != "https")) continue;
             list.Add(new SubItem
             {
                 id = sub.Value<string>("id") ?? "",
