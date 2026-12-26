@@ -291,6 +291,7 @@ public class SubsBridgeController : BaseController
         int limit = root.Value<int>("limit"); if (limit <= 0) limit = 30;
 
         var rawSubs = await SearchAll(imdb, tmdb, stremio, id, null, serial, s, e, "vi,en", q, limit).ConfigureAwait(false);
+        Console.WriteLine($"[SubsBridge] session create imdb={imdb} tmdb={tmdb} stremio={stremio} serial={serial} s={s} e={e} q={q} subs={rawSubs.Count}");
 
         // Bridge (HttpURLConnection, không có Referer/UA của browser) không tải được URL gốc
         // (subdl/subsource/opensubtitles trả 403 nếu thiếu headers) → đổi sang /subs/file trên lampac.
@@ -342,6 +343,7 @@ public class SubsBridgeController : BaseController
                 found = s;
         }
         if (found == null) return NotFound();
+        Console.WriteLine($"[SubsBridge] session get token={token.Substring(0, Math.Min(8, token.Length))} subs={found.subs.Count}");
         return Json(new
         {
             ok = true,
