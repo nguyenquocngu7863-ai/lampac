@@ -41,11 +41,11 @@
     return '';
   }
 
-  function store(key, value) {
+  function storeGet(key, fallback) {
     try {
-      if (arguments.length > 1) { Lampa.Storage.set(key, value); return value; }
-      return Lampa.Storage.get(key, '');
-    } catch (e) { return ''; }
+      var v = Lampa.Storage.get(key, fallback);
+      return (v === undefined || v === null || v === '') ? fallback : v;
+    } catch (e) { return fallback; }
   }
 
   function isHttp(v) { return typeof v === 'string' && /^https?:\/\//i.test(v.trim()); }
@@ -207,7 +207,7 @@
 
     var videoUrl = data.url;
     var movie = movieFromPlay(data);
-    var subsEnabled = store(SET_SUBTITLE, 'on') !== 'off';
+    var subsEnabled = storeGet(SET_SUBTITLE, 'on') !== 'off';
     lastPlay = { url: videoUrl, movie: movie, mode: mode };
 
     var launch = function (subUrl) {
@@ -246,7 +246,7 @@
     var orig = Lampa.Player.play;
     Lampa.Player.play = function (data) {
       try {
-        var mode = store(SET_PLAYER, 'off');
+        var mode = storeGet(SET_PLAYER, 'off');
         if ((mode === 'vlc' || mode === 'mx') && data && isHttp(data.url || data.url_orig)) {
           if (playExternal(mode, data)) return;
         }
