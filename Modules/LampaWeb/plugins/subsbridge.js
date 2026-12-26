@@ -150,9 +150,15 @@
   }
 
   function keepSubsShort(subs) {
+    // Gửi tối đa 3 sub (vi trước) — URL intent quá dài bị Android cắt/WebView chặn.
+    var sorted = (subs || []).slice().sort(function (a, b) {
+      var av = /^v[ie]/i.test(String(a.lang || '')) ? 0 : 1;
+      var bv = /^v[ie]/i.test(String(b.lang || '')) ? 0 : 1;
+      return av - bv;
+    });
     var out = [];
-    for (var i = 0; i < subs.length && out.length < 4; i++) {
-      if (subs[i] && isHttp(subs[i].url)) out.push(subs[i]);
+    for (var i = 0; i < sorted.length && out.length < 3; i++) {
+      if (sorted[i] && isHttp(sorted[i].url)) out.push(sorted[i]);
     }
     return out;
   }
@@ -183,7 +189,16 @@
     var u = 'url=' + encodeURIComponent(videoUrl);
     var list = (subList && subList.length) ? subList : (subUrl ? [{ url: subUrl }] : []);
     if (list.length) {
-      u += '&sub=' + list.map(function (x) { return encodeURIComponent(x.url || x); }).join('|');
+      var urls = [];
+      for (var i = 0; i < list.length && urls.length < 3; i++) {
+        var raw = list[i] && (list[i].url || list[i]);
+        if (!isHttp(raw)) continue;
+        // nếu đã là url /subs/file thì giữ; còn origin url thì bọc qua /subs/file (server đã chuẩn hóa vtt)
+        if (raw.indexOf('/subs/file') >= 0) urls.push(raw);
+        else if (SERVER) urls.push(SERVER + '/subs/file?u=' + encodeURIComponent(raw) + '&lang=' + encodeURIComponent(list[i].lang || 'und') + '&fmt=vtt');
+        else urls.push(raw);
+      }
+      if (urls.length) u += '&sub=' + urls.map(encodeURIComponent).join('|');
     }
     if (lastPlay && lastPlay.movie && lastPlay.movie.title)
       u += '&title=' + encodeURIComponent(lastPlay.movie.title);

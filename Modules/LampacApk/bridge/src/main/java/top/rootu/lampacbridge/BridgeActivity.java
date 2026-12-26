@@ -69,34 +69,31 @@ public class BridgeActivity extends Activity {
     }
 
     private void start(final String videoUrl, final String subParam, final String title, final TextView status) {
-        // Mở player NGAY lập tức, không chờ tải sub (tránh người dùng thấy "đơ").
-        runOnUiThread(() -> playWithSub(videoUrl, new ArrayList<>(), title));
-
-        if (subParam == null || subParam.isEmpty()) return;
+        if (subParam == null || subParam.isEmpty()) {
+            runOnUiThread(() -> playWithSub(videoUrl, new ArrayList<>(), title));
+            return;
+        }
 
         new Thread(() -> {
+            List<File> files = new ArrayList<>();
             try {
                 List<String> subs = new ArrayList<>();
                 for (String s : subParam.split("\\|")) {
                     if (!s.trim().isEmpty()) subs.add(s.trim());
                 }
-                if (subs.isEmpty()) return;
-
                 File dir = subtitleDir();
-                if (dir == null || (!dir.exists() && !dir.mkdirs())) return;
-
-                List<File> files = new ArrayList<>();
-                for (int i = 0; i < subs.size(); i++) {
-                    File f = download(subs.get(i), dir, "bridge-" + i);
-                    if (f != null) files.add(f);
+                if (dir != null && (dir.exists() || dir.mkdirs())) {
+                    for (int i = 0; i < subs.size(); i++) {
+                        File f = download(subs.get(i), dir, "bridge-" + i);
+                        if (f != null) files.add(f);
+                    }
                 }
                 Log.i(TAG, "subs downloaded: " + files.size());
-                if (!files.isEmpty()) {
-                    runOnUiThread(() -> playWithSub(videoUrl, files, title));
-                }
             } catch (Throwable t) {
-                Log.e(TAG, "bridge", t);
+                Log.e(TAG, "download subs", t);
             }
+            final List<File> finalFiles = files;
+            runOnUiThread(() -> playWithSub(videoUrl, finalFiles, title));
         }).start();
     }
 
@@ -151,14 +148,32 @@ public class BridgeActivity extends Activity {
         // Link http(s) cần type video/* để MX/VLC nhận; KHÔNG dùng mime khiến OS tải file.
         // setDataAndType với url http + video/* — MX Player nhận, không rơi DownloadManager.
         intent.setDataAndType(Uri.parse(videoUrl), "video/*");
-        // sub dạng cùng tên file (nếu player tự dò) + extra cho MX/VLC
+        // MX Player API: subs = Parcelable/Serializable Uri[]; subs.name; subs.enable
+        // VLC: subtitles_location = String; mpv: sub-file
         if (!subs.isEmpty()) {
-            intent.putExtra("subtitle", subs.get(0).getAbsolutePath());
-            intent.putExtra("subtitle_path", subs.get(0).getAbsolutePath());
-            intent.putExtra("subtitle_filename", subs.get(0).getAbsolutePath());
-            String[] arr = new String[subs.size()];
-            for (int i = 0; i < subs.size(); i++) arr[i] = subs.get(i).getAbsolutePath();
-            intent.putExtra("subtitle_files", arr);
+            try {
+                Uri[] subUris = new Uri[subs.size()];
+                String[] subNames = new String[subs.size()];
+                for (int i = 0; i < subs.size(); i++) {
+                    subUris[i] = Uri.fromFile(subs.get(i));
+                    subNames[i] = subs.get(i).getName();
+                }
+                // putExtra với ArrayList<Uri>? MX đọc Parcelable[] Uri[] → dùng Serializable hoặc putExtra(String, Uri[])
+                // Dùng Bundle.putParcelableArray thông qua Intent extras
+                Bundle b = new Bundle();
+                b.putParcelableArray("subs", subUris);
+                b.putStringArray("subs.name", subNames);
+                b.putParcelableArray("subs.enable", new Uri[]{ subUris[0] });
+                b.putStringArray("subs.filename", subNames);
+                intent.putExtras(b);
+
+                // VLC / mpv extras
+                intent.putExtra("subtitles_location", subUris[0].toString());
+                intent.putExtra("sub-file", subUris[0].toString());
+                // legacy extras (kept harmless)
+                intent.putExtra("subtitle", subs.get(0).getAbsolutePath());
+                intent.putExtra("subtitle_path", subs.get(0).getAbsolutePath());
+            } catch (Exception e) { Log.e(TAG, "attach subs", e); }
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
 
