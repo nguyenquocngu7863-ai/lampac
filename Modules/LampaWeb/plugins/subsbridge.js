@@ -188,8 +188,9 @@
     if (lastPlay && lastPlay.movie && lastPlay.movie.title)
       u += '&title=' + encodeURIComponent(lastPlay.movie.title);
 
-    // WebView của Lampa APK chặn scheme lạ (window.location.href = lampacbridge://... không mở được).
-    // Dùng Android.openBrowser (AndroidJS.openBrowser) nếu có; fallback location/anchor.
+    // WebView chặn location.href tới scheme lạ (lampacbridge://) → mở bằng Android Intent cho
+    // đúng package bridge (top.rootu.lampacbridge). Dùng Android.openBrowser nếu nó thực thi
+    // được intent; nếu không thì thử window.open _system, anchor _system, rồi location.href.
     try {
       var android = (typeof Lampa !== 'undefined' && Lampa.Android) ||
         (typeof window !== 'undefined' && window.Android) || null;
@@ -197,20 +198,25 @@
         android.openBrowser(u);
         return u;
       }
-      if (typeof AndroidJS !== 'undefined' && typeof AndroidJS.openBrowser === 'function') {
-        AndroidJS.openBrowser(u);
-        return u;
-      }
-    } catch (e) { log('openBrowser bridge error', e && e.message); }
+    } catch (e) { log('openBrowser error', e && e.message); }
+
+    try {
+      var w = window.open(u, '_system');
+      if (w) { log('opened via window.open _system'); return u; }
+    } catch (e) {}
 
     try {
       var a = document.createElement('a');
       a.href = u;
+      a.target = '_system';
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { try { a.remove(); } catch (e) {} }, 500);
+      return u;
     } catch (e) {}
+
+    try { window.location.href = u; } catch (e) {}
     return u;
   }
 
