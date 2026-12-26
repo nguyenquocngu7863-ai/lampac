@@ -290,7 +290,18 @@ public class SubsBridgeController : BaseController
         string q = root.Value<string>("q");
         int limit = root.Value<int>("limit"); if (limit <= 0) limit = 30;
 
-        var subs = await SearchAll(imdb, tmdb, stremio, id, null, serial, s, e, "vi,en", q, limit).ConfigureAwait(false);
+        var rawSubs = await SearchAll(imdb, tmdb, stremio, id, null, serial, s, e, "vi,en", q, limit).ConfigureAwait(false);
+
+        // Bridge (HttpURLConnection, không có Referer/UA của browser) không tải được URL gốc
+        // (subdl/subsource/opensubtitles trả 403 nếu thiếu headers) → đổi sang /subs/file trên lampac.
+        string ep = Host();
+        var subs = rawSubs.Select(x => new SubItem
+        {
+            id = x.id,
+            lang = x.lang,
+            label = x.label,
+            url = $"{ep}/subs/file?u={Uri.EscapeDataString(x.url)}&lang={Uri.EscapeDataString(x.lang ?? "und")}&fmt=vtt"
+        }).ToList();
 
         string token = Guid.NewGuid().ToString("N");
         var session = new PlaySession

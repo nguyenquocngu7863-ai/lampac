@@ -254,11 +254,11 @@
         var json = null;
         try { json = JSON.parse(xhr.responseText); } catch (e) {}
         if (!json || !json.token) {
-          log('session failed; fallback bridge with tracks', tracks.length);
+          log('session failed http', xhr.status, 'body:', String(xhr.responseText || '').slice(0, 120));
           launchBridge(videoUrl, tracks.length ? tracks : null, null, null, mode);
           return;
         }
-        log('session', json.token.slice(0, 8), 'subs:', json.subtitleCount);
+        log('session', json.token.slice(0, 8), 'subs:', json.subtitleCount, 'endpoint:', json.endpoint);
         launchBridge(videoUrl, tracks.length ? tracks : null, json.token, json.endpoint, mode);
       };
       xhr.onerror = xhr.ontimeout = function () {
