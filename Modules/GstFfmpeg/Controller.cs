@@ -220,19 +220,10 @@ public class GstFfmpegController : BaseController
         try
         {
             int segmentSeconds = Math.Max(1, task.conf.segment_seconds);
-
-            // ffmpeg ghi file ro le; HLS van dang chay -> playlist kieu EVENT,
-            // liet ke so segment seam co + ENDLIST khi da xong.
-            int available = task.SegmentCount;
-            int count = available;
-            if (count <= 0)
-                count = 1;
-
-            bool finished = task.IsEos || task.IsDead;
-            
+            int count = task.SegmentCount;
 
             sb.AppendLine("#EXTM3U");
-            sb.AppendLine(finished ? "#EXT-X-PLAYLIST-TYPE:VOD" : "#EXT-X-PLAYLIST-TYPE:EVENT");
+            sb.AppendLine("#EXT-X-PLAYLIST-TYPE:VOD");
             sb.AppendLine("#EXT-X-VERSION:7");
             sb.Append("#EXT-X-TARGETDURATION:").Append(segmentSeconds).Append('\n');
             sb.AppendLine("#EXT-X-MEDIA-SEQUENCE:0");
@@ -244,8 +235,7 @@ public class GstFfmpegController : BaseController
                 sb.Append("seg/").Append(i).AppendLine(".m4s");
             }
 
-            if (finished)
-                sb.AppendLine("#EXT-X-ENDLIST");
+            sb.AppendLine("#EXT-X-ENDLIST");
 
             return ContentTo(sb, "application/vnd.apple.mpegurl; charset=utf-8");
         }
@@ -292,6 +282,18 @@ public class GstFfmpegController : BaseController
         {
             Response.StatusCode = StatusCodes.Status404NotFound;
             return;
+        }
+
+        if (!task.IsSegmentReady(index))
+        {
+            bool ok;
+            try { ok = await task.EnsureSegmentAsync(index, HttpContext.RequestAborted).ConfigureAwait(false); }
+            catch { ok = false; }
+            if (!ok)
+            {
+                Response.StatusCode = StatusCodes.Status502BadGateway;
+                return;
+            }
         }
 
         if (!task.TryOpenSegmentFile(index, out var segmentFile))

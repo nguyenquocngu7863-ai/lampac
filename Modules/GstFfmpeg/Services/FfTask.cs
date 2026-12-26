@@ -29,10 +29,26 @@ public sealed class FfTask : IDisposable
 
     readonly SemaphoreSlim sem = new(1, 1);
     readonly object stateLock = new();
-    Process proc;
-    bool started;
-    readonly List<string> segNames = new();
-    double segmentDuration = 6;
+    readonly object initLock = new();
+    Process initProc;
+
+    // idempotent in-flight segment tasks so overlapping client requests wait on the same ffmpeg
+    readonly ConcurrentDictionary<int, Task<bool>> inflight = new();
+
+    public int SegmentSeconds => Math.Max(1, conf.segment_seconds);
+
+    // Total segments derived from probe duration -> full VOD playlist from the start.
+    public int SegmentCount
+    {
+        get
+        {
+            long durationNs = probe.DurationNs;
+            if (durationNs <= 0)
+                return 1;
+            double segments = durationNs / 1_000_000_000d / SegmentSeconds;
+            return Math.Max(1, (int)Math.Ceiling(segments));
+        }
+    }
 
     public FfTask(ulong id, string user_uid, string sourceUrl, int audioIndex, ProbeInfo probe, ModuleConf conf)
     {
@@ -90,22 +106,58 @@ public sealed class FfTask : IDisposable
 
     public void UpdateLastActive() => lastActive = DateTime.UtcNow;
 
-    public bool IsHlsReady
+    bool CopyVideo()
     {
-        get
+        string vcodec = probe.Video?.Codec ?? "";
+        return vcodec == "h264"
+            || (vcodec == "hevc" && !conf.transcodeH265)
+            || (vcodec == "av1" && !conf.transcodeAV1)
+            || vcodec == "vp9";
+    }
+
+    string Ffmpeg => string.IsNullOrWhiteSpace(conf.ffmpeg) ? "ffmpeg" : conf.ffmpeg;
+
+    void AddVideoArgs(List<string> args)
+    {
+        if (CopyVideo())
         {
-            lock (stateLock)
-                return File.Exists(InitPath) && File.Exists(Path.Combine(Dir, "seg-00000.m4s"));
+            args.Add("-c:v");
+            args.Add("copy");
+            return;
         }
+
+        args.Add("-c:v");
+        args.Add("libx264");
+        args.Add("-preset");
+        args.Add(conf.x264Ultrafast ? "ultrafast" : "veryfast");
+        args.Add("-tune");
+        args.Add("zerolatency");
+        args.Add("-profile:v");
+        args.Add("main");
+        args.Add("-b:v");
+        args.Add((Math.Max(1, conf.video_bitrate) * 1000).ToString(CultureInfo.InvariantCulture));
+        args.Add("-g");
+        args.Add("40");
+        args.Add("-keyint_min");
+        args.Add("40");
+        args.Add("-sc_threshold");
+        args.Add("0");
     }
 
-    public List<string> SegmentFiles()
+    void AddAudioArgs(List<string> args)
     {
-        lock (stateLock)
-            return segNames.ToList();
+        args.Add("-c:a");
+        args.Add("aac");
+        args.Add("-b:a");
+        args.Add($"{Math.Max(1, conf.aac_bitrate)}k");
+        int channels = conf.aac_channels > 0 ? conf.aac_channels : 2;
+        args.Add("-ac");
+        args.Add(channels.ToString(CultureInfo.InvariantCulture));
     }
 
-    List<string> BuildArgs()
+    // mp4 + fMP4 init: ffmpeg builds fMP4 from the first keyframe; no HLS muxer
+    // here because the HLS muxer reacts badly to -copyts/-t on remote inputs.
+    List<string> BuildInitArgs()
     {
         var args = new List<string>
         {
@@ -116,120 +168,153 @@ public sealed class FfTask : IDisposable
             "-map", $"0:a:{audioIndex}?"
         };
 
-        var v = probe.Video;
-        string vcodec = v?.Codec ?? "";
-        bool copyVideo = vcodec == "h264" || (vcodec == "hevc" && !conf.transcodeH265) || vcodec == "av1" && !conf.transcodeAV1 || vcodec == "vp9";
+        AddVideoArgs(args);
+        AddAudioArgs(args);
 
-        if (copyVideo)
-        {
-            args.Add("-c:v");
-            args.Add("copy");
-        }
-        else
-        {
-            args.Add("-c:v");
-            args.Add("libx264");
-            args.Add("-preset");
-            args.Add(conf.x264Ultrafast ? "ultrafast" : "veryfast");
-            args.Add("-tune");
-            args.Add("zerolatency");
-            args.Add("-profile:v");
-            args.Add("main");
-            args.Add("-b:v");
-            args.Add((Math.Max(1, conf.video_bitrate) * 1000).ToString(CultureInfo.InvariantCulture));
-            args.Add("-g");
-            args.Add("40");
-            args.Add("-keyint_min");
-            args.Add("40");
-            args.Add("-sc_threshold");
-            args.Add("0");
-        }
+        // -t 0.2 + frag_keyframe: ffmpeg writes the fMP4 boxes (ftyp/moov) right
+        // away and stops before burning CPU on the rest of the segment.
+        args.Add("-t");
+        args.Add("0.2");
+        args.Add("-f");
+        args.Add("mp4");
+        args.Add("-movflags");
+        args.Add("+frag_keyframe+empty_moov+default_base_moof");
+        args.Add(Path.Combine(Dir, "init.tmp.mp4"));
+        return args;
+    }
 
-        args.Add("-c:a");
-        args.Add("aac");
-        args.Add("-b:a");
-        args.Add($"{Math.Max(1, conf.aac_bitrate)}k");
-        int channels = conf.aac_channels > 0 ? conf.aac_channels : 2;
-        args.Add("-ac");
-        args.Add(channels.ToString(CultureInfo.InvariantCulture));
+    // On-demand segment: seek to the segment boundary and let ffmpeg cut exactly
+    // one HLS segment. -copyts + -start_at_zero keeps the output timestamps normalized
+    // (starts at 0) while -t limits to one segment duration.
+    List<string> BuildSegmentArgs(int index, string outDir)
+    {
+        var args = new List<string>
+        {
+            "-hide_banner", "-loglevel", "error", "-nostdin",
+            "-fflags", "+genpts",
+            "-ss", (index * SegmentSeconds).ToString(CultureInfo.InvariantCulture),
+            "-i", sourceUrl,
+            "-map", "0:v:0",
+            "-map", $"0:a:{audioIndex}?"
+        };
+
+        AddVideoArgs(args);
+        AddAudioArgs(args);
+
+        args.Add("-t");
+        args.Add((SegmentSeconds + 0.5).ToString(CultureInfo.InvariantCulture));
 
         args.Add("-f");
         args.Add("hls");
         args.Add("-hls_segment_type");
         args.Add("fmp4");
         args.Add("-hls_time");
-        args.Add(Math.Max(1, conf.segment_seconds).ToString(CultureInfo.InvariantCulture));
+        args.Add(SegmentSeconds.ToString(CultureInfo.InvariantCulture));
         args.Add("-hls_playlist_type");
         args.Add("vod");
         args.Add("-hls_segment_filename");
-        args.Add(Path.Combine(Dir, "seg-%05d.m4s"));
+        args.Add(Path.Combine(outDir, "s-%05d.m4s"));
         args.Add("-hls_flags");
         args.Add("independent_segments+temp_file");
-        args.Add(Path.Combine(Dir, "master.m3u8"));
-
+        args.Add(Path.Combine(outDir, "list.m3u8"));
         return args;
     }
 
+    Process StartFfmpeg(List<string> args, Action<Process> track = null)
+    {
+        var proc = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = Ffmpeg,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            }
+        };
+
+        foreach (var a in args)
+            proc.StartInfo.ArgumentList.Add(a);
+
+        proc.StartInfo.Environment["LANG"] = "C.UTF-8";
+        proc.StartInfo.Environment["LC_ALL"] = "C.UTF-8";
+        proc.StartInfo.Environment.Remove("LD_PRELOAD");
+        proc.StartInfo.Environment.Remove("LD_LIBRARY_PATH");
+
+        proc.ErrorDataReceived += (_, e) => { if (e.Data != null) Console.WriteLine("FfFmpeg: " + e.Data); };
+        proc.OutputDataReceived += (_, e) => { };
+
+        if (!proc.Start())
+        {
+            proc.Dispose();
+            return null;
+        }
+
+        track?.Invoke(proc);
+        proc.BeginErrorReadLine();
+        proc.BeginOutputReadLine();
+        return proc;
+    }
+
+    bool InitReady()
+    {
+        lock (stateLock)
+            return File.Exists(InitPath);
+    }
+
+    public bool IsHlsReady => InitReady();
+
+    // Bootstrap init.mp4 once. Caller gets true only when init is on disk.
     public async Task<bool> EnsureReadyAsync(CancellationToken ct)
     {
-        if (IsEos || IsDead)
-            return IsHlsReady;
+        if (IsDead)
+            return false;
+
+        if (InitReady())
+            return true;
 
         await sem.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (started && proc != null && !proc.HasExited)
+            if (InitReady())
                 return true;
 
-            if (IsHlsReady)
-                return true;
-
-            string ffmpeg = string.IsNullOrWhiteSpace(conf.ffmpeg) ? "ffmpeg" : conf.ffmpeg;
-
-            proc = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = ffmpeg,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true,
-                    StandardOutputEncoding = System.Text.Encoding.UTF8,
-                    StandardErrorEncoding = System.Text.Encoding.UTF8
-                }
-            };
-
-            foreach (var a in BuildArgs())
-                proc.StartInfo.ArgumentList.Add(a);
-
-            proc.StartInfo.Environment["LANG"] = "C.UTF-8";
-            proc.StartInfo.Environment["LC_ALL"] = "C.UTF-8";
-            proc.StartInfo.Environment.Remove("LD_PRELOAD");
-            proc.StartInfo.Environment.Remove("LD_LIBRARY_PATH");
-
-            proc.ErrorDataReceived += (_, e) => { if (e.Data != null) Console.WriteLine("FfFmpeg: " + e.Data); };
-            proc.OutputDataReceived += (_, e) => { };
-            proc.EnableRaisingEvents = true;
-            proc.Exited += (_, _) => { IsEos = true; };
-
-            if (!proc.Start())
+            var proc = StartFfmpeg(BuildInitArgs());
+            if (proc == null)
                 return false;
 
-            started = true;
-            proc.BeginErrorReadLine();
-            proc.BeginOutputReadLine();
+            lock (initLock) { initProc = proc; }
 
-            // chờ init + segment đầu
             var sw = Stopwatch.StartNew();
-            while (sw.Elapsed < TimeSpan.FromSeconds(30) && !ct.IsCancellationRequested)
+            while (sw.Elapsed < TimeSpan.FromSeconds(45) && !ct.IsCancellationRequested)
             {
-                if (IsHlsReady || IsEos || proc.HasExited)
+                if (InitReady())
                     break;
-                await Task.Delay(200, ct).ConfigureAwait(false);
+                if (proc.HasExited)
+                    break;
+                await Task.Delay(150, ct).ConfigureAwait(false);
             }
 
-            return IsHlsReady;
+            try { if (!proc.HasExited) proc.Kill(true); } catch { }
+
+            string tmp = Path.Combine(Dir, "init.tmp.mp4");
+            if (InitReady())
+                return true;
+
+            // mp4 muxer may have written the file already: check before giving up
+            if (File.Exists(tmp) && new FileInfo(tmp).Length > 0)
+            {
+                lock (stateLock)
+                {
+                    if (!File.Exists(InitPath))
+                        File.Move(tmp, InitPath);
+                }
+            }
+
+            return InitReady();
         }
         catch
         {
@@ -239,6 +324,113 @@ public sealed class FfTask : IDisposable
         {
             sem.Release();
         }
+    }
+
+    public bool IsSegmentReady(int index)
+    {
+        string path = Path.Combine(Dir, $"seg-{index:00000}.m4s");
+        lock (stateLock)
+            return File.Exists(path);
+    }
+
+    // On-demand: produce segment `index` if missing. Serialized per task so ffmpeg
+    // instances cannot race on the same output file; callers that arrive while
+    // the same segment is already being produced await the same task.
+    public async Task<bool> EnsureSegmentAsync(int index, CancellationToken ct)
+    {
+        if (index < 0 || IsDead)
+            return false;
+
+        if (IsSegmentReady(index))
+        {
+            UpdateLastActive();
+            return true;
+        }
+
+        var inflightTask = inflight.GetOrAdd(index, _ => ProduceSegmentAsync(index, CancellationToken.None));
+        bool ok;
+        try
+        {
+            ok = await inflightTask.WaitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            if (inflightTask.IsCompleted)
+                inflight.TryRemove(index, out _);
+        }
+
+        if (ok)
+            UpdateLastActive();
+        return ok;
+    }
+
+    async Task<bool> ProduceSegmentAsync(int index, CancellationToken ct)
+    {
+        await sem.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (IsSegmentReady(index))
+                return true;
+
+            if (!InitReady())
+                return false;
+
+            string target = Path.Combine(Dir, $"seg-{index:00000}.m4s");
+            string tmpDir = Path.Combine(Dir, $"tmp-{index}-{Environment.CurrentManagedThreadId}");
+            try
+            {
+                if (Directory.Exists(tmpDir))
+                    Directory.Delete(tmpDir, true);
+                Directory.CreateDirectory(tmpDir);
+            }
+            catch { }
+
+            var proc = StartFfmpeg(BuildSegmentArgs(index, tmpDir));
+            if (proc == null)
+                return false;
+
+            using (ct.Register(() => { try { if (!proc.HasExited) proc.Kill(true); } catch { } }))
+            {
+                try { await proc.WaitForExitAsync(ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return false; }
+            }
+
+            string produced = Path.Combine(tmpDir, "s-00000.m4s");
+            bool ok = File.Exists(produced) && new FileInfo(produced).Length > 0;
+            if (ok)
+            {
+                lock (stateLock)
+                {
+                    if (!File.Exists(target))
+                        File.Move(produced, target);
+                }
+            }
+
+            try { Directory.Delete(tmpDir, true); } catch { }
+            return ok;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            sem.Release();
+        }
+    }
+
+    public List<string> SegmentFiles()
+    {
+        try
+        {
+            lock (stateLock)
+                return Directory.GetFiles(Dir, "seg-*.m4s").Select(Path.GetFileName).ToList();
+        }
+        catch { return new List<string>(); }
     }
 
     public bool TryOpenInitFile(out CachedSegmentFile file)
@@ -278,19 +470,6 @@ public sealed class FfTask : IDisposable
         }
     }
 
-    public int SegmentCount
-    {
-        get
-        {
-            try
-            {
-                var files = Directory.GetFiles(Dir, "seg-*.m4s");
-                return files.Length;
-            }
-            catch { return 0; }
-        }
-    }
-
     public string ReadMasterPlaylist()
     {
         try
@@ -317,14 +496,15 @@ public sealed class FfTask : IDisposable
         IsDead = true;
         try
         {
-            if (proc != null && !proc.HasExited)
-                proc.Kill(true);
+            lock (initLock)
+            {
+                if (initProc != null && !initProc.HasExited)
+                    initProc.Kill(true);
+            }
         }
         catch { }
 
-        try { proc?.Dispose(); } catch { }
+        try { initProc?.Dispose(); } catch { }
         try { if (Directory.Exists(Dir)) Directory.Delete(Dir, true); } catch { }
     }
-
-
 }
