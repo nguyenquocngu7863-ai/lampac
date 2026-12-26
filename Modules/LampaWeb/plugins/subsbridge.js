@@ -390,6 +390,22 @@
   }
 
   /* ── hook Player.play ── */
+  // Trong chế độ external, Lampa core không chạy launch() → Lampa.Player.opened() luôn false
+  // → StremioSub's tryAttach() thấy player chưa mở nên KHÔNG gọi Player.subtitles().
+  // Giả lập "opened" khi external mode để StremioSub dám gắn tracks (hookSubtitles bắt lại).
+  function hookOpened() {
+    if (!Lampa.Player || typeof Lampa.Player.opened !== 'function' || Lampa.Player.opened.__sbOpened) return;
+    var origOpened = Lampa.Player.opened;
+    Lampa.Player.opened = function () {
+      try {
+        var mode = storeGet(SET_PLAYER, 'off');
+        if ((mode === 'vlc' || mode === 'mx') && lastPlay) return true;
+      } catch (e) {}
+      return origOpened.apply(this, arguments);
+    };
+    Lampa.Player.opened.__sbOpened = true;
+  }
+
   function hookPlay() {
     if (!Lampa.Player || typeof Lampa.Player.play !== 'function' || Lampa.Player.play.__sbWrapped) return;
     var orig = Lampa.Player.play;
@@ -410,6 +426,7 @@
     if (start.done) return;
     start.done = true;
     installSettings();
+    hookOpened();
     hookSubtitles();
     hookPlay();
     log('ready');
