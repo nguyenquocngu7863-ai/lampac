@@ -246,6 +246,11 @@
     var videoUrl = data.url;
     var movie = movieFromPlay(data);
     var subsEnabled = storeGet(SET_SUBTITLE, 'on') !== 'off';
+    // phim mới → xoá tracks cũ của StremioSub (nếu không sẽ gắn sub phim trước)
+    if (lastPlay && lastPlay.url !== videoUrl) {
+      capturedTracks = [];
+      window.__subsbridgeTracks = [];
+    }
     lastPlay = { url: videoUrl, movie: movie, mode: mode };
 
     var launch = function (subUrl, subList) {
@@ -255,42 +260,133 @@
 
     if (!subsEnabled) { launch(null, null); return true; }
 
-    // Không chờ /subs.json: mở bridge/player ngay (sub tải nền nếu có).
-    // Nếu mạng chậm, player vẫn mở đúng lúc, không bị "đơ".
+    // Ưu tiên tracks đã được StremioSub/SubSense bắt (blob: URLs) — không tự gọi /subs.json.
+    var tracks = trackUrls();
+
     var opened = false;
-    var openOnce = function (subUrl, subs) {
+    var openOnce = function (subList) {
       if (opened) return;
       opened = true;
-      launch(subUrl, subs);
-      log('external', mode, subs ? subs.length : 0, 'subs; sub=', subUrl ? subUrl.slice(0, 80) : 'none');
+      var best = pickBest(subList || []);
+      var subUrl = best ? buildSubUrl(best) : null;
+      launch(subUrl, subList || []);
+      log('external', mode, (subList || []).length, 'subs; best=', best ? best.lang : 'none', videoUrl.slice(0, 80));
     };
 
-    // mở ngay sau ~250ms để gom sub nhanh (đa số <1s) — nếu chưa xong vẫn mở không sub.
-    var timer = setTimeout(function () { openOnce(null, null); }, 250);
+    if (tracks.length) {
+      // StremioSub đã có tracks rồi → mở ngay với tracks, không chờ gì
+      openOnce(tracks);
+      return true;
+    }
 
-    loadSubs(movie, data, function (subs) {
-      subs = keepSubsShort(subs || []);
-      var best = pickBest(subs);
-      var subUrl = buildSubUrl(best);
-
-      try {
-        window.__subsbridgeSubList = subs;
-        Lampa.Storage.set('subsbridge_last', JSON.stringify({
-          url: videoUrl,
-          movie: movie ? { title: movie.title, imdb_id: movie.imdb_id, tmdb_id: movie.tmdb_id } : null,
-          best: best,
-          sub: subUrl,
-          subs: subs
-        }));
-      } catch (e) {}
-
-      if (!opened) {
-        clearTimeout(timer);
-        openOnce(subUrl, subs);
-      }
-    });
+    // Chưa có tracks: chờ StremioSub tải (nó gọi Player.subtitles sau khi Player.play)
+    // → uploadBlobs đẩy blob lên /subs/upload → trackUrls() có http URL.
+    // Chờ tối đa 4s; có URL thì mở ngay, hết giờ mở không sub (không treo).
+    var done = false;
+    var finish = function (list) {
+      if (done) return;
+      done = true;
+      clearInterval(poll); clearTimeout(timer);
+      openOnce(list || []);
+    };
+    var timer = setTimeout(function () { finish(trackUrls()); }, 4000);
+    var poll = setInterval(function () {
+      var t = trackUrls();
+      if (t.length) finish(t);
+    }, 100);
 
     return true;
+  }
+
+  /* ── hook Player.subtitles — bắt tracks từ StremioSub/SubSense ── */
+  var capturedTracks = [];
+
+  function hookSubtitles() {
+    if (!Lampa.Player || typeof Lampa.Player.subtitles !== 'function' || Lampa.Player.subtitles.__sbSubWrapped) return;
+    var orig = Lampa.Player.subtitles;
+    Lampa.Player.subtitles = function (tracks) {
+      try {
+        if (Array.isArray(tracks) && tracks.length) {
+          capturedTracks = tracks.slice();
+          window.__subsbridgeTracks = capturedTracks;
+          log('captured', tracks.length, 'tracks from subtitle plugin', String(tracks[0] && tracks[0].url).slice(0, 30));
+          // Blob URL không thể gửi sang bridge APK (khác process/nguồn) → đẩy text lên server,
+          // nhận lại URL http để bridge tải.
+          uploadBlobs(capturedTracks);
+        }
+      } catch (e) { log('hookSubtitles error', e && e.message); }
+      return orig.apply(this, arguments);
+    };
+    Lampa.Player.subtitles.__sbSubWrapped = true;
+  }
+
+  // Fetch blob: URL (same page) → POST /subs/upload → trả URL http (server lưu vtt/srt)
+  function uploadTrack(track, done) {
+    if (!track || !track.url) { done(null); return; }
+    if (/^https?:\/\//i.test(track.url)) { done(track.url); return; }
+    if (!/^blob:/i.test(track.url) && !/^data:/i.test(track.url)) { done(null); return; }
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', track.url, true);
+      xhr.responseType = 'text';
+      xhr.timeout = 15000;
+      xhr.onload = function () {
+        if (!xhr.responseText) { done(null); return; }
+        try {
+          var up = new XMLHttpRequest();
+          up.open('POST', SERVER + '/subs/upload', true);
+          up.timeout = 20000;
+          up.onload = function () {
+            try {
+              var j = JSON.parse(up.responseText);
+              done(j && j.url ? j.url : null);
+            } catch (e) { done(null); }
+          };
+          up.onerror = function () { done(null); };
+          up.send(JSON.stringify({
+            text: xhr.responseText,
+            lang: track.language || track.lang || 'vi',
+            label: track.label || track.name || ''
+          }));
+        } catch (e) { done(null); }
+      };
+      xhr.onerror = function () { done(null); };
+      xhr.ontimeout = function () { done(null); };
+      xhr.send();
+    } catch (e) { done(null); }
+  }
+
+  // Upload toàn bộ tracks blob lên server để có URL http; cập nhật lại track.url
+  function uploadBlobs(tracks) {
+    if (!SERVER || !Array.isArray(tracks) || !tracks.length) return;
+    for (var i = 0; i < tracks.length; i++) {
+      (function (idx) {
+        var t = tracks[idx];
+        uploadTrack(t, function (httpUrl) {
+          if (httpUrl) {
+            t.url = httpUrl;
+            t.__sbUploaded = true;
+            log('uploaded sub', idx, String(httpUrl).slice(0, 60));
+            // nếu đã mở bridge trước đó với blob → thử cập nhật (không bắt buộc)
+          } else {
+            log('upload sub failed', idx);
+          }
+        });
+      })(i);
+    }
+  }
+
+  // lấy danh sách URL sub từ tracks đã bắt được (blob: hoặc http)
+  function trackUrls() {
+    var out = [];
+    var src = (window.__subsbridgeTracks || capturedTracks || []);
+    for (var i = 0; i < src.length; i++) {
+      var t = src[i];
+      if (t && t.url && /^https?:\/\//i.test(t.url)) {
+        out.push({ url: t.url, lang: t.language || t.lang || 'und', label: t.label || t.name || '' });
+      }
+    }
+    return out;
   }
 
   /* ── hook Player.play ── */
@@ -314,6 +410,7 @@
     if (start.done) return;
     start.done = true;
     installSettings();
+    hookSubtitles();
     hookPlay();
     log('ready');
   }

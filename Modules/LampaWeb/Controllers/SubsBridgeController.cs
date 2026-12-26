@@ -182,6 +182,77 @@ public class SubsBridgeController : BaseController
     }
     #endregion
 
+    #region upload (StremioSub blob → server file so bridge APK can download by http)
+    static readonly string UploadDir = Path.Combine("cache", "subsbridge");
+
+    [HttpPost, AllowAnonymous]
+    [Route("/subs/upload")]
+    public async Task<ActionResult> Upload()
+    {
+        SetHeadersNoCache();
+
+        string body;
+        using (var sr = new StreamReader(Request.Body, System.Text.Encoding.UTF8))
+            body = await sr.ReadToEndAsync().ConfigureAwait(false);
+
+        if (string.IsNullOrWhiteSpace(body))
+            return BadRequest("empty");
+
+        JObject root;
+        try { root = JObject.Parse(body); }
+        catch { return BadRequest("bad json"); }
+
+        string text = root.Value<string>("text") ?? "";
+        string lang = root.Value<string>("lang") ?? "und";
+        string label = root.Value<string>("label") ?? "";
+        if (string.IsNullOrWhiteSpace(text) || !LooksLikeSub(text))
+            return BadRequest("not subtitle");
+
+        string vtt = ToVtt(text);
+        if (vtt.Length < 20)
+            return BadRequest("empty vtt");
+
+        string key = Fnv(vtt + "/" + lang + "/" + label).ToString("x16");
+        try
+        {
+            Directory.CreateDirectory(UploadDir);
+            string file = Path.Combine(UploadDir, key + ".vtt");
+            await System.IO.File.WriteAllTextAsync(file, vtt, System.Text.Encoding.UTF8).ConfigureAwait(false);
+
+            // dọn file cũ > 2 h
+            try
+            {
+                foreach (var f in Directory.GetFiles(UploadDir, "*.vtt"))
+                    if (DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(f) > TimeSpan.FromHours(2))
+                        System.IO.File.Delete(f);
+            }
+            catch { }
+        }
+        catch { return StatusCode(500); }
+
+        string url = $"{Host()}/subs/u/{key}.vtt?lang={Uri.EscapeDataString(lang)}&label={Uri.EscapeDataString(label)}";
+        return Json(new { url, key });
+    }
+
+    [HttpGet, AllowAnonymous]
+    [Route("/subs/u/{key}.vtt")]
+    [Route("/subs/u/{key}.srt")]
+    public ActionResult Uploaded(string key)
+    {
+        SetHeadersNoCache();
+        if (string.IsNullOrWhiteSpace(key) || !Regex.IsMatch(key, "^[a-f0-9]{8,32}$", RegexOptions.IgnoreCase))
+            return NotFound();
+        string file = Path.Combine(UploadDir, key + ".vtt");
+        if (!System.IO.File.Exists(file))
+            return NotFound();
+        string vtt = System.IO.File.ReadAllText(file);
+        bool wantSrt = Request.Path.HasValue && Request.Path.Value.EndsWith(".srt", StringComparison.OrdinalIgnoreCase);
+        string body = wantSrt ? VttToSrt(vtt) : vtt;
+        Response.Headers.ContentDisposition = $"inline; filename=\"{key}.{(wantSrt ? "srt" : "vtt")}\"";
+        return Content(body, wantSrt ? "application/x-subrip; charset=utf-8" : "text/vtt; charset=utf-8");
+    }
+    #endregion
+
     #region file
     [HttpGet, AllowAnonymous]
     [Route("/subs/file")]
