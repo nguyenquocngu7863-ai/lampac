@@ -74,43 +74,51 @@ public class JavCtController : BaseSisiController
 
     // menu = head (phu thuoc search/sort/c, dung lai moi request — rat re)
     //        + base (taxonomy, cache 1 lan, khong phu thuoc context)
+    // Cache TAXONOMY (khong cache MenuItem tĩnh) -> nhãn dòng 2 đổi theo c.
+    public sealed class TaxPack
+    {
+        public List<JavCtTo.TaxItem> cats { get; set; }
+        public List<JavCtTo.TaxItem> studios { get; set; }
+    }
+
+    static List<(string name, string path)> Pairs(IReadOnlyList<JavCtTo.TaxItem> src)
+    {
+        var res = new List<(string name, string path)>();
+        if (src != null)
+            foreach (var x in src)
+                res.Add((x.name, x.path));
+        return res;
+    }
+
+    const string TaxKey = "javct:taxonomy:v2";
+
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var menu = JavCtTo.MenuHead(host, search, sort, c);
-        var baseGroups = await MenuBaseAsync();
-        if (baseGroups != null && baseGroups.Count > 0)
-            menu.AddRange(baseGroups);
+        TaxPack pack = await MenuTaxAsync();
+        menu.AddRange(JavCtTo.Menu(host, Pairs(pack.cats), Pairs(pack.studios), c));
         return menu;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<TaxPack> MenuTaxAsync()
     {
-        string memKey = ipkey("javct:menu");
-
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) &&
-            hit != null && hit.Count > 0)
+        if (hybridCache.TryGetValue(ipkey(TaxKey), out TaxPack hit) &&
+            hit != null && ((hit.cats != null && hit.cats.Count > 0) || (hit.studios != null && hit.studios.Count > 0)))
             return hit;
 
         string hostLocal = host;
-
-        // App cache response DAU CA PHIEN -> lan truy cap dau phai tra
-        // menu THAT, khong duoc tra menu rut gon. Nhung `GetPageAsync` co
-        // deadline 14s nen phai CO NGAN SACH: het 10s -> tra menu toi
-        // thieu (fetch chay tiep cho request sau) thay vi treo app.
         if (!await menuLock.WaitAsync(2000))
-            return JavCtTo.Menu(hostLocal, null, null);
+            return new TaxPack();
 
         try
         {
-            // Request truoc do da nap xong cache trong luc ta cho lock.
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2)
-                && hit2 != null && hit2.Count > 0)
+            if (hybridCache.TryGetValue(ipkey(TaxKey), out TaxPack hit2) &&
+                hit2 != null && ((hit2.cats != null && hit2.cats.Count > 0) || (hit2.studios != null && hit2.studios.Count > 0)))
                 return hit2;
 
-            var build = BuildMenuAsync(hostLocal, memKey);
-
+            var build = BuildTaxAsync(hostLocal);
             if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
-                return JavCtTo.Menu(hostLocal, null, null);
+                return new TaxPack();
 
             return await build;
         }
@@ -120,30 +128,31 @@ public class JavCtController : BaseSisiController
         }
     }
 
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+    async Task<TaxPack> BuildTaxAsync(string hostLocal)
     {
         long tr = Environment.TickCount64;
 
         try
         {
-            // 2 trang fetch SONG SONG. `/studios` = 1479 hang nen day la
-            // phan ton thoi gian cua lan mo app dau tien.
             var catsTask = TaxonomiesAsync("/categories", "category");
             var studiosTask = TaxonomiesAsync("/studios", "studio");
             await Task.WhenAll(catsTask, studiosTask);
 
-            var cats = await catsTask;
-            var studios = await studiosTask;
+            var gotCats = await catsTask;
+            var gotStudios = await studiosTask;
 
-            if (cats.Count > 0 || studios.Count > 0)
+            if (gotCats.Count > 0 || gotStudios.Count > 0)
             {
-                var menu = JavCtTo.Menu(hostLocal, cats, studios);
-                hybridCache.Set(memKey, menu, cacheTime(720), true);
+                var pack = new TaxPack
+                {
+                    cats = gotCats.Count > 0 ? ToItems(gotCats) : null,
+                    studios = gotStudios.Count > 0 ? ToItems(gotStudios) : null
+                };
+                hybridCache.Set(ipkey(TaxKey), pack, cacheTime(720), true);
                 Console.WriteLine(
-                    $"JavCt: menu cats={cats.Count} studios={studios.Count}"
+                    $"JavCt: menu cats={gotCats.Count} studios={gotStudios.Count}"
                     + $" ({Environment.TickCount64 - tr}ms)");
-
-                return menu;
+                return pack;
             }
         }
         catch { }
@@ -151,7 +160,15 @@ public class JavCtController : BaseSisiController
         Console.WriteLine(
             $"JavCt: menu that bai ({Environment.TickCount64 - tr}ms)");
 
-        return JavCtTo.Menu(hostLocal, null, null);
+        return new TaxPack();
+    }
+
+    static List<JavCtTo.TaxItem> ToItems(IReadOnlyList<(string name, string path)> src)
+    {
+        var res = new List<JavCtTo.TaxItem>();
+        foreach (var x in src)
+            res.Add(new JavCtTo.TaxItem { name = x.name, path = x.path });
+        return res;
     }
 
     async Task<List<(string name, string path)>> TaxonomiesAsync(string page, string kind, int top = int.MaxValue)

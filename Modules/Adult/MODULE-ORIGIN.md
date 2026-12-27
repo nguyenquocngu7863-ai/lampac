@@ -77,7 +77,6 @@ Popup: **55 module đủ** `genres` + `?rel=`; **22 chưa có popup** (11 SISI +
 | `Gapedk` | `gapedk` | on | ✅ | 2026-11-20 | agent |
 | `HeoVl` | `heovl` | on | ✅ | 2026-09-20 | nguyenquocngu7863-ai |
 | `Jable` | `jable` | on | ✅ | 2026-10-02 | nguyenquocngu7863-ai |
-| `Jav18` | `jav18` | on | ✅ | 2026-11-07 | nguyenquocngu7863-ai |
 | `JavCc` | `javcc` | on | ✅ | 2026-11-21 | nguyenquocngu7863-ai |
 | `JavCt` | `javct` | on | ✅ | 2026-10-01 | nguyenquocngu7863-ai |
 | `JavGuru` | `javguru` | on | ✅ | 2026-09-27 | nguyenquocngu7863-ai |

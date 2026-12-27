@@ -577,19 +577,37 @@ public static class JableTo
             ("Wife", "tags/wife"),
         };
 
-    // BASE: dong 3+ — list toan cuc + taxonomy, KHONG phu thuoc
-    // search/sort/c -> cache dung 1 lan. `Sorts` cu (name,c,sort) da XOA
-    // 2026-10-06: no dan toi list tong co dinh, khong sort list dang mo.
+    // ValueTuple KHONG serialize duoc qua hybridCache -> dung class.
+    public sealed class TaxItem
+    {
+        public string name { get; set; }
+        public string path { get; set; }
+    }
+
+    static string TaxLabel(IReadOnlyList<(string name, string path)> list, string c, string prefix)
+    {
+        string cc = (c ?? "").Trim().Trim('/');
+        if (string.IsNullOrEmpty(cc) || list == null || list.Count == 0)
+            return "Tất cả";
+
+        foreach (var x in list)
+        {
+            string p = (x.path ?? "").Trim().Trim('/');
+            if (string.Equals(p, cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? p : x.name;
+        }
+        return "Tất cả";
+    }
+
     public static List<MenuItem> Menu(
         string host,
         IReadOnlyList<(string name, string path)> cats = null,
-        IReadOnlyList<(string name, string path)> tags = null)
+        IReadOnlyList<(string name, string path)> tags = null,
+        string c = null)
     {
         host = host.TrimEnd('/');
-        string url(string c) => host + "/jable?c=" + c.Trim('/');
+        string url(string s) => host + "/jable?c=" + s.Trim('/');
 
-        // Dong 3: 3 list TOAN CUC (day la "list", khong phai "sort" cua
-        // list dang mo -> khong duoc lan vao dong 2).
         var root = new List<MenuItem>()
         {
             new MenuItem() { title = "Bảng xếp hạng", playlist_url = "submenu", submenu = new List<MenuItem>()
@@ -603,9 +621,9 @@ public static class JableTo
         if (cats != null && cats.Count > 0)
         {
             var sub = new List<MenuItem>();
-            foreach (var c in cats.Take(60))
-                sub.Add(new MenuItem(c.name, host + "/jable?c=" + c.path));
-            root.Add(new MenuItem() { title = "Thể loại", playlist_url = "submenu", submenu = sub });
+            foreach (var x in cats.Take(60))
+                sub.Add(new MenuItem(x.name, host + "/jable?c=" + x.path));
+            root.Add(new MenuItem() { title = "Thể loại: " + TaxLabel(cats, c, "categories"), playlist_url = "submenu", submenu = sub });
         }
 
         if (tags != null && tags.Count > 0)
@@ -613,7 +631,7 @@ public static class JableTo
             var sub = new List<MenuItem>();
             foreach (var t in tags.Take(130))
                 sub.Add(new MenuItem(t.name, host + "/jable?c=" + t.path));
-            root.Add(new MenuItem() { title = "Từ khoá", playlist_url = "submenu", submenu = sub });
+            root.Add(new MenuItem() { title = "Từ khoá: " + TaxLabel(tags, c, "tags"), playlist_url = "submenu", submenu = sub });
         }
 
         return root;

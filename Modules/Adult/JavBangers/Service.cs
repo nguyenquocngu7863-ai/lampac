@@ -320,9 +320,27 @@ public static class JbTo
         }
 
         // dong 4 — taxonomy
+        string catLabel = "Tất cả";
+        if (!string.IsNullOrEmpty(cur))
+        {
+            string cc = cur.StartsWith("categories/", StringComparison.OrdinalIgnoreCase)
+                ? cur.Substring("categories/".Length) : cur;
+            foreach (var x in cats)
+            {
+                string p = (x.path ?? "").Trim().Trim('/');
+                if (p.StartsWith("categories/", StringComparison.OrdinalIgnoreCase))
+                    p = p.Substring("categories/".Length);
+                if (string.Equals(p, cc, StringComparison.OrdinalIgnoreCase))
+                {
+                    catLabel = string.IsNullOrEmpty(x.name) ? p : x.name;
+                    break;
+                }
+            }
+        }
+
         res.Add(new MenuItem()
         {
-            title = "Thể loại",
+            title = "Thể loại: " + catLabel,
             playlist_url = "submenu",
             submenu = cats.Select(x => new MenuItem(x.name, MenuUrl(host, x.path))).ToList()
         });

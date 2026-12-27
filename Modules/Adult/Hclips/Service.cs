@@ -395,7 +395,23 @@ public static class HclipsTo
         return res;
     }
 
-    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories)
+    static string CatLabel(List<(string name, string slug)> categories, string c)
+    {
+        string cc = (c ?? "").Trim().Trim('/');
+        if (cc.StartsWith("categories/", StringComparison.OrdinalIgnoreCase))
+            cc = cc.Substring("categories/".Length);
+        if (string.IsNullOrEmpty(cc) || categories == null || categories.Count == 0)
+            return "Tất cả";
+
+        foreach (var x in categories)
+        {
+            if (string.Equals(x.slug, cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? x.slug : x.name;
+        }
+        return "Tất cả";
+    }
+
+    public static List<MenuItem> Menu(string host, List<(string name, string slug)> categories, string c = null)
     {
         host = host.TrimEnd('/');
         var menu = new List<MenuItem>();
@@ -404,7 +420,7 @@ public static class HclipsTo
         {
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(categories, c),
                 playlist_url = "submenu",
                 submenu = categories.Select(x =>
                     new MenuItem(x.name, host + "/hclips?c=" + HttpUtility.UrlEncode("categories/" + x.slug))

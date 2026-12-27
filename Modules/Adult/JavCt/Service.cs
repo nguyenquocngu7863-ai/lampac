@@ -1220,31 +1220,50 @@ except Exception as e:
         return src;
     }
 
+    // ValueTuple KHONG serialize duoc qua hybridCache -> dung class.
+    public sealed class TaxItem
+    {
+        public string name { get; set; }
+        public string path { get; set; }
+    }
+
+    static string CatLabel(IReadOnlyList<(string name, string path)> cats, string c)
+    {
+        string cc = (c ?? "").Trim().Trim('/');
+        if (string.IsNullOrEmpty(cc) || cats == null || cats.Count == 0)
+            return "Tất cả";
+
+        foreach (var x in cats)
+        {
+            string p = (x.path ?? "").Trim().Trim('/');
+            if (string.Equals(p, cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? p : x.name;
+        }
+        return "Tất cả";
+    }
+
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host, IReadOnlyList<(string name, string path)> cats = null,
-        IReadOnlyList<(string name, string path)> studios = null)
+        IReadOnlyList<(string name, string path)> studios = null, string c = null)
     {
         // Lay HET, khong cat top N — chi CHIA nho de moi submenu <= 300.
         var genreMenu = new List<Shared.Models.SISI.Base.MenuItem>();
         if (cats != null)
         {
-            foreach (var c in cats)
-                genreMenu.Add(new(c.name, host + "/javct?c=" + c.path));
+            foreach (var x in cats)
+                genreMenu.Add(new(x.name, host + "/javct?c=" + x.path));
         }
 
         // 1479 hang -> 5 dong `Hang phim #–B ... M–P` thay vi 1 submenu
         // 1479 muc (client SISI chi 1 tang nen KHONG tach them tang).
         var studioRows = DirBuckets(host, "Hãng phim", studios);
 
-        // base: KHONG phu thuoc search/sort/c -> cache dung 1 lan.
-        // Dong 1 (Tim kiem) + dong 2 (Sap xep) do MenuHead dung rieng moi
-        // request — khong cache cung taxonomy.
         var root = new List<Shared.Models.SISI.Base.MenuItem>();
 
         if (genreMenu.Count > 0)
             root.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(cats, c),
                 playlist_url = "submenu",
                 submenu = genreMenu
             });

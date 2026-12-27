@@ -87,11 +87,11 @@ public class HclipsController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string c, string sort)
     {
         var res = HclipsTo.MenuHead(host, search, c, sort);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
         string key = ipkey("hclips:taxonomy");
 
@@ -105,7 +105,7 @@ public class HclipsController : BaseSisiController
                 hybridCache.Set(key, categories, cacheTime(720));
         }
 
-        return HclipsTo.Menu(host, categories);
+        return HclipsTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]

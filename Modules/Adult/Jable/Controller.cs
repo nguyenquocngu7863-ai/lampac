@@ -119,101 +119,97 @@ public class JableController : BaseSisiController
         return PlaylistResult(cache, await menuTask);
     }
 
-    // App CACHE response DAU CA PHIEN -> lan truy cap dau ma tra menu
-    // rut gon (chi Tìm kiếm + Sắp xếp) thi user restart app cung thay,
-    // phai xoa cache app. Nen:
-    //   1. await fetch trong gioi han ~10s de menu that co ngay;
-    //   2. tran han / fetch loi -> tra FALLBACK TINH (12 the loai +
-    //      114 tu khoa) — van day du, khong bao gio rut gon.
+    // Cache TAXONOMY (khong cache MenuItem tĩnh) -> nhãn dòng 2 đổi theo c.
+    public sealed class TaxPack
+    {
+        public List<JableTo.TaxItem> cats { get; set; }
+        public List<JableTo.TaxItem> tags { get; set; }
+    }
+
+    static List<(string name, string path)> Pairs(IReadOnlyList<JableTo.TaxItem> src)
+    {
+        var res = new List<(string name, string path)>();
+        if (src != null)
+            foreach (var x in src)
+                res.Add((x.name, x.path));
+        return res;
+    }
+
     static readonly SemaphoreSlim menuLock = new(1, 1);
     const int MenuFetchBudget = 10_000;
+    const string TaxKey = "jable:taxonomy:v2";
 
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
-        // HEAD (dong 1+2) phu thuoc context -> dung moi request, re.
         var menu = JableTo.MenuHead(host, search, sort, c);
 
-        // BASE (dong 3+) cache dung 1 lan.
-        string memKey = ipkey("jable:menu");
-
-        if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit) &&
-            hit != null && hit.Count > 0)
+        TaxPack pack = null;
+        if (hybridCache.TryGetValue(ipkey(TaxKey), out TaxPack hit) &&
+            hit != null && ((hit.cats != null && hit.cats.Count > 0) || (hit.tags != null && hit.tags.Count > 0)))
+            pack = hit;
+        else
         {
-            menu.AddRange(hit);
-            return menu;
-        }
-
-        string hostLocal = host;
-
-        // Request khac dang giu lock: tra head + fallback ngay, khong
-        // cho app treo them.
-        if (!await menuLock.WaitAsync(3000))
-        {
-            menu.AddRange(FallbackBase(hostLocal));
-            return menu;
-        }
-
-        try
-        {
-            // Request truoc do da nap xong cache trong luc ta cho lock.
-            if (hybridCache.TryGetValue(memKey, out List<MenuItem> hit2) &&
-                hit2 != null && hit2.Count > 0)
+            string hostLocal = host;
+            if (!await menuLock.WaitAsync(3000))
             {
-                menu.AddRange(hit2);
+                menu.AddRange(JableTo.Menu(hostLocal, JableTo.FallbackCats, JableTo.FallbackTags, c));
                 return menu;
             }
 
-            var build = BuildMenuAsync(hostLocal, memKey);
-
-            if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
+            try
             {
-                // Het gio: head + fallback, fetch chay tiep nen lan sau co menu dong.
-                menu.AddRange(FallbackBase(hostLocal));
-                return menu;
+                if (hybridCache.TryGetValue(ipkey(TaxKey), out TaxPack hit2) &&
+                    hit2 != null && ((hit2.cats != null && hit2.cats.Count > 0) || (hit2.tags != null && hit2.tags.Count > 0)))
+                    pack = hit2;
+                else
+                {
+                    var build = BuildTaxAsync(hostLocal);
+                    if (build != await Task.WhenAny(build, Task.Delay(MenuFetchBudget)))
+                    {
+                        menu.AddRange(JableTo.Menu(hostLocal, JableTo.FallbackCats, JableTo.FallbackTags, c));
+                        return menu;
+                    }
+                    pack = await build;
+                }
             }
+            finally
+            {
+                menuLock.Release();
+            }
+        }
 
-            menu.AddRange(await build);
-            return menu;
-        }
-        finally
-        {
-            menuLock.Release();
-        }
+        menu.AddRange(JableTo.Menu(host, Pairs(pack.cats), Pairs(pack.tags), c));
+        return menu;
     }
 
-    List<MenuItem> FallbackBase(string hostLocal)
-        => JableTo.Menu(hostLocal, JableTo.FallbackCats, JableTo.FallbackTags);
-
-    // LUON tra menu day du: dynamic neu fetch duoc, nguoc lai fallback.
-    // Khong bao gio nem ra list rong.
-    async Task<List<MenuItem>> BuildMenuAsync(string hostLocal, string memKey)
+    async Task<TaxPack> BuildTaxAsync(string hostLocal)
     {
-        IReadOnlyList<(string name, string path)> cats = JableTo.FallbackCats;
-        IReadOnlyList<(string name, string path)> tags = JableTo.FallbackTags;
+        List<JableTo.TaxItem> cats = null, tags = null;
 
         try
         {
-            // /categories/ = 12 muc, KHONG co phan trang (da kiem
-            // page-link rong) -> 12 la het site co.
             var catsTask = TaxonomiesAsync("/categories/", "categories");
-            // /tags/ = trang index day du 115 tag. Nav trang chu chi
-            // lo 40 -> phai lay tu index, khong lay nav.
             var tagsTask = TaxonomiesAsync("/tags/", "tags", 130);
             await Task.WhenAll(catsTask, tagsTask);
 
             var gotCats = await catsTask;
             var gotTags = await tagsTask;
-
-            if (gotCats.Count > 0)
-                cats = gotCats;
-            if (gotTags.Count > 0)
-                tags = gotTags;
+            if (gotCats.Count > 0) cats = ToItems(gotCats);
+            if (gotTags.Count > 0) tags = ToItems(gotTags);
         }
         catch { }
 
-        var menu = JableTo.Menu(hostLocal, cats, tags);
-        hybridCache.Set(memKey, menu, cacheTime(720), true);
-        return menu;
+        var pack = new TaxPack { cats = cats, tags = tags };
+        hybridCache.Set(ipkey(TaxKey), pack, cacheTime(720), true);
+        return pack;
+    }
+
+    static List<JableTo.TaxItem> ToItems(IReadOnlyList<(string name, string path)> src)
+    {
+        var res = new List<JableTo.TaxItem>();
+        foreach (var x in src)
+            res.Add(new JableTo.TaxItem { name = x.name, path = x.path });
+        return res;
     }
 
     async Task<List<(string name, string path)>> TaxonomiesAsync(
