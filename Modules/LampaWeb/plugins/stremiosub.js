@@ -609,10 +609,75 @@
     return state;
   }
 
+  /* ── External player (Android APK -> Just+ Player): LAMPA chỉ gửi `subtitles` từ
+     PlayerStateManager khi Player.play được gọi; plugin này gọi Player.subtitles() sau
+     đó nên player ngoài không nhận. Trước khi APK gọi AndroidJS.openPlayer, gắn sẵn
+     danh sách sub (trực tiếp từ nguồn AIO/SubDL/SubSource, URL http để player tải được)
+     vào item.subtitles. ── */
+  function subLanguageCode(sub) {
+    return (sub && (sub.language || sub.lang || sub.label || '')) || 'vi';
+  }
+
+  // Build http URLs from search results (not blob — external app cannot read blob URLs)
+  function externalSubEntries(subs) {
+    var out = [];
+    (subs || []).forEach(function (sub, i) {
+      if (!sub || !sub.url || !/^https?:\/\//i.test(sub.url)) return;
+      out.push({
+        url: sub.url,
+        label: sub.display || sub.label || sub.id || ('Sub ' + (i + 1)),
+        language: subLanguageCode(sub)
+      });
+    });
+    return out;
+  }
+
+  // Wrap AndroidJS.openPlayer once (Android APK bridge). Only intercept when player is
+  // external (Android choice) — otherwise pass through unchanged.
+  function wrapAndroidBridge() {
+    if (typeof window === 'undefined') return;
+    var orig = window.AndroidJS && window.AndroidJS.openPlayer;
+    if (!orig || orig.__stremioWrapped) return;
+    function wrapped(link, json) {
+      var data = null;
+      try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) {}
+      var need = '';
+      try { need = (Lampa.Storage && Lampa.Storage.field) ? Lampa.Storage.field('player') : ''; } catch (e) {}
+      if (data && need !== 'inner') {
+        var movie = data.movie || resolvePlaybackMovie(data);
+        if (movie) {
+          var info = playbackInfo(movie, data.season, data.episode);
+          if (info) {
+            // Trả về ngay: subtitle sẽ gửi sau bằng 1 lần openPlayer khác? Không — APK chỉ chạy
+            // 1 lần. Thay vào đó: gọi searchBoth nhanh (cache nếu có), rồi mới pass orig.
+            searchBoth(info, function (subs) {
+              var entries = externalSubEntries(subs);
+              try {
+                if (entries.length) {
+                  data.subtitles = entries;
+                  if (Array.isArray(data.playlist)) data.playlist.forEach(function (p) { if (p && !p.subtitles) p.subtitles = entries; });
+                  orig.call(window.AndroidJS, link, JSON.stringify(data));
+                  return;
+                }
+              } catch (e) {}
+              orig.call(window.AndroidJS, link, json);
+            });
+            return;
+          }
+        }
+      }
+      return orig.call(window.AndroidJS, link, json);
+    }
+    wrapped.__stremioWrapped = true;
+    try { window.AndroidJS.openPlayer = wrapped; } catch (e) {}
+  }
+
   /* ── Hook into Lampa ── */
   function start() {
     if (start.done) return;
     start.done = true;
+
+    wrapAndroidBridge();
 
     var origPlay = Lampa.Player.play;
     Lampa.Player.play = function(params) {
