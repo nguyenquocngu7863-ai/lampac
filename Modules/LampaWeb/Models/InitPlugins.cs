@@ -93,5 +93,5 @@ public class InitPlugins
     public bool autoLandscape { get; set; } = true;
 
     /// <summary>Loads SubsBridge — nút "Phát bằng player ngoài" (VLC/MX) kèm sub lampac.</summary>
-    public bool subsbridge { get; set; } = true;
+    public bool subsbridge { get; set; } = false;
 }
