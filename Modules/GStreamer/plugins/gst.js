@@ -336,7 +336,23 @@
         return hint;
     }
 
+    // Chỉ dùng GStreamer khi Lampa dùng player trong ('inner' hoặc chưa đặt).
+    // Nếu người dùng chọn player ngoài (Android player -> Just+/VLC/MX), KHÔNG được
+    // cướp luồng: gọi e.abort() để Lampa đi tiếp đường external (Android.openPlayer).
+    function isInnerPlayer() {
+        try {
+            if (typeof Lampa === 'undefined' || !Lampa.Storage || typeof Lampa.Storage.field !== 'function')
+                return true;
+            var p = Lampa.Storage.field('player');
+            return !p || p === 'inner';
+        } catch (e) { return true; }
+    }
+
     function handlePlayerStart(e) {
+        if (!isInnerPlayer()) {
+            console.log('GStreamer', 'skip: external player selected');
+            return;
+        }
         var trioUhd = !isMkvSource(e.data) && isTrioUhdSource(e.data);
         if (isMkvSource(e.data) || trioUhd) {
             if (e.data.url.indexOf('/gst/') != -1 || (!trioUhd && e.data.url.indexOf('.m3u8') != -1))
