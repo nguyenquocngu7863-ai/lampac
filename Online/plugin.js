@@ -842,12 +842,14 @@
                 if (first.url) {
                   var element = first;
                   element.isonline = true;
-                  {player-inner}
-                  Lampa.Player.play(element);
-                  Lampa.Player.playlist(playlist);
-                  if (element.subtitles_call) _this5.loadSubtitles(element.subtitles_call);
-                  item.mark();
-                  _this5.updateBalanser(balanser);
+                  _this5.preloadSubtitles(element, function () {
+                    {player-inner}
+                    Lampa.Player.play(element);
+                    Lampa.Player.playlist(playlist);
+                    if (element.subtitles_call) _this5.loadSubtitles(element.subtitles_call);
+                    item.mark();
+                    _this5.updateBalanser(balanser);
+                  });
                 } else {
                   Lampa.Noty.show(Lampa.Lang.translate('lampac_nolink'));
                 }
@@ -881,14 +883,34 @@
         this.getChoice()
       );
     };
-    this.loadSubtitles = function (link) {
+    // Preload subtitles BEFORE launching external player: Just+ Player (com.justplus.player) reads
+    // `item.subtitles` from PlayerStateManager when runPlayer runs → if sub arrives after Player.play
+    // (old flow: loadSubtitles called after play) the external intent carries no subs.
+    this.preloadSubtitles = function (element, done) {
+      if (!element || !element.subtitles_call) return done();
+      var settled = false;
+      var finish = function () { if (!settled) { settled = true; done(); } };
+      var timer = setTimeout(finish, 3000);
       network.timeout(REQUEST_TIMEOUT);
       network.silent(
-        account(link),
+        account(element.subtitles_call),
         function (subs) {
-          Lampa.Player.subtitles(subs);
+          clearTimeout(timer);
+          try {
+            if (Array.isArray(subs) && subs.length) {
+              // Lampa expects {index,label,url}; Just+ playlist API wants {url,label,language}
+              element.subtitles = subs.map(function (s, i) {
+                return {
+                  url: s.url,
+                  label: s.label || s.title || ('Sub ' + (i + 1)),
+                  language: s.language || s.lang || s.label || ''
+                };
+              });
+            }
+          } catch (e) {}
+          finish();
         },
-        function () { },
+        function () { clearTimeout(timer); finish(); },
         false,
         {
           headers: addHeaders()
