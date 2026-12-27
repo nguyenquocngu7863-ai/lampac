@@ -128,10 +128,14 @@ public static class VietmupTo
     // ===== SERVER của trang xem (watch / films) =====
     //   <button data-server-index data-server-type data-server-url>NHÃN</button>
     // Site dùng 4 loại (ghi trong app.js): m3u8 · hls · direct · abyss (+ embed).
-    //   m3u8/hls -> /api/stream?t=... (HLS, đã ký, phải qua proxy + referer site)
-    //   direct   -> URL file mp4
-    //   abyss    -> iframe player.abyssplayer.com/<slug>  (Abyss.cs resolve)
-    //   embed    -> iframe bên thứ ba, không resolve được -> bỏ
+    //   m3u8    -> /api/stream?t=... (HLS, đã ký, phải qua proxy + referer site)
+    //   hls     -> server cũ đã chết: bind 200 nhưng /api/stream?t=<bound> trả
+    //              331 KB HTML "Network Error" (qmhv3.space) thay vì #EXTM3U
+    //              (đo 2026-12-28 trên 3 video), mà lại đứng đầu qualitys ⇒
+    //              mặc định player chọn link hỏng. Bỏ hẳn, giữ m3u8 (Vip).
+    //   direct  -> URL file mp4
+    //   abyss   -> iframe player.abyssplayer.com/<slug>  (Abyss.cs resolve)
+    //   embed   -> iframe bên thứ ba, không resolve được -> bỏ
     public static List<(string label, string kind, string url)> Servers(string html)
     {
         var list = new List<(string, string, string)>();
@@ -152,6 +156,8 @@ public static class VietmupTo
                 continue;
 
             kind = kind.ToLowerInvariant();
+            if (kind == "hls")
+                continue;
 
             if (kind != "abyss" && url.StartsWith("/", StringComparison.Ordinal))
                 url = SiteHost + url;
