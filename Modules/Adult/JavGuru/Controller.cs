@@ -113,25 +113,25 @@ public class JavGuruController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var menu = JavGuruTo.MenuHead(host, search, sort, c);
-        var baseGroups = await MenuBaseAsync();
+        var baseGroups = await MenuBaseAsync(c);
         if (baseGroups != null && baseGroups.Count > 0)
             menu.AddRange(baseGroups);
         return menu;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
         string key = ipkey("javguru:dirs");
 
         if (hybridCache.TryGetValue<List<(string name, string path)>[]>(key,
                 out var cached)
             && cached != null && cached.Length == 3)
-            return JavGuruTo.Menu(host, cached[0], cached[1], cached[2]);
+            return JavGuruTo.Menu(host, cached[0], cached[1], cached[2], c);
 
         // Request khac dang giu lock: tra menu ngay. `Menu` luon co san
         // dong "The loai" (7 muc hardcode) nen menu khong bao gio rut gon.
         if (!await menuLock.WaitAsync(2000))
-            return JavGuruTo.Menu(host, null, null, null);
+            return JavGuruTo.Menu(host, null, null, null, c);
 
         try
         {
@@ -139,14 +139,14 @@ public class JavGuruController : BaseSisiController
             if (hybridCache.TryGetValue<List<(string name, string path)>[]>(key,
                     out var hit)
                 && hit != null && hit.Length == 3)
-                return JavGuruTo.Menu(host, hit[0], hit[1], hit[2]);
+                return JavGuruTo.Menu(host, hit[0], hit[1], hit[2], c);
 
-            var fetch = FetchDirsAsync(key);
+            var fetch = FetchDirsAsync(key, c);
 
             // Het ngan sach -> tra menu toi thieu, fetch chay tiep nen
             // request sau (va lan sau) co du 3 nhom.
             if (fetch != await Task.WhenAny(fetch, Task.Delay(MenuFetchBudget)))
-                return JavGuruTo.Menu(host, null, null, null);
+                return JavGuruTo.Menu(host, null, null, null, c);
 
             return await fetch;
         }
@@ -156,7 +156,7 @@ public class JavGuruController : BaseSisiController
         }
     }
 
-    async Task<List<MenuItem>> FetchDirsAsync(string key)
+    async Task<List<MenuItem>> FetchDirsAsync(string key, string c)
     {
         long dl = Ms() + 12000;
 
@@ -191,7 +191,7 @@ public class JavGuruController : BaseSisiController
                     { makers, studios, tags },
                 cacheTime(360));
 
-        return JavGuruTo.Menu(host, makers, studios, tags);
+        return JavGuruTo.Menu(host, makers, studios, tags, c);
     }
 
     // Danh sach server cua video, doc tu trang detail. Cache 15 phut de khi

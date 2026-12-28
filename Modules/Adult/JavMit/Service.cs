@@ -482,20 +482,49 @@ public static class JavMitTo
         return res;
     }
 
+    public sealed class TaxCat { public string name { get; set; } public string slug { get; set; } }
+    public sealed class TaxTag { public string name { get; set; } public string slug { get; set; } public int weight { get; set; } }
+    public sealed class TaxActor { public string name { get; set; } public string slug { get; set; } public int count { get; set; } }
+
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host,
         List<(string name, string slug)> categories = null,
         List<(string name, string slug, int weight)> tags = null,
-        List<(string name, string slug, int count)> actors = null)
+        List<(string name, string slug, int count)> actors = null,
+        string c = null)
     {
         host = host.TrimEnd('/');
         string root = host + "/javmit";
+        string cc = (c ?? "").Trim().Trim('/');
+        string selList = cc.Equals("uncensored", StringComparison.OrdinalIgnoreCase) ? "Không che"
+            : cc.Equals("video", StringComparison.OrdinalIgnoreCase) ? "Mới cập nhật" : null;
+        string selCat = null, selActor = null, selTagPath = null, selTagName = null;
+        if (categories != null)
+        {
+            foreach (var x in categories)
+                if (string.Equals((x.slug ?? "").Trim().Trim('/'), cc, StringComparison.OrdinalIgnoreCase))
+                { selCat = x.name; break; }
+        }
+        if (cc.StartsWith("tag/", StringComparison.OrdinalIgnoreCase) && tags != null)
+        {
+            string slug = cc.Substring("tag/".Length);
+            foreach (var t in tags)
+                if (string.Equals(t.slug, slug, StringComparison.OrdinalIgnoreCase))
+                { selTagPath = "tag/" + t.slug; selTagName = t.name; break; }
+        }
+        if (cc.StartsWith("actor/", StringComparison.OrdinalIgnoreCase) && actors != null)
+        {
+            string slug = cc.Substring("actor/".Length);
+            foreach (var a in actors)
+                if (string.Equals(a.slug, slug, StringComparison.OrdinalIgnoreCase))
+                { selActor = a.name; break; }
+        }
 
         var menu = new List<Shared.Models.SISI.Base.MenuItem>()
         {
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Danh sách",
+                title = "Danh sách: " + (selList ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = new List<Shared.Models.SISI.Base.MenuItem>()
                 {
@@ -509,22 +538,23 @@ public static class JavMitTo
         {
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (selCat ?? "Tất cả"),
                 playlist_url = "submenu",
-                submenu = categories.Select(c =>
+                submenu = categories.Select(x =>
                     new Shared.Models.SISI.Base.MenuItem(
-                        c.name, root + "?c=" + HttpUtility.UrlEncode(c.slug))).ToList()
+                        x.name, root + "?c=" + HttpUtility.UrlEncode(x.slug))).ToList()
             });
         }
 
         if (tags != null && tags.Count > 0)
-            menu.AddRange(Buckets(root, "Thẻ", tags.Select(t => (t.name, "tag/" + t.slug, t.weight)).ToList()));
+            menu.AddRange(Buckets(root, "Thẻ", tags.Select(t => (t.name, "tag/" + t.slug, t.weight)).ToList(),
+                selTagPath, selTagName));
 
         if (actors != null && actors.Count > 0)
         {
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Diễn viên",
+                title = "Diễn viên: " + (selActor ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = actors.Select(a =>
                     new Shared.Models.SISI.Base.MenuItem(
@@ -538,7 +568,8 @@ public static class JavMitTo
     public const int MaxPerBucket = 300;
 
     static List<Shared.Models.SISI.Base.MenuItem> Buckets(
-        string root, string title, List<(string name, string path, int weight)> all)
+        string root, string title, List<(string name, string path, int weight)> all,
+        string selPath = null, string selName = null)
     {
         var res = new List<Shared.Models.SISI.Base.MenuItem>();
         if (all == null || all.Count == 0)
@@ -552,13 +583,18 @@ public static class JavMitTo
         for (int i = 0; i < sorted.Count; i += MaxPerBucket)
         {
             int n = Math.Min(MaxPerBucket, sorted.Count - i);
-            var sub = sorted.Skip(i).Take(n).Select(x =>
+            var chunk = sorted.Skip(i).Take(n).ToList();
+            var sub = chunk.Select(x =>
                 new Shared.Models.SISI.Base.MenuItem(
                     x.name, root + "?c=" + HttpUtility.UrlEncode(x.path))).ToList();
 
-            string name = i == 0
-                ? title + " phổ biến"
-                : title + " " + (i + 1) + "-" + (i + n);
+            bool hasSel = !string.IsNullOrEmpty(selName) && chunk.Any(x =>
+                string.Equals(x.path, selPath, StringComparison.OrdinalIgnoreCase));
+            string name = hasSel
+                ? title + ": " + selName
+                : i == 0
+                    ? title + " phổ biến"
+                    : title + " " + (i + 1) + "-" + (i + n);
 
             res.Add(new Shared.Models.SISI.Base.MenuItem(name, "submenu") { submenu = sub });
         }

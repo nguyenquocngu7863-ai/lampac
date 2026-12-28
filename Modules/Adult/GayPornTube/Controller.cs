@@ -169,27 +169,22 @@ public class GayPornTubeController : BaseSisiController
         return Json(await MenuAsync(null, null, null));
     }
 
-    static List<MenuItem> MenuBase = null;
-
     async Task<List<MenuItem>> MenuAsync(string search, string c, string list)
     {
         var res = GayPornTubeTo.MenuHead(host, search, c, list);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
-        if (MenuBase != null)
-            return MenuBase;
-
         string key = ipkey("gayporntube:taxonomy");
 
         if (!hybridCache.TryGetValue(key, out List<(string name, string slug)> categories)
             || categories == null || categories.Count == 0)
         {
             if (!await menuLock.WaitAsync(3000))
-                return MenuBase ?? new List<MenuItem>();
+                return GayPornTubeTo.Menu(host, null, c);
 
             try
             {
@@ -212,10 +207,7 @@ public class GayPornTubeController : BaseSisiController
             }
         }
 
-        var menu = GayPornTubeTo.Menu(host, categories);
-        if (categories != null && categories.Count > 0)
-            MenuBase = menu;
-        return menu;
+        return GayPornTubeTo.Menu(host, categories, c);
     }
 
     [HttpGet, Staticache(manually: true)]

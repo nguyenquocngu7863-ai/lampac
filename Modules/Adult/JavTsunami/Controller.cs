@@ -59,65 +59,95 @@ public class JavTsunamiController : BaseSisiController
 
     // Menu = head (Tim kiem + Sắp xếp theo context, re moi request) +
     // base (The loai + Tags, cache 12h). Tags top 100 theo so phim.
+    public sealed class TaxPack
+    {
+        public List<JavTsunamiTo.TaxItem> cats { get; set; }
+        public List<JavTsunamiTo.TaxItem> tags { get; set; }
+    }
+
+    static bool HasTax(TaxPack p) => p != null
+        && ((p.cats != null && p.cats.Count > 0) || (p.tags != null && p.tags.Count > 0));
+
+    static List<(string name, string path)> Pairs(List<JavTsunamiTo.TaxItem> src)
+    {
+        var res = new List<(string name, string path)>();
+        if (src != null)
+            foreach (var x in src)
+                res.Add((x.name, x.path));
+        return res;
+    }
+
+    static List<JavTsunamiTo.TaxItem> ToItems(List<(string name, string path)> src)
+    {
+        var res = new List<JavTsunamiTo.TaxItem>();
+        if (src != null)
+            foreach (var x in src)
+                res.Add(new JavTsunamiTo.TaxItem { name = x.name, path = x.path });
+        return res;
+    }
+
     async Task<List<MenuItem>> MenuAsync(string search, string c)
     {
         var menu = JavTsunamiTo.MenuHead(host, search, c);
-        string key = ipkey("javtsunami:menu2");
-
-        if (hybridCache.TryGetValue(key, out List<MenuItem> hit) &&
-            hit != null && hit.Count > 0)
-        {
-            menu.AddRange(hit);
-            return menu;
-        }
-
+        string key = ipkey("javtsunami:tax:v1");
         string hostLocal = host;
+        TaxPack pack = null;
 
-        try
-        {
-            var catsTask = JavTsunamiTo.CatAll(6, Ms() + 15000);
-            var tagsTask = JavTsunamiTo.TagAll(6, Ms() + 10000);
-            await Task.WhenAll(catsTask, tagsTask);
-            var cats = await catsTask;
-            var tags = await tagsTask;
+        if (hybridCache.TryGetValue(key, out TaxPack hit) && HasTax(hit))
+            pack = hit;
 
-            // Site treo giua chung: lan 1 chi duoc 56/93. Thu lai 1 lan
-            // truoc khi chot, neu khong partial bi dong bang 12h.
-            if (cats.Count < 70)
-                cats = await JavTsunamiTo.CatAll(6, Ms() + 15000);
-
-            if (cats.Count > 0 || tags.Count > 0)
-            {
-                // Du (cats>=70/93 + co tags) thi 12h; thieu thi 5 phut de
-                // lan sau thu lai, khong dong bang ban thieu ca ngay.
-                Console.WriteLine($"JavTsunami: menu cats={cats.Count} tags={tags.Count}");
-                var exp = cats.Count >= 70 && tags.Count > 0 ? cacheTime(720) : cacheTime(5);
-                var baseMenu = JavTsunamiTo.Menu(hostLocal, cats, tags);
-                hybridCache.Set(key, baseMenu, exp, true);
-                menu.AddRange(baseMenu);
-                return menu;
-            }
-        }
-        catch { }
-
-        _ = Task.Run(async () =>
+        if (pack == null)
         {
             try
             {
-                var cats = await JavTsunamiTo.CatAll(6, Ms() + 15000);
+                var catsTask = JavTsunamiTo.CatAll(6, Ms() + 15000);
+                var tagsTask = JavTsunamiTo.TagAll(6, Ms() + 10000);
+                await Task.WhenAll(catsTask, tagsTask);
+                var cats = await catsTask;
+                var tags = await tagsTask;
+
+                // Site treo giua chung: lan 1 chi duoc 56/93. Thu lai 1 lan
+                // truoc khi chot, neu khong partial bi dong bang 12h.
                 if (cats.Count < 70)
                     cats = await JavTsunamiTo.CatAll(6, Ms() + 15000);
-                var tags = await JavTsunamiTo.TagAll(6, Ms() + 10000);
-                if (cats.Count <= 0 && tags.Count <= 0)
-                    return;
-                Console.WriteLine($"JavTsunami: menu cats={cats.Count} tags={tags.Count}");
-                var exp = cats.Count >= 70 ? cacheTime(720) : cacheTime(5);
-                hybridCache.Set(key, JavTsunamiTo.Menu(hostLocal, cats, tags), exp, true);
+
+                if (cats.Count > 0 || tags.Count > 0)
+                {
+                    // Du (cats>=70/93 + co tags) thi 12h; thieu thi 5 phut de
+                    // lan sau thu lai, khong dong bang ban thieu ca ngay.
+                    Console.WriteLine($"JavTsunami: menu cats={cats.Count} tags={tags.Count}");
+                    var exp = cats.Count >= 70 && tags.Count > 0 ? cacheTime(720) : cacheTime(5);
+                    pack = new TaxPack { cats = ToItems(cats), tags = ToItems(tags) };
+                    hybridCache.Set(key, pack, exp, true);
+                }
             }
             catch { }
-        });
+        }
 
-        menu.AddRange(JavTsunamiTo.Menu(hostLocal, new List<(string, string)>()));
+        if (pack == null)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var cats = await JavTsunamiTo.CatAll(6, Ms() + 15000);
+                    if (cats.Count < 70)
+                        cats = await JavTsunamiTo.CatAll(6, Ms() + 15000);
+                    var tags = await JavTsunamiTo.TagAll(6, Ms() + 10000);
+                    if (cats.Count <= 0 && tags.Count <= 0)
+                        return;
+                    Console.WriteLine($"JavTsunami: menu cats={cats.Count} tags={tags.Count}");
+                    var exp = cats.Count >= 70 ? cacheTime(720) : cacheTime(5);
+                    hybridCache.Set(key,
+                        new TaxPack { cats = ToItems(cats), tags = ToItems(tags) }, exp, true);
+                }
+                catch { }
+            });
+        }
+
+        menu.AddRange(JavTsunamiTo.Menu(host,
+            pack == null ? null : Pairs(pack.cats),
+            pack == null ? null : Pairs(pack.tags), c));
         return menu;
     }
 

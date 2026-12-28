@@ -92,24 +92,48 @@ public class JavMitController : BaseSisiController
     async Task<List<MenuItem>> MenuAsync(string search, string sort, string c)
     {
         var res = JavMitTo.MenuHead(host, search, sort, c);
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         return res;
     }
 
-    async Task<List<MenuItem>> MenuBaseAsync()
+    public sealed class TaxPack
     {
-        string key = ipkey("javmit:menu:v2");
+        public List<JavMitTo.TaxCat> cats { get; set; }
+        public List<JavMitTo.TaxTag> tags { get; set; }
+        public List<JavMitTo.TaxActor> actors { get; set; }
+    }
 
-        if (hybridCache.TryGetValue(key, out List<MenuItem> hit) && hit != null && hit.Count > 0)
-            return hit;
+    static bool HasTax(TaxPack p) => p != null
+        && ((p.cats != null && p.cats.Count > 0)
+            || (p.tags != null && p.tags.Count > 0)
+            || (p.actors != null && p.actors.Count > 0));
+
+    static List<(string name, string slug)> CatPairs(List<JavMitTo.TaxCat> src)
+        => src == null ? new List<(string, string)>()
+            : src.Select(x => (name: x.name, slug: x.slug)).ToList();
+
+    static List<(string name, string slug, int weight)> TagPairs(List<JavMitTo.TaxTag> src)
+        => src == null ? new List<(string, string, int)>()
+            : src.Select(x => (name: x.name, slug: x.slug, weight: x.weight)).ToList();
+
+    static List<(string name, string slug, int count)> ActorPairs(List<JavMitTo.TaxActor> src)
+        => src == null ? new List<(string, string, int)>()
+            : src.Select(x => (name: x.name, slug: x.slug, count: x.count)).ToList();
+
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
+    {
+        string key = ipkey("javmit:tax:v1");
+
+        if (hybridCache.TryGetValue(key, out TaxPack hit) && HasTax(hit))
+            return JavMitTo.Menu(host, CatPairs(hit.cats), TagPairs(hit.tags), ActorPairs(hit.actors), c);
 
         if (!await menuLock.WaitAsync(8000))
-            return JavMitTo.Menu(host);
+            return JavMitTo.Menu(host, null, null, null, c);
 
         try
         {
-            if (hybridCache.TryGetValue(key, out List<MenuItem> hit2) && hit2 != null && hit2.Count > 0)
-                return hit2;
+            if (hybridCache.TryGetValue(key, out TaxPack hit2) && HasTax(hit2))
+                return JavMitTo.Menu(host, CatPairs(hit2.cats), TagPairs(hit2.tags), ActorPairs(hit2.actors), c);
 
             var catsTask = FetchHtmlAsync(JavMitTo.SiteHost + JavMitTo.BasePath + "/categories/");
             var tagsTask = FetchHtmlAsync(JavMitTo.SiteHost + JavMitTo.BasePath + "/tags/");
@@ -117,21 +141,26 @@ public class JavMitController : BaseSisiController
 
             var build = Task.WhenAll(catsTask, tagsTask, actorsTask);
             if (build != await Task.WhenAny(build, Task.Delay(10000)))
-                return JavMitTo.Menu(host);
+                return JavMitTo.Menu(host, null, null, null, c);
 
             var cats = JavMitTo.Categories(catsTask.Result);
             var tags = JavMitTo.Tags(tagsTask.Result);
             var actors = actorsTask.Result;
 
-            var menu = JavMitTo.Menu(host, cats, tags, actors);
-            if (cats.Count > 0 || tags.Count > 0 || actors.Count > 0)
-                hybridCache.Set(key, menu, cacheTime(360));
+            var pack = new TaxPack
+            {
+                cats = cats.Select(x => new JavMitTo.TaxCat { name = x.name, slug = x.slug }).ToList(),
+                tags = tags.Select(x => new JavMitTo.TaxTag { name = x.name, slug = x.slug, weight = x.weight }).ToList(),
+                actors = actors.Select(x => new JavMitTo.TaxActor { name = x.name, slug = x.slug, count = x.count }).ToList(),
+            };
+            if (HasTax(pack))
+                hybridCache.Set(key, pack, cacheTime(360));
 
-            return menu;
+            return JavMitTo.Menu(host, cats, tags, actors, c);
         }
         catch
         {
-            return JavMitTo.Menu(host);
+            return JavMitTo.Menu(host, null, null, null, c);
         }
         finally
         {

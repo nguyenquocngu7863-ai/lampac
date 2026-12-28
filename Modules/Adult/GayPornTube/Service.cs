@@ -316,9 +316,21 @@ public static class GayPornTubeTo
         return res;
     }
 
+    static string CatLabel(List<(string name, string slug)> categories, string c)
+    {
+        string cc = ClampC(c);
+        if (string.IsNullOrEmpty(cc) || categories == null)
+            return "Tất cả";
+        foreach (var x in categories)
+            if (string.Equals(x.slug, cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? x.slug : x.name;
+        return "Tất cả";
+    }
+
     public static List<MenuItem> Menu(
         string host,
-        List<(string name, string slug)> categories)
+        List<(string name, string slug)> categories,
+        string c = null)
     {
         host = host.TrimEnd('/');
 
@@ -330,7 +342,7 @@ public static class GayPornTubeTo
                 sub.Add(new MenuItem(x.name, host + "/gayporntube?c=" + HttpUtility.UrlEncode(x.slug)));
             menu.Add(new MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + CatLabel(categories, c),
                 playlist_url = "submenu",
                 submenu = sub
             });

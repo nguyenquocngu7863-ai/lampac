@@ -253,7 +253,7 @@ public class JavHDTodayController : BaseSisiController
         Console.WriteLine("JavHDToday: cats genres="
             + genres.Count + " studios=" + studios.Count);
 
-        var baseGroups = JavHDTodayTo.Menu(host, genres, studios);
+        var baseGroups = JavHDTodayTo.Menu(host, genres, studios, c, search);
         if (baseGroups != null && baseGroups.Count > 0)
             menu.AddRange(baseGroups);
         return menu;

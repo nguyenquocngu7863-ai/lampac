@@ -1637,9 +1637,31 @@ public static class JavHDTodayTo
         return res;
     }
 
+    static string GenreLabel(IReadOnlyList<(string name, string path)> genres, string c)
+    {
+        var (basePath, _, _) = SplitPath(c);
+        string b = (basePath ?? "").Trim().Trim('/');
+        if (string.IsNullOrEmpty(b) || genres == null)
+            return "Tất cả";
+        foreach (var x in genres)
+            if (string.Equals((x.path ?? "").Trim().Trim('/'), b, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? b : x.name;
+        return "Tất cả";
+    }
+    static string StudioLabel(IReadOnlyList<(string name, string query)> studios, string search)
+    {
+        string s = (search ?? "").Trim();
+        if (s.Length == 0 || studios == null)
+            return "Tất cả";
+        foreach (var x in studios)
+            if (string.Equals((x.query ?? "").Trim(), s, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? x.query : x.name;
+        return "Tất cả";
+    }
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host, List<(string name, string path)> genres,
-        List<(string name, string query)> studios)
+        List<(string name, string query)> studios,
+        string c = null, string search = null)
     {
         host = host.TrimEnd('/');
         string url(string c) => host + "/javhdtoday?c=" + c.Trim('/');
@@ -1668,7 +1690,7 @@ public static class JavHDTodayTo
         if (genres != null && genres.Count > 0)
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + GenreLabel(genres, c),
                 playlist_url = "submenu",
                 submenu = genres.Select(x =>
                     new Shared.Models.SISI.Base.MenuItem()
@@ -1681,7 +1703,7 @@ public static class JavHDTodayTo
         if (studios != null && studios.Count > 0)
             menu.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Hãng phim",
+                title = "Hãng phim: " + StudioLabel(studios, search),
                 playlist_url = "submenu",
                 submenu = studios.Select(x =>
                     new Shared.Models.SISI.Base.MenuItem()
@@ -1760,7 +1782,7 @@ public static class JavHDTodayTo
             StringComparer.OrdinalIgnoreCase);
 
         foreach (Match m in Regex.Matches(blk,
-            "<a href=\"https?://javhd\\.today/search/video/"
+            "<a href=\"https?://javhdz?\\.today/search/video/"
             + "\\?s=([^\"]+)\">(?:<i[^>]*></i>\\s*)?([^<]+)</a>"))
         {
             string name = HttpUtility.HtmlDecode(

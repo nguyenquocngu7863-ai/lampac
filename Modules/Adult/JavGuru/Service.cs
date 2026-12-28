@@ -1535,11 +1535,13 @@ public static bool IsVoServer(string label)
     // (3 tang = muc chet, muc 9c) — moi nhom phai la muc TANG 1.
     public static List<Shared.Models.SISI.Base.MenuItem> DirBuckets(
         string host, string title,
-        List<(string name, string path)> all, int maxPer = MaxPerBucket)
+        List<(string name, string path)> all, string cur = null, int maxPer = MaxPerBucket)
     {
         var res = new List<Shared.Models.SISI.Base.MenuItem>();
         if (all == null || all.Count == 0)
             return res;
+        string cc = (cur ?? "").Trim().Trim('/');
+        string selName = SelName(all, cc);
 
         // Gom theo KY TU DAU cua ten. Ky tu khong phai A-Z (so, `#`, tieng
         // Nhat) gom vao nhom `#` — khong in ky tu la ra ten muc, Lampa
@@ -1596,10 +1598,14 @@ public static bool IsVoServer(string label)
         // menu hien hai dong trung ten, user khong biet phan nao nao.
         for (int k = 0; k < from.Count; k++)
         {
-            string name = title + " " + from[k]
-                + (to[k] == from[k] ? "" : "–" + to[k]);
+            int start = k * maxPer;
+            int count = Math.Min(maxPer, flat.Count - start);
+            bool hasSel = selName != null && flat.Skip(start).Take(count)
+                .Any(x => string.Equals((x.path ?? "").Trim().Trim('/'), cc, StringComparison.OrdinalIgnoreCase));
+            string name = hasSel ? title + ": " + selName
+                : title + " " + from[k] + (to[k] == from[k] ? "" : "–" + to[k]);
 
-            if (to[k] == from[k])
+            if (!hasSel && to[k] == from[k])
             {
                 int parts = from.Count(c => c == from[k]);
                 if (parts > 1)
@@ -1637,18 +1643,23 @@ public static bool IsVoServer(string label)
     // Tags da xep theo SO PHIM giam dan (TagList) nen chia theo THU TU,
     // khong theo chu cai — nhom dau la tag pho bien nhat.
     public static List<Shared.Models.SISI.Base.MenuItem> TagBuckets(
-        string host, List<(string name, string path)> all, int maxPer = MaxPerBucket)
+        string host, List<(string name, string path)> all, string c = null, int maxPer = MaxPerBucket)
     {
         var res = new List<Shared.Models.SISI.Base.MenuItem>();
         if (all == null || all.Count == 0)
             return res;
+        string cc = (c ?? "").Trim().Trim('/');
+        string selName = SelName(all, cc);
 
         for (int i = 0; i < all.Count; i += maxPer)
         {
             var chunk = all.Skip(i).Take(maxPer).ToList();
-            string t = i == 0
-                ? (all.Count <= maxPer ? "Từ khóa" : "Từ khóa phổ biến")
-                : $"Từ khóa {i + 1}–{i + chunk.Count}";
+            bool hasSel = selName != null && chunk.Any(x =>
+                string.Equals((x.path ?? "").Trim().Trim('/'), cc, StringComparison.OrdinalIgnoreCase));
+            string t = hasSel ? "Từ khóa: " + selName
+                : i == 0
+                    ? (all.Count <= maxPer ? "Từ khóa" : "Từ khóa phổ biến")
+                    : $"Từ khóa {i + 1}–{i + chunk.Count}";
 
             res.Add(new Shared.Models.SISI.Base.MenuItem(t, "submenu")
             {
@@ -1728,12 +1739,41 @@ public static bool IsVoServer(string label)
         return res;
     }
 
-    // base: KHÔNG phụ thuộc search/sort/c -> cache 1 lần
+    static readonly (string path, string name)[] GenreLinks =
+    {
+        ("category/jav", "JAV"),
+        ("category/decensored", "Không che"),
+        ("category/english-subbed", "Có phụ đề"),
+        ("category/amateur", "Amateur"),
+        ("category/idol", "Idol"),
+        ("category/FC2", "FC2"),
+        ("category/4k", "4K"),
+    };
+    static string GenreLabel(string c)
+    {
+        string cc = (c ?? "").Trim().Trim('/');
+        foreach (var x in GenreLinks)
+            if (string.Equals(x.path, cc, StringComparison.OrdinalIgnoreCase))
+                return x.name;
+        return null;
+    }
+    static string SelName(IReadOnlyList<(string name, string path)> list, string c)
+    {
+        string cc = (c ?? "").Trim().Trim('/');
+        if (string.IsNullOrEmpty(cc) || list == null)
+            return null;
+        foreach (var x in list)
+            if (string.Equals((x.path ?? "").Trim().Trim('/'), cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? cc : x.name;
+        return null;
+    }
+    // base: KHÔNG phụ thuộc search/sort/c -> cache taxonomy 1 lần; nhãn dựng theo c.
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host,
         List<(string name, string path)> makers = null,
         List<(string name, string path)> studios = null,
-        List<(string name, string path)> tags = null)
+        List<(string name, string path)> tags = null,
+        string c = null)
     {
         var genres = new List<Shared.Models.SISI.Base.MenuItem>()
         {
@@ -1741,14 +1781,9 @@ public static bool IsVoServer(string label)
             // Phải có ở đây vì dòng 2 không còn chứa link trang chủ nữa
             // (dòng 2 = sort cho list đang mở, xem MenuHead()).
             new("Tất cả (trang chủ)", host + "/javguru"),
-            new("JAV", host + "/javguru?c=category/jav"),
-            new("Không che", host + "/javguru?c=category/decensored"),
-            new("Có phụ đề", host + "/javguru?c=category/english-subbed"),
-            new("Amateur", host + "/javguru?c=category/amateur"),
-            new("Idol", host + "/javguru?c=category/idol"),
-            new("FC2", host + "/javguru?c=category/FC2"),
-            new("4K", host + "/javguru?c=category/4k"),
         };
+        foreach (var (path, name) in GenreLinks)
+            genres.Add(new(name, host + "/javguru?c=" + path));
 
         // DÒNG 1 + DÒNG 2 do MenuHead() dựng riêng mỗi request:
         //   "Tìm kiếm" + "Sắp xếp: <sort hiện tại>" — GIỮ NGUYÊN c/search của
@@ -1764,7 +1799,7 @@ public static bool IsVoServer(string label)
             // o tren thi lay duoc noi dung that cua WP.
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + (GenreLabel(c) ?? "Tất cả"),
                 playlist_url = "submenu",
                 submenu = genres
             }
@@ -1772,9 +1807,9 @@ public static bool IsVoServer(string label)
 
         // Taxonomy: CHIA THEO CHU CAI (muc tang 1 = 1 nhom), khong cat top N.
         // submenu rong thi bo qua — trang dir fetch loi thi menu cu van du.
-        menu.AddRange(JavGuruTo.DirBuckets(host, "Hãng phim", makers));
-        menu.AddRange(JavGuruTo.DirBuckets(host, "Studio", studios));
-        menu.AddRange(JavGuruTo.TagBuckets(host, tags));
+        menu.AddRange(JavGuruTo.DirBuckets(host, "Hãng phim", makers, c));
+        menu.AddRange(JavGuruTo.DirBuckets(host, "Studio", studios, c));
+        menu.AddRange(JavGuruTo.TagBuckets(host, tags, c));
 
         return menu;
     }

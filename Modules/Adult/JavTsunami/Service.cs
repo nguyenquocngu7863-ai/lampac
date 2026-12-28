@@ -1453,15 +1453,27 @@ public static class JavTsunamiTo
     // `cats` = danh sach tu trang `/categories` cua site (30 muc). Khong so
     // muc hardcode o day nua. `Lọc` giu nguyen — do la query filter cua trang
     // chu, khong co trang rieng.
+    public sealed class TaxItem { public string name { get; set; } public string path { get; set; } }
+    static string TaxLabel(IReadOnlyList<(string name, string path)> list, string c)
+    {
+        var (basePath, _) = SplitFilter(c);
+        string cc = (basePath ?? "").Trim().Trim('/');
+        if (string.IsNullOrEmpty(cc) || list == null)
+            return "Tất cả";
+        foreach (var x in list)
+            if (string.Equals((x.path ?? "").Trim().Trim('/'), cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? cc : x.name;
+        return "Tất cả";
+    }
     public static List<Shared.Models.SISI.Base.MenuItem> Menu(
         string host, IReadOnlyList<(string name, string path)> cats = null,
-        IReadOnlyList<(string name, string path)> tags = null)
+        IReadOnlyList<(string name, string path)> tags = null, string c = null)
     {
         var genres = new List<Shared.Models.SISI.Base.MenuItem>();
         if (cats != null)
         {
-            foreach (var c in cats)
-                genres.Add(new(c.name, host + "/javtsunami?c=" + c.path));
+            foreach (var x in cats)
+                genres.Add(new(x.name, host + "/javtsunami?c=" + x.path));
         }
 
         var tagMenu = new List<Shared.Models.SISI.Base.MenuItem>();
@@ -1475,7 +1487,7 @@ public static class JavTsunamiTo
         {
             new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Thể loại",
+                title = "Thể loại: " + TaxLabel(cats, c),
                 playlist_url = "submenu",
                 submenu = genres
             },
@@ -1485,7 +1497,7 @@ public static class JavTsunamiTo
         if (tagMenu.Count > 0)
             root.Add(new Shared.Models.SISI.Base.MenuItem()
             {
-                title = "Tags",
+                title = "Tags: " + TaxLabel(tags, c),
                 playlist_url = "submenu",
                 submenu = tagMenu
             });
