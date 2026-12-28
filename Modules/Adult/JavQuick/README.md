@@ -22,14 +22,36 @@ Card: `<article>` → `a[href="/movie/..."]`, tên ở `<h2 title="...">`, poste
 Phân trang chỉ là `?page=N`, site không công bố tổng số trang ⇒ `total_pages=0`
 (`sisi.js` tự mặc định 30 khi thiếu/0).
 
-## Player (đã có từ trước, giữ nguyên)
+## Player (v2, 2026-12-28) + đăng nhập
 
 `/watch?token=` trả 1 trong 2 dạng:
 
 - `https://...mp4` → Redirect `HostStreamProxy` (Lampac proxy kèm Referer)
-- `<ticket>|<iv>|<url1>|...` → các part mã hoá **AES-128-CTR** (key `7ExuG3hz8CGdVZ5s` lấy
-  từ `decryptor.wasm`, counter 128-bit big-endian reset mỗi 6 MB), module tự giải rồi
-  stream theo Range — xem `Controller.StreamAsync`.
+- `<ticket>|<iv>|<url1>|...` (v1 cũ) → các part mã hoá **AES-128-CTR** (key `7ExuG3hz8CGdVZ5s`,
+  counter reset mỗi `BlockSize=6291456` byte)
+- `v2|<ticket>|<iv>|<blockSize>|<chunkSize>|<numChunks>|<urlTemplate>` (v2 mới) → URL chunk
+  mở rộng từ `urlTemplate` với `{chunk}` = `0..numChunks-1`, mỗi chunk có `chunkSize`
+  (chunk cuối ngắn hơn), counter reset mỗi `blockSize` byte (HD: `6553600`).
+
+Module tự giải AES-128-CTR rồi stream theo Range — xem `Controller.StreamAsync`.
+Độ dài file lấy bằng HEAD/Range tới chunk cuối (`SrcAsync`).
+
+### Đăng nhập (Chrome headful, email + mật khẩu)
+
+FullHD / Jav Uncensored bị khoá sau login (`protect.auth=true`); HD xem ẩn danh được.
+`init.conf`: `"JavQuick": { "login": "<email>", "passwd": "<password>" }`.
+
+- `~/lampac-native/javquick-login.sh` mở Chrome headful (Xvnc `:1`, profile
+  `~/lampac-native/javquick-profile`), tự giải Turnstile (map IPv4 `brunhild.challenges.cloudflare.com`),
+  gọi `/auth/login` (fallback `/auth/register`), ghi cookie `javquick.com` vào
+  `~/lampac-run/javquick.cookie`.
+- Module đọc lại cookie file khi mtime đổi; route `/javquick/login` chạy script,
+  `/javquick/account` xem trạng thái. Chưa có cookie và có `login/passwd` thì `LinksAsync`
+  tự chạy login nền (giãn cách 5 phút).
+- Cache links tách key theo trạng thái đăng nhập: `javquick:links:anon:{uri}` /
+  `javquick:links:auth:{uri}` (360s).
+- 3 part HD là 3 file MP4 riêng (mỗi part có `ftyp`/`moov`), module đặt tên
+  `HD P1/P2/P3`, `FullHD P1/P2/P3`, `Jav Uncensored P1/P2/P3`.
 
 ## Sự cố 2026-11-21: home 503 "playlists" (đã sửa)
 

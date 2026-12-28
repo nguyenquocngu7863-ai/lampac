@@ -25,6 +25,47 @@ public class JavQuickController : BaseSisiController
         Timeout = TimeSpan.FromSeconds(60)
     };
 
+    #region cookie / login (Chrome headful, giong XNhau)
+    static string cookieCache;
+    static readonly string CookieFile = System.IO.Path.Combine(System.AppContext.BaseDirectory, "javquick.cookie");
+    static System.DateTime cookieFileStamp;
+    static string cookieFileValue;
+    static System.DateTime lastLoginAttemptUtc;
+
+    static readonly string LoginScript = System.Environment.GetEnvironmentVariable("JAVQUICK_LOGIN_SCRIPT")
+        ?? System.IO.Path.Combine(
+            System.Environment.GetEnvironmentVariable("HOME") ?? "/data/data/com.termux/files/home",
+            "lampac-native", "javquick-login.sh");
+
+    /// Cookie dang dung: file javquick.cookie (moi nhat) -> cookieCache -> init.cookie.
+    string Cookie
+    {
+        get
+        {
+            try
+            {
+                var fi = new System.IO.FileInfo(CookieFile);
+                if (fi.Exists && fi.LastWriteTimeUtc != cookieFileStamp)
+                {
+                    string text = System.IO.File.ReadAllText(CookieFile).Trim();
+                    if (!string.IsNullOrEmpty(text))
+                    {
+                        cookieFileValue = text;
+                        cookieCache = text;
+                        init.cookie = text;
+                        cookieFileStamp = fi.LastWriteTimeUtc;
+                    }
+                }
+            }
+            catch { }
+
+            return !string.IsNullOrEmpty(cookieFileValue) ? cookieFileValue
+                 : !string.IsNullOrEmpty(cookieCache) ? cookieCache
+                 : init.cookie;
+        }
+    }
+    #endregion
+
     [HttpGet, Staticache(manually: true)]
     [Route("javquick")]
     async public Task<ActionResult> Index(string search, string c, int pg = 1, string rel = null)
@@ -90,13 +131,18 @@ public class JavQuickController : BaseSisiController
             try
             {
                 string html = null;
+                var headers = HeadersModel.Init(
+                    ("User-Agent", JavQuickTo.ChromeUA),
+                    ("Referer", string.IsNullOrEmpty(referer) ? JavQuickTo.SiteHost + "/" : referer)
+                );
+                string ck = Cookie;
+                if (!string.IsNullOrWhiteSpace(ck))
+                    headers.Add(new HeadersModel("Cookie", ck));
+
                 await httpHydra.GetSpan(url, span =>
                 {
                     html = span.ToString();
-                }, addheaders: HeadersModel.Init(
-                    ("User-Agent", JavQuickTo.ChromeUA),
-                    ("Referer", string.IsNullOrEmpty(referer) ? JavQuickTo.SiteHost + "/" : referer)
-                ));
+                }, addheaders: headers);
 
                 if (!string.IsNullOrEmpty(html))
                     return html;
@@ -147,6 +193,7 @@ public class JavQuickController : BaseSisiController
         });
 
         res.AddRange(await MenuBaseAsync());
+        res.Add(await AccountMenuAsync());
         return res;
     }
 
@@ -200,12 +247,226 @@ public class JavQuickController : BaseSisiController
     }
     #endregion
 
+    #region account / login email (Chrome headful + cookie file)
+    static readonly SemaphoreSlim loginLock = new SemaphoreSlim(1, 1);
+    static bool loginBusy;
+    static string lastLoginMsg;
+    static System.DateTime lastLoginAtUtc = System.DateTime.MinValue;
+    bool CanLogin => !string.IsNullOrWhiteSpace(init.login) && !string.IsNullOrWhiteSpace(init.passwd);
+
+    async Task<bool> IsLoggedInAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Cookie))
+            return false;
+
+        string html = await FetchHtmlAsync(JavQuickTo.SiteHost + "/");
+        return !string.IsNullOrEmpty(html)
+            && !Regex.IsMatch(html, @"window\.__currentUser\s*=\s*null");
+    }
+
+    async Task<(bool ok, string msg)> LoginViaScriptAsync()
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "bash",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
+            psi.ArgumentList.Add(LoginScript);
+
+            // App chay bang dotnet-host glibc: xoa LD_* de bash Termux khong loi libdl.
+            string prefix = System.Environment.GetEnvironmentVariable("PREFIX")
+                ?? "/data/data/com.termux/files/usr";
+            psi.Environment.Remove("LD_LIBRARY_PATH");
+            psi.Environment.Remove("LD_PRELOAD");
+            psi.Environment["PREFIX"] = prefix;
+            psi.Environment["PATH"] = $"{prefix}/bin:/system/bin:/system/xbin";
+            psi.Environment["JAVQUICK_COOKIE"] = CookieFile;
+            psi.Environment["JAVQUICK_USER"] = init.login ?? "";
+            psi.Environment["JAVQUICK_PASS"] = init.passwd ?? "";
+
+            using var p = System.Diagnostics.Process.Start(psi);
+            if (p == null)
+                return (false, "không chạy được script login");
+
+            var stdoutTask = p.StandardOutput.ReadToEndAsync();
+            var stderrTask = p.StandardError.ReadToEndAsync();
+            using var cts = new System.Threading.CancellationTokenSource(System.TimeSpan.FromMinutes(4));
+            try
+            {
+                await p.WaitForExitAsync(cts.Token);
+            }
+            catch (System.OperationCanceledException)
+            {
+                try { p.Kill(true); } catch { }
+                return (false, "script login quá 4 phút");
+            }
+
+            string stdout = (await stdoutTask).Trim();
+            string stderr = (await stderrTask).Trim();
+            Console.WriteLine($"JavQuick login script rc={p.ExitCode} out={Trunc(stdout)} err={Trunc(stderr.Replace('\n', ' '))}");
+
+            cookieFileStamp = default;
+            string cookie = Cookie;
+            if (!stdout.Contains("\"ok\":true"))
+                return (false, $"script login lỗi (rc={p.ExitCode}): {Trunc(stdout.Length > 0 ? stdout : stderr)}");
+            if (string.IsNullOrEmpty(cookie))
+                return (false, "script login không ghi cookie");
+            if (!await IsLoggedInAsync())
+                return (false, "script chạy xong nhưng site báo chưa đăng nhập");
+            return (true, "ok (email login)");
+        }
+        catch (System.Exception ex)
+        {
+            return (false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    async Task<(bool ok, string msg)> LoginAsync(bool force)
+    {
+        if (!force && !string.IsNullOrEmpty(Cookie))
+            return (true, "đã có cookie từ phiên login trước");
+        if (!await loginLock.WaitAsync(System.TimeSpan.FromSeconds(5)))
+            return (false, "đang có phiên login khác chạy");
+        try
+        {
+            lastLoginAttemptUtc = System.DateTime.UtcNow;
+            if (System.IO.File.Exists(LoginScript))
+                return await LoginViaScriptAsync();
+            return (false, $"không thấy script login ({LoginScript})");
+        }
+        finally
+        {
+            loginLock.Release();
+        }
+    }
+
+    static string Trunc(string s)
+        => string.IsNullOrEmpty(s) ? "" : (s.Length > 200 ? s[..200] : s);
+
+    void StartLogin()
+    {
+        if (loginBusy)
+            return;
+        loginBusy = true;
+        _ = System.Threading.Tasks.Task.Run(async () =>
+        {
+            try
+            {
+                var (ok, msg) = await LoginAsync(force: true);
+                lastLoginMsg = (ok ? "OK — " : "Lỗi — ") + msg;
+            }
+            catch (System.Exception ex)
+            {
+                lastLoginMsg = "Lỗi — " + ex.GetType().Name + ": " + ex.Message;
+            }
+            finally
+            {
+                lastLoginAtUtc = System.DateTime.UtcNow;
+                loginBusy = false;
+            }
+        });
+    }
+
+    async Task<MenuItem> AccountMenuAsync()
+    {
+        bool has = !string.IsNullOrWhiteSpace(Cookie);
+
+        var sub = new List<MenuItem>(3)
+        {
+            new MenuItem(has ? "✅ Đã có cookie đăng nhập" : "❌ Chưa đăng nhập (Full HD bị khóa)", $"{host}/javquick/account"),
+            new MenuItem("▶ Đăng nhập (email + mật khẩu)", $"{host}/javquick/account?act=login")
+        };
+
+        if (!string.IsNullOrEmpty(lastLoginMsg))
+        {
+            string last = (lastLoginMsg.StartsWith("OK") ? "OK" : "Lỗi")
+                + " " + lastLoginAtUtc.ToLocalTime().ToString("dd/MM HH:mm");
+            sub.Add(new MenuItem("Lần cuối: " + last, $"{host}/javquick/account"));
+        }
+
+        await Task.CompletedTask;
+        return new MenuItem()
+        {
+            title = "Tài khoản",
+            playlist_url = "submenu",
+            submenu = sub
+        };
+    }
+
+    [HttpGet, Staticache(manually: true)]
+    [Route("javquick/login")]
+    async public Task<ActionResult> Login()
+    {
+        var (ok, msg) = await LoginAsync(force: true);
+        return Json(new { ok, msg, cookie = ok ? "javquick.cookie" : null });
+    }
+
+    [HttpGet, Staticache(manually: true)]
+    [Route("javquick/account")]
+    async public Task<ActionResult> Account(string act)
+    {
+        if (await IsRequestBlocked(rch: true))
+            return badInitMsg;
+
+        if (act == "login")
+            StartLogin();
+
+        bool has = !string.IsNullOrWhiteSpace(Cookie);
+        var list = new List<PlaylistItem>();
+
+        if (loginBusy)
+        {
+            list.Add(new PlaylistItem
+            {
+                name = "⏳ Đang đăng nhập JavQuick bằng Chrome headful — xong thì mở lại trang này",
+                video = $"{host}/javquick/account",
+                quality = "ĐANG CHẠY",
+                json = true
+            });
+        }
+        else
+        {
+            list.Add(new PlaylistItem
+            {
+                name = has ? "✅ Đã có cookie đăng nhập (Full HD / Jav Uncensored mở khóa)" : "❌ Chưa đăng nhập — HD vẫn xem được",
+                video = $"{host}/javquick/account",
+                quality = "Cookie",
+                json = true
+            });
+            list.Add(new PlaylistItem
+            {
+                name = "▶ Đăng nhập (email + mật khẩu, Chrome headful Xvnc :1)",
+                video = $"{host}/javquick/account?act=login",
+                quality = "Script",
+                json = true
+            });
+        }
+
+        if (!string.IsNullOrEmpty(lastLoginMsg))
+        {
+            list.Add(new PlaylistItem
+            {
+                name = "Lần chạy trước (" + lastLoginAtUtc.ToLocalTime().ToString("dd/MM HH:mm") + "): " + lastLoginMsg,
+                video = $"{host}/javquick/account",
+                json = true
+            });
+        }
+
+        return PlaylistResult(list, false, await MenuAsync(null, null), total_pages: 1);
+    }
+    #endregion
+
     #region resolve
     sealed class SrcInfo
     {
         public bool direct;
         public string url;
         public string iv;
+        public long blockSize;
         public List<string> urls;
         public List<long> sizes;
         public List<long> starts;
@@ -215,9 +476,16 @@ public class JavQuickController : BaseSisiController
     // detail page -> danh sach format/part, moi muc la 1 URL trang (co ?type=&p=)
     async Task<Dictionary<string, string>> LinksAsync(string uri)
     {
-        string key = ipkey($"javquick:links:{uri}");
-        if (hybridCache.TryGetValue(key, out Dictionary<string, string> hit) && hit != null && hit.Count > 0)
-            return hit;
+            string auth = string.IsNullOrWhiteSpace(Cookie) ? "anon" : "auth";
+            string key = ipkey($"javquick:links:{auth}:{uri}");
+            if (hybridCache.TryGetValue(key, out Dictionary<string, string> hit) && hit != null && hit.Count > 0)
+                return hit;
+
+            if (auth == "anon" && CanLogin && !loginBusy
+                && (System.DateTime.UtcNow - lastLoginAttemptUtc).TotalMinutes > 5)
+            {
+                StartLogin();
+            }
 
         string pageUrl = JavQuickTo.Abs(JavQuickTo.SiteHost, uri);
         string html = await FetchHtmlAsync(pageUrl);
@@ -285,9 +553,40 @@ public class JavQuickController : BaseSisiController
             info.direct = true;
             info.url = payload.url;
         }
+        else if (payload.v2)
+        {
+            info.iv = payload.iv;
+            info.blockSize = payload.blockSize;
+            info.urls = new List<string>(payload.numChunks);
+            for (int i = 0; i < payload.numChunks; i++)
+                info.urls.Add(payload.urlTemplate.Replace("{chunk}", i.ToString()));
+
+            long lastSize = await SizeAsync(info.urls[info.urls.Count - 1]);
+            if (lastSize <= 0)
+                return null;
+
+            info.sizes = new List<long>(payload.numChunks);
+            info.starts = new List<long>(payload.numChunks);
+
+            long acc = 0;
+            for (int i = 0; i < payload.numChunks; i++)
+            {
+                long sz = i == payload.numChunks - 1 ? lastSize : payload.chunkSize;
+                info.starts.Add(acc);
+                info.sizes.Add(sz);
+                acc += sz;
+            }
+
+            info.total = acc;
+
+            Console.WriteLine("JavQuick: src v2 chunks=" + payload.numChunks
+                + " total=" + info.total + " iv=" + info.iv
+                + " block=" + info.blockSize + " chunk=" + payload.chunkSize);
+        }
         else
         {
             info.iv = payload.iv;
+            info.blockSize = JavQuickTo.BlockSize;
             info.urls = payload.urls;
             info.sizes = new List<long>();
             info.starts = new List<long>();
@@ -320,6 +619,7 @@ public class JavQuickController : BaseSisiController
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.TryAddWithoutValidation("User-Agent", JavQuickTo.ChromeUA);
+            req.Headers.TryAddWithoutValidation("Referer", JavQuickTo.SiteHost + "/");
             req.Headers.TryAddWithoutValidation("Range", "bytes=0-0");
 
             using var resp = await _client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
@@ -448,6 +748,7 @@ public class JavQuickController : BaseSisiController
         resp.ContentLength = end - start + 1;
 
         byte[] ivBytes = System.Text.Encoding.ASCII.GetBytes(info.iv);
+        long blockSize = info.blockSize > 0 ? info.blockSize : JavQuickTo.BlockSize;
 
         using var aes = Aes.Create();
         aes.Key = JavQuickTo.EncKey;
@@ -499,7 +800,7 @@ public class JavQuickController : BaseSisiController
                     int take = Math.Min(16 - inKs, n - i);
 
                     Buffer.BlockCopy(ivBytes, 0, ctr, 0, 16);
-                    JavQuickTo.AddCounter(ctr, (abs % JavQuickTo.BlockSize) / 16);
+                    JavQuickTo.AddCounter(ctr, (abs % blockSize) / 16);
                     ecb.TransformBlock(ctr, 0, 16, ks, 0);
 
                     for (int j = 0; j < take; j++)

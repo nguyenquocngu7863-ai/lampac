@@ -214,6 +214,36 @@ public static class JavQuickTo
             return null;
         }
 
+        if (raw.StartsWith("v2|"))
+        {
+            var fields = raw.Split('|');
+            if (fields.Length < 7) return null;
+
+            string pTicket = fields[1].Trim();
+            string pIv = fields[2].Trim();
+            string pTemplate = string.Join("|", fields.Skip(6)).Trim();
+
+            if (Encoding.ASCII.GetByteCount(pIv) != 16 || pTemplate.Length == 0)
+                return null;
+            if (!int.TryParse(fields[3].Trim(), out int pBlockSize) || pBlockSize <= 0)
+                return null;
+            if (!long.TryParse(fields[4].Trim(), out long pChunkSize) || pChunkSize <= 0)
+                return null;
+            if (!int.TryParse(fields[5].Trim(), out int pChunks) || pChunks <= 0)
+                return null;
+
+            return new Payload()
+            {
+                v2 = true,
+                ticket = pTicket,
+                iv = pIv,
+                blockSize = pBlockSize,
+                chunkSize = pChunkSize,
+                numChunks = pChunks,
+                urlTemplate = pTemplate
+            };
+        }
+
         var parts = raw.Split('|').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
         int first = parts.FindIndex(x => x.StartsWith("http"));
         if (first < 1) return null;
@@ -233,6 +263,14 @@ public static class JavQuickTo
         public string url;
         public string iv;
         public List<string> urls;
+
+        // v2: ticket|iv|blockSize|chunkSize|numChunks|urlTemplate (chunk co placeholder {chunk})
+        public bool v2;
+        public string ticket;
+        public int blockSize;
+        public long chunkSize;
+        public int numChunks;
+        public string urlTemplate;
     }
 
     // ===== chips popup (the loai / hang / nhan) =====
