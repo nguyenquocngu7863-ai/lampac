@@ -132,6 +132,36 @@ public static class JavQuickTo
         return playlists;
     }
 
+    // ===== menu dong: nhan dong 2 theo lua chon (c) =====
+    public static string ListLabel(string c)
+    {
+        string cc = (c ?? "").Trim();
+        if (cc.Equals("release", StringComparison.OrdinalIgnoreCase)) return "Mới nhất";
+        if (cc.Equals("upcoming", StringComparison.OrdinalIgnoreCase)) return "Sắp ra mắt";
+        return "Tất cả";
+    }
+
+    public static string TaxSlug(string kind, string path)
+    {
+        if (string.IsNullOrEmpty(path)) return "";
+        if (kind == "genre")
+            return path.Length > 8 ? "genre/" + path.Substring(8).Trim('/') : "";
+        return path.Trim('/');
+    }
+
+    public static string TaxLabel(IReadOnlyList<(string name, string path)> items, string kind, string c)
+    {
+        string cc = (c ?? "").Trim().Trim('/');
+        if (string.IsNullOrEmpty(cc) || items == null) return "Tất cả";
+        foreach (var x in items)
+        {
+            string slug = TaxSlug(kind, x.path);
+            if (string.Equals(slug, cc, StringComparison.OrdinalIgnoreCase))
+                return string.IsNullOrEmpty(x.name) ? slug : x.name;
+        }
+        return "Tất cả";
+    }
+
     // /genres va /makers: <a href="/(genres|maker)/<id>/<slug>" ...>Ten</a>
     public static List<(string name, string path)> Taxonomy(string html, string kind)
     {

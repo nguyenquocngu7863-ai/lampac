@@ -182,7 +182,7 @@ public class JavQuickController : BaseSisiController
         // Trang web khong co sort -> dong 2 la nhom list co dinh
         res.Add(new MenuItem()
         {
-            title = "Danh sách",
+            title = "Danh sách: " + JavQuickTo.ListLabel(c),
             playlist_url = "submenu",
             submenu = new List<MenuItem>()
             {
@@ -192,13 +192,13 @@ public class JavQuickController : BaseSisiController
             }
         });
 
-        res.AddRange(await MenuBaseAsync());
+        res.AddRange(await MenuBaseAsync(c));
         res.Add(await AccountMenuAsync());
         return res;
     }
 
     // /genres (361 muc) + /makers (945 muc), cache 12h, chia nhom <= 250/submenu
-    async Task<List<MenuItem>> MenuBaseAsync()
+    async Task<List<MenuItem>> MenuBaseAsync(string c)
     {
         string key = ipkey("javquick:tax");
 
@@ -216,29 +216,39 @@ public class JavQuickController : BaseSisiController
         }
 
         var res = new List<MenuItem>();
-        res.AddRange(TaxGroup("Thể loại", "genre", tax.g));
-        res.AddRange(TaxGroup("Hãng", "maker", tax.m));
+        res.AddRange(TaxGroup("Thể loại", "genre", tax.g, c));
+        res.AddRange(TaxGroup("Hãng", "maker", tax.m, c));
         return res;
     }
 
-    List<MenuItem> TaxGroup(string title, string kind, List<(string name, string path)> items)
+    List<MenuItem> TaxGroup(string title, string kind, List<(string name, string path)> items, string c)
     {
         var res = new List<MenuItem>();
         if (items == null || items.Count == 0) return res;
+
+        string sel = JavQuickTo.TaxLabel(items, kind, c);
+        bool hasSel = sel != "Tất cả";
 
         const int chunk = 250;
         int groups = (items.Count + chunk - 1) / chunk;
 
         for (int i = 0; i < groups; i++)
         {
-            var sub = items.Skip(i * chunk).Take(chunk).Select(x =>
+            var page = items.Skip(i * chunk).Take(chunk).ToList();
+            bool inGroup = hasSel && page.Any(x =>
+                string.Equals(JavQuickTo.TaxSlug(kind, x.path), (c ?? "").Trim().Trim('/'),
+                    StringComparison.OrdinalIgnoreCase));
+
+            var sub = page.Select(x =>
             {
-                string c = kind == "genre" ? "genre/" + x.path.Substring(8) : x.path.TrimStart('/');
-                return new MenuItem(x.name, host + "/javquick?c=" + HttpUtility.UrlEncode(c));
+                string slug = JavQuickTo.TaxSlug(kind, x.path);
+                return new MenuItem(x.name, host + "/javquick?c=" + HttpUtility.UrlEncode(slug));
             }).ToList();
 
-            if (groups == 1)
-                res.Add(new MenuItem() { title = title, playlist_url = "submenu", submenu = sub });
+            if (inGroup)
+                res.Add(new MenuItem() { title = title + ": " + sel, playlist_url = "submenu", submenu = sub });
+            else if (groups == 1)
+                res.Add(new MenuItem() { title = title + ": " + sel, playlist_url = "submenu", submenu = sub });
             else
                 res.Add(new MenuItem() { title = $"{title} ({i + 1}/{groups})", playlist_url = "submenu", submenu = sub });
         }

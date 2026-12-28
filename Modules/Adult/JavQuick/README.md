@@ -85,9 +85,10 @@ poster qua `/proxyimg` 200 `image/jpeg`.
 ## Menu
 
 1. Tìm kiếm
-2. Danh sách: Mới nhất (`c=release`) / Sắp ra mắt (`c=upcoming`) / Trang chủ
-3. Thể loại (1/2, 2/2) — 361 mục động từ `/genres`
-4. Hãng (1/4…4/4) — 947 mục động từ `/makers`
+2. Danh sách: Tất cả / Mới nhất / Sắp ra mắt (nhãn động theo `c`)
+3. Thể loại (1/2, 2/2) — 361 mục động từ `/genres`, nhãn `Thể loại: <tên>`
+4. Hãng (1/4…4/4) — 947 mục động từ `/makers`, nhãn `Hãng: <tên>`
+5. Tài khoản (trạng thái cookie + đăng nhập)
 
 Site **không có sort** ⇒ không có dòng "Sắp xếp" (đúng luật, không làm dòng 2 giả).
 
