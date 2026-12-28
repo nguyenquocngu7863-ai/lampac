@@ -245,12 +245,15 @@ public class JavQuickController : BaseSisiController
                 return new MenuItem(x.name, host + "/javquick?c=" + HttpUtility.UrlEncode(slug));
             }).ToList();
 
+            string name;
             if (inGroup)
-                res.Add(new MenuItem() { title = title + ": " + sel, playlist_url = "submenu", submenu = sub });
+                name = title + ": " + sel;
             else if (groups == 1)
-                res.Add(new MenuItem() { title = title + ": " + sel, playlist_url = "submenu", submenu = sub });
+                name = title + ": " + sel;
             else
-                res.Add(new MenuItem() { title = $"{title} ({i + 1}/{groups})", playlist_url = "submenu", submenu = sub });
+                name = $"{title} {i * chunk + 1}–{i * chunk + page.Count}";
+
+            res.Add(new MenuItem() { title = name, playlist_url = "submenu", submenu = sub });
         }
 
         return res;
