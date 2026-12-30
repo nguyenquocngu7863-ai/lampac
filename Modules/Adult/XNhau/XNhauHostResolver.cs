@@ -23,14 +23,14 @@ namespace XNhau;
 /// </summary>
 public static class XNhauHostResolver
 {
-    public const string FallbackHost = "https://xnhau.nz";
+    public const string FallbackHost = "https://xnhau.tax";
 
     static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
     static readonly TimeSpan SearchTtl = TimeSpan.FromMinutes(10);
 
     // Khong chip nham ten file/cookie (xnhau.cookie, xnhau.js...)
     static readonly Regex HostRe = new Regex(
-        @"^xnhau[a-z0-9-]*\.(?:nz|pink|plus|band|pub|meme|free|limo|cab|la|sh|sale|ski|xyz|ws|tv|top|site|online|info|club|me|com|org|net|dev|link|vn)$",
+        @"^xnhau[a-z0-9-]*\.(?:tax|uno|nz|pink|plus|band|pub|meme|free|limo|cab|la|sh|sale|ski|xyz|ws|tv|top|site|online|info|club|me|com|org|net|dev|link|vn)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     static readonly Regex UrlHostRe = new Regex(
