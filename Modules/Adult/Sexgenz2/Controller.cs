@@ -61,6 +61,23 @@ public class Sexgenz2Controller : BaseSisiController
         );
     }
 
+    [HttpGet]
+    [Route("sgz2/blogger")]
+    async public Task<ActionResult> Blogger(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || !token.Contains("blogger.com/video.g", StringComparison.OrdinalIgnoreCase))
+            return OnError("bad_uri");
+
+        string body = await Http.Get(token, timeoutSeconds: 15, httpversion: 1,
+            headers: HeadersModel.Init(("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36")));
+
+        string mp4 = Sexgenz2To.BloggerStream(body);
+        if (string.IsNullOrEmpty(mp4))
+            return OnError("stream_links", refresh_proxy: true);
+
+        return Redirect(HostStreamProxy(mp4, httpHeaders(init)));
+    }
+
     [HttpGet, Staticache(manually: true)]
     [Route("sgz2/vidosik")]
     async public Task<ActionResult> Vidosik(string uri, bool related)
@@ -91,7 +108,7 @@ public class Sexgenz2Controller : BaseSisiController
                 detailHtml = new string(span.ToArray());
             }, addheaders: headers);
 
-            var stream_links = Sexgenz2To.StreamLinks(detailHtml, ehost);
+            var stream_links = Sexgenz2To.StreamLinks(detailHtml, ehost, host);
 
             if (stream_links?.qualitys == null || stream_links.qualitys.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);

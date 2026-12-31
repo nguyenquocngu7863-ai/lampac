@@ -76,7 +76,8 @@ public static class Sexgenz2To
         if (html.IsEmpty) return null;
 
         var rx = Rx.Split("<div class=\"flw-item\"", html);
-        if (rx.Count == 0) return new List<PlaylistItem>();
+        if (rx.Count == 0 || !html.ToString().Contains("/phim/"))
+            return ParseRank(html, uri, onplaylist);
 
         var playlists = new List<PlaylistItem>(rx.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -119,6 +120,63 @@ public static class Sexgenz2To
                 name = WebUtility.HtmlDecode(title).Trim(),
                 video = $"{uri}?uri={WebUtility.UrlEncode(link)}",
                 quality = string.IsNullOrEmpty(quality) ? null : quality,
+                picture = img,
+                json = true,
+                related = true,
+                bookmark = new Bookmark()
+                {
+                    site = "sgz2",
+                    href = link,
+                    image = img
+                }
+            };
+
+            if (onplaylist != null)
+                pl = onplaylist.Invoke(pl);
+
+            playlists.Add(pl);
+        }
+
+        return playlists.Count > 0 ? playlists : ParseRank(html, uri, onplaylist);
+    }
+
+    // Trang the-loai khong co danh sach chinh nhung co khoi xep hang sx-rank
+    // (20 the <li><a href=".../phim/..." title="..."><img src="...">).
+    static List<PlaylistItem> ParseRank(ReadOnlySpan<char> html, string uri, Func<PlaylistItem, PlaylistItem> onplaylist)
+    {
+        var playlists = new List<PlaylistItem>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        string text = html.ToString();
+        int start = text.IndexOf("<ul class=\"sx-rank\"", StringComparison.OrdinalIgnoreCase);
+        if (start < 0) return playlists;
+
+        int end = text.IndexOf("</ul>", start, StringComparison.OrdinalIgnoreCase);
+        string region = text.Substring(start, end > start ? end - start : Math.Min(60000, text.Length - start));
+
+        foreach (Match m in Regex.Matches(region,
+            "<li>\\s*<a href=\"([^\"]+/phim/[^\"]+)\"[^>]*title=\"([^\"]+)\"[^>]*>(.*?)</a>",
+            RegexOptions.IgnoreCase | RegexOptions.Singleline))
+        {
+            string link = WebUtility.HtmlDecode(m.Groups[1].Value).Trim();
+            if (link.StartsWith("/"))
+                link = "https://x.sexgenz.blog" + link;
+            if (!seen.Add(link))
+                continue;
+
+            string title = WebUtility.HtmlDecode(m.Groups[2].Value).Trim();
+            if (string.IsNullOrWhiteSpace(title))
+                continue;
+
+            var im = Regex.Match(m.Groups[3].Value, "<img[^>]*src=\"([^\"]+)\"", RegexOptions.IgnoreCase);
+            string img = im.Success ? WebUtility.HtmlDecode(im.Groups[1].Value).Trim() : null;
+            if (!string.IsNullOrWhiteSpace(img) && img.StartsWith("/"))
+                img = "https://x.sexgenz.blog" + img;
+
+            var pl = new PlaylistItem()
+            {
+                name = title,
+                video = $"{uri}?uri={WebUtility.UrlEncode(link)}",
                 picture = img,
                 json = true,
                 related = true,
@@ -299,7 +357,7 @@ public static class Sexgenz2To
         return rel;
     }
 
-    public static StreamItem StreamLinks(string html, string ehost)
+    public static StreamItem StreamLinks(string html, string ehost, string host = null)
     {
         var stream_links = new StreamItem() { qualitys = new Dictionary<string, string>() };
 
@@ -326,7 +384,32 @@ public static class Sexgenz2To
             }
         }
 
+        var embed = Regex.Match(html, "data-link=\"([^\"]*blogger\\.com/video\\.g\\?[^\"]+)\"[^>]*data-type=\"embed\"", RegexOptions.IgnoreCase);
+        if (embed.Success)
+            stream_links.qualitys["Blogger"] = $"{host?.TrimEnd('/')}/sgz2/blogger?token=" + WebUtility.UrlEncode(embed.Groups[1].Value);
+
         stream_links.recomends = new List<PlaylistItem>();
         return stream_links;
+    }
+
+    // Blogger /video.g?token=... tra HTML co googlevideo.com/videoplayback?...itag=18|22
+    // (u003d/u0026 la JSON escape). Uu tien itag 22 (720p), fallback itag 18 (360p).
+    public static string BloggerStream(string html)
+    {
+        if (string.IsNullOrEmpty(html)) return null;
+        string s = WebUtility.HtmlDecode(html)
+            .Replace("\\u003d", "=").Replace("\\u0026", "&")
+            .Replace("\\/", "/");
+        var matches = Regex.Matches(s, @"https://r[^""\\]+-[a-z0-9\-]+\.googlevideo\.com/videoplayback\?[^""\\]+", RegexOptions.IgnoreCase);
+        string itag18 = null;
+        foreach (Match m in matches)
+        {
+            string url = m.Value;
+            var q = HttpUtility.ParseQueryString(url.Contains('?') ? url.Substring(url.IndexOf('?') + 1) : "");
+            string itag = q.Get("itag");
+            if (itag == "22") return url;
+            if (itag == "18" && itag18 == null) itag18 = url;
+        }
+        return itag18;
     }
 }
