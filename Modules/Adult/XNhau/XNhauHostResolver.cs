@@ -23,7 +23,7 @@ namespace XNhau;
 /// </summary>
 public static class XNhauHostResolver
 {
-    public const string FallbackHost = "https://xnhau.tax";
+    public const string FallbackHost = "https://xnhauvn.net";
 
     static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
     static readonly TimeSpan SearchTtl = TimeSpan.FromMinutes(10);
