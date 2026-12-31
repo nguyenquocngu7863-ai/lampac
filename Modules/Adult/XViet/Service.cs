@@ -29,13 +29,15 @@ public static class XVietTo
         try
         {
             var u = new Uri(url);
-            if (!u.Host.EndsWith("xviet.live", StringComparison.OrdinalIgnoreCase))
+            if (!u.Host.EndsWith("xviet.live", StringComparison.OrdinalIgnoreCase)
+                && !u.Host.EndsWith("xviet.ink", StringComparison.OrdinalIgnoreCase))
                 return url;
-            return $"{relayBase}/{u.Host}{u.PathAndQuery}";
+            // Worker ALLOW hien tai chi co xviet.live -> map doi ten host sang allowlist.
+            return $"{relayBase}/xviet.live{u.PathAndQuery}";
         }
         catch { return url; }
     }
-    public static string SiteHost = "https://xviet.live";
+    public static string SiteHost = "https://xviet.ink";
     public const string ChromeUA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
     static readonly char[] Hidden = { '\uFEFF', '\u200B', '\u200C', '\u200D', '\u200E', '\u200F' };
@@ -110,7 +112,8 @@ public static class XVietTo
         else if (value.StartsWith("/")) value = SiteHost + value;
         else if (!value.StartsWith("http", StringComparison.OrdinalIgnoreCase)) value = SiteHost + "/" + value;
         if (!System.Uri.TryCreate(value, UriKind.Absolute, out var parsed)) return null;
-        if (!parsed.Host.EndsWith("xviet.live", StringComparison.OrdinalIgnoreCase))
+        if (!parsed.Host.EndsWith("xviet.live", StringComparison.OrdinalIgnoreCase)
+            && !parsed.Host.EndsWith("xviet.ink", StringComparison.OrdinalIgnoreCase))
             return null;
         return value;
     }

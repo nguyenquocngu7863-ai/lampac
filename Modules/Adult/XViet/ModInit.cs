@@ -36,9 +36,9 @@ public class ModInit : IModuleLoaded, IModuleSisi
 
     void updateConf()
     {
-        // xviet.live: HTML tinh (khong CSR), fetch direct duoc.
+        // xviet.ink (trước đây xviet.live đã NXDOMAIN): HTML tinh (không CSR), fetch direct duoc.
         // Player: detail -> window.VB_PLAY.s1 -> /play/?token= -> embed -> jwplayer sources (m3u8).
-        conf = ModuleInvoke.Init("XViet", new SisiSettings("XViet", "https://xviet.live")
+        conf = ModuleInvoke.Init("XViet", new SisiSettings("XViet", "https://xviet.ink")
         {
             displayindex = 34,
             streamproxy = true,
@@ -48,11 +48,11 @@ public class ModInit : IModuleLoaded, IModuleSisi
             stream_access = "apk",
             headers_stream = HeadersModel.Init(
                 ("User-Agent", XVietTo.ChromeUA),
-                ("Referer", "https://xviet.live/")
+                ("Referer", "https://xviet.ink/")
             ).ToDictionary(),
             headers_image = HeadersModel.Init(
                 ("User-Agent", XVietTo.ChromeUA),
-                ("Referer", "https://xviet.live/")
+                ("Referer", "https://xviet.ink/")
             ).ToDictionary()
         });
     }
