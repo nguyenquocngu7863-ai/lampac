@@ -30,6 +30,9 @@ public static class SevenMMTo
     public static string SearchUrl(string host)
         => Lang(host) + "/searchform_search/all/index.html";
 
+    public static string SearchGetUrl(string host, string search)
+        => SearchUrl(host) + "?search_keyword=" + HttpUtility.UrlEncode(search) + "&search_type=searchall&op=search";
+
     public static string MenuUrl(string host, string c)
         => $"{host}/sevenmm?c={HttpUtility.UrlEncode(c)}";
 

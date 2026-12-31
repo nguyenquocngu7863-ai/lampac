@@ -166,11 +166,9 @@ public class SevenMMController : BaseSisiController
 
             if (!string.IsNullOrEmpty(search))
             {
-                // Form tim kiem (do that qua jina): POST {host}/en/searchform_search/all/index.html
-                //   <input name="search_keyword">, <select name="search_type"> default "searchall",
-                //   <input type="hidden" name="op" value="search">
-                string body = "search_keyword=" + HttpUtility.UrlEncode(search) + "&search_type=searchall&op=search";
-                string html = await httpHydra.Post(SevenMMTo.SearchUrl(init.host), body, addheaders: SiteHeaders());
+                // Site chấp nhận GET query trên cùng action của form POST; dùng chung đường
+                // GetPageAsync (race 3 handshake + Playwright) vì TLS tới 7mmtv.sx hay cắt ngang.
+                string html = await GetPageAsync(SevenMMTo.SearchGetUrl(init.host, search));
                 playlists = SevenMMTo.Playlist("sevenmm/vidosik", html);
             }
             else

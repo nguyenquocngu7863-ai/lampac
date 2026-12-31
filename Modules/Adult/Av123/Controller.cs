@@ -401,7 +401,8 @@ public class Av123Controller : BaseSisiController
             return OnError("bad_uri");
 
         string pageUrl = uri.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? uri : init.host + uri;
-        string html = await FetchHtmlAsync(pageUrl, seconds: 25);
+        string html = await FetchHtmlAsync(pageUrl, seconds: 20)
+            ?? await FetchHtmlPwAsync(pageUrl);
 
         string episode = Av123To.ExtractEpisode(html);
         if (string.IsNullOrEmpty(episode) || !Uri.TryCreate(episode, UriKind.Absolute, out Uri ep))
