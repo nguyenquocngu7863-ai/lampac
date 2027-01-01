@@ -168,6 +168,26 @@ public class ChaturbateController : BaseSisiController
             if (stream_links == null || stream_links.Count == 0)
                 return e.Fail("stream_links", refresh_proxy: true);
 
+            string master = stream_links["auto"];
+
+            // Doc master LL-HLS de lay cac variant that (360p/540p/720p/1080p).
+            // Chi them quality neu doc duoc; that bai van giu "auto" nhu cu.
+            try
+            {
+                string playlist = null;
+                await httpHydra.GetSpan(master, span => { playlist = span.ToString(); });
+                var variants = ChaturbateTo.MasterVariants(master, playlist);
+                if (variants.Count > 0)
+                {
+                    var qualitys = new Dictionary<string, string>(variants.Count + 1);
+                    foreach (var (q, vurl) in variants.OrderByDescending(x => int.Parse(x.quality.TrimEnd('p'))))
+                        qualitys[q] = vurl;
+                    qualitys["auto"] = master;
+                    return e.Success(qualitys);
+                }
+            }
+            catch { }
+
             return e.Success(stream_links);
         });
 

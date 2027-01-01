@@ -472,7 +472,7 @@ public static class ChaturbateTo
         return $"{host}/{baba}/";
     }
 
-    public static Dictionary<string, string> StreamLinks(ReadOnlySpan<char> html)
+    public static string MasterSource(ReadOnlySpan<char> html)
     {
         if (html.IsEmpty)
             return null;
@@ -481,13 +481,52 @@ public static class ChaturbateTo
             Rx.Match(html, "(https?://[^ ]+/playlist\\.m3u8)") ??
             Rx.Match(html, @"\\u0022hls_source\\u0022: \\u0022([^, ]+)\\u0022,");
 
-        if (hls == null)
+        return hls == null ? null : Regex.Unescape(hls).Replace("\\", "");
+    }
+
+    public static Dictionary<string, string> StreamLinks(ReadOnlySpan<char> html)
+    {
+        string master = MasterSource(html);
+        if (master == null)
             return null;
 
-        return new Dictionary<string, string>()
+        return new Dictionary<string, string>() { ["auto"] = master };
+    }
+
+    // Tách master LL-HLS thành từng quality thật (360p/540p/720p/1080p) theo #EXT-X-STREAM-INF.
+    // Trả URL tuyệt đối để OnResult → HostStreamProxy bọc từng variant (cùng IP/phiên với master).
+    public static List<(string quality, string url)> MasterVariants(string master, string playlist)
+    {
+        var res = new List<(string, string)>();
+        if (string.IsNullOrEmpty(master) || string.IsNullOrEmpty(playlist) || !playlist.Contains("#EXT-X-STREAM-INF"))
+            return res;
+
+        try
         {
-            ["auto"] = Regex.Unescape(hls).Replace("\\", "")
-        };
+            var baseUri = new Uri(master);
+            string[] lines = playlist.Replace("\r", "").Split('\n');
+            for (int i = 0; i < lines.Length - 1; i++)
+            {
+                string line = lines[i].Trim();
+                if (!line.StartsWith("#EXT-X-STREAM-INF:", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var rm = Regex.Match(line, @"RESOLUTION=(\d+)x(\d+)", RegexOptions.IgnoreCase);
+                if (!rm.Success)
+                    continue;
+
+                int h = int.Parse(rm.Groups[2].Value);
+                string uri = lines[i + 1].Trim();
+                if (string.IsNullOrEmpty(uri) || uri.StartsWith("#"))
+                    continue;
+
+                var abs = new Uri(baseUri, uri).ToString();
+                res.Add((h + "p", abs));
+            }
+        }
+        catch { }
+
+        return res;
     }
     #endregion
 }
