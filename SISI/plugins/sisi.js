@@ -1058,13 +1058,6 @@
             processViewMenu(menu);
             this.build(data);
 
-            // Trang nhập domain (/xnhau/domain): tự mở Bộ lọc để hiện ô nhập ngay,
-            // thay vì bắt người dùng tự tìm nút kính lọc trên header.
-            if (object.url && object.url.indexOf('/xnhau/domain') !== -1 && menu && menu.some(function (m) { return m.search_on; })) {
-              var self = this;
-              setTimeout(function () { comp.filter(); }, 250);
-            }
-
             if (!data.results.length && object.url.indexOf('/bookmarks') !== -1) {
               Lampa.Noty.show('Giữ OK trên video để thêm vào dấu trang.', {
                 time: 10000
