@@ -171,8 +171,163 @@ public class XNhauController : BaseSisiController
         }
 
         menu.Add(await AccountMenuAsync());
+        menu.Add(new MenuItem()
+        {
+            title = "Đổi domain",
+            search_on = "search_on",
+            playlist_url = $"{host}/xnhau/domain"
+        });
         return menu;
     }
+
+    #region Đổi domain (kích hoạt ~/lampac-native/xnhau-domain.sh)
+
+    static readonly string DomainScript = System.Environment.GetEnvironmentVariable("XNHAU_DOMAIN_SCRIPT")
+        ?? System.IO.Path.Combine(
+            System.Environment.GetEnvironmentVariable("HOME") ?? "/data/data/com.termux/files/home",
+            "lampac-native", "xnhau-domain.sh");
+
+    static bool domainBusy;
+    static string domainMsg = "";
+    static System.DateTime domainAtUtc;
+
+    static string DomainCurrent()
+    {
+        try
+        {
+            foreach (var line in System.IO.File.ReadLines(
+                System.IO.Path.Combine(System.AppContext.BaseDirectory, "..", "..", "..", "Modules", "Adult", "XNhau", "Service.cs")))
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(line, "SiteHost\\s*=\\s*\"https://([^\"]+)\"");
+                if (m.Success) return m.Groups[1].Value;
+            }
+        }
+        catch { }
+        try { return new System.Uri(XNhauTo.SiteHost).Host; } catch { return "?"; }
+    }
+
+    /// <summary>
+    /// Trang nhập domain: SISI mở tìm kiếm (search_on) → gọi route này với ?search=&lt;domain&gt;
+    /// → chạy script xnhau-domain.sh ở nền, trả ngay để UI không treo.
+    /// </summary>
+    [HttpGet]
+    [Route("xnhau/domain")]
+    async public Task<ActionResult> Domain(string search)
+    {
+        if (await IsRequestBlocked(rch: true))
+            return badInitMsg;
+
+        var d = (search ?? "").Trim();
+        var list = new List<PlaylistItem>();
+
+        if (!string.IsNullOrEmpty(d))
+        {
+            // Chỉ chấp nhận domain/host hợp lệ, chặn injection tham số vào script.
+            if (!System.Text.RegularExpressions.Regex.IsMatch(d,
+                @"^(?:https?://)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:/)?$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                list.Add(new PlaylistItem
+                {
+                    name = "❌ Domain không hợp lệ: " + d,
+                    video = $"{host}/xnhau/domain",
+                    quality = "Nhập lại",
+                    json = true
+                });
+            }
+            else if (domainBusy)
+            {
+                list.Add(new PlaylistItem
+                {
+                    name = "⏳ Script đổi domain đang chạy, chờ rồi mở lại",
+                    video = $"{host}/xnhau/domain",
+                    quality = "ĐANG CHẠY",
+                    json = true
+                });
+            }
+            else
+            {
+                StartDomain(d);
+                list.Add(new PlaylistItem
+                {
+                    name = $"⏳ Đã kích hoạt đổi domain → {d} (chạy ~30–60 giây, mở lại để xem kết quả)",
+                    video = $"{host}/xnhau/domain",
+                    quality = "ĐANG CHẠY",
+                    json = true
+                });
+            }
+        }
+        else
+        {
+            list.Add(new PlaylistItem
+            {
+                name = "🔎 Nhập domain mới (vd xnhauvn.net) vào ô tìm kiếm để chạy script đổi domain",
+                video = $"{host}/xnhau/domain",
+                quality = "HƯỚNG DẪN",
+                json = true
+            });
+            list.Add(new PlaylistItem
+            {
+                name = "🌐 Domain hiện tại: " + DomainCurrent(),
+                video = $"{host}/xnhau/domain",
+                quality = "Hiện tại",
+                json = true
+            });
+        }
+
+        if (!string.IsNullOrEmpty(domainMsg))
+        {
+            list.Add(new PlaylistItem
+            {
+                name = "Lần chạy trước (" + domainAtUtc.ToLocalTime().ToString("dd/MM HH:mm") + "): " + domainMsg,
+                video = $"{host}/xnhau/domain",
+                json = true
+            });
+        }
+
+        return PlaylistResult(list, false, await MenuAsync(null, null, null, null, null), total_pages: 1);
+    }
+
+    /// <summary>Chạy xnhau-domain.sh ở nền (trang trả ngay, không treo UI).</summary>
+    void StartDomain(string domain)
+    {
+        domainBusy = true;
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo("/data/data/com.termux/files/usr/bin/bash",
+                    $"{System.Text.RegularExpressions.Regex.Escape(DomainScript)} {domain}")
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+                psi.EnvironmentVariables["HOME"] = System.Environment.GetEnvironmentVariable("HOME")
+                    ?? "/data/data/com.termux/files/home";
+                using var p = System.Diagnostics.Process.Start(psi);
+                string stdout = p.StandardOutput.ReadToEnd();
+                string stderr = p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                string tail = (stdout + "\n" + stderr).Trim().Split('\n').TakeLast(3)
+                    .Aggregate("", (a, b) => a + (a.Length > 0 ? " | " : "") + b.Trim());
+                domainMsg = (p.ExitCode == 0 ? "OK — " : "Lỗi " + p.ExitCode + " — ")
+                    + (tail.Length > 180 ? tail.Substring(0, 180) : tail);
+            }
+            catch (System.Exception ex)
+            {
+                domainMsg = "Lỗi — " + ex.GetType().Name + ": " + ex.Message;
+            }
+            finally
+            {
+                domainAtUtc = System.DateTime.UtcNow;
+                domainBusy = false;
+            }
+        });
+    }
+
+    #endregion
 
     #region Login (Playwright/Chrome) — video members-only
     static readonly SemaphoreSlim loginLock = new SemaphoreSlim(1, 1);
