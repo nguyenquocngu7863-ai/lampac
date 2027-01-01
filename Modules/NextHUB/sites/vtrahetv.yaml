@@ -1,17 +1,15 @@
 enable: true
 displayindex: 130
 displayname: VtraheTV
-rch_access: apk,cors
 stream_access: apk,cors
-rchstreamproxy: web
-host: https://m.vtrahexxx.com
+host: https://vtrahe.porn
 priorityBrowser: http
 
 route:
   eval: |
-    if (cat != null && sort != null) return $"{host}/{cat}/{sort.Replace("top", "toprated").Replace("most-popular", "popular")}/page/{page}/";
-    if (cat != null || sort != null) return $"{host}/{cat ?? sort}/page/{page}/";
+    if (cat != null || sort != null) return page == 1 ? $"{host}/{cat ?? sort}/" : $"{host}/{cat ?? sort}/page/{page}/";
     if (query.ContainsKey("studio")) return page == 1 ? $"{host}/search/?search={query["studio"]}" : $"{host}/search/{query["studio"]}/page/{page}/";
+    if (page == 1) return $"{host}/";
     return url;
 
 menu:
@@ -20,88 +18,33 @@ menu:
     Đánh giá cao: top
     Phổ biến: most-popular
   categories:
-    Châu Á: aziatki
-    Hậu môn: anal
-    Tóc vàng: blondinki
-    Ngực lớn: bolshiye-doyki
-    Mông lớn: bolshiye-popki
-    Dương vật lớn: bolshiye-chleny
-    Tóc nâu: bryunetki
-    Phòng tắm: v-vannoy
-    Latex: v-latekse
-    Quần bó: v-losinakh
-    Trong xe: v-mashine
-    Văn phòng: v-ofise
-    Vớ dài: v-chulkakh
-    Không cạo: volosatyye
-    Quan hệ nhóm: gruppovoye
-    Thâm nhập kép: dvoynoye-proniknoveniye
-    Tự quay: domashneye
-    Thống trị: dominirovaniye
-    Kích thích bằng tay: drochka
-    Vợ: zheny
-    Quan hệ mạnh: zhestkoye
-    Trưởng thành: zrelyye
-    Ngoại tình: izmena
-    Thử vai: kasting
-    Người đẹp: krasotki
-    Cận cảnh: krupnym-planom
-    Đồng tính nữ: lesbiyanki
-    Phụ nữ trưởng thành: mamki
-    Mát-xa: massazh
-    Thủ dâm nữ: masturbatsiya
-    Hai nam một nữ: mzhm
-    Khẩu giao: minet
-    Người trẻ 18+: molodyye
-    Mỹ lai: mulatki
-    Ngoài trời: na-prirode
-    Nơi công cộng: na-publike
-    Nam da đen: negry
-    Nhẹ nhàng: nezhnoye
-    Cực khoái: orgazmy
-    Orgy: orgii
-    Góc nhìn thứ nhất: ot-pervogo-litsa
-    Phim nhại: parodii
-    Làm quen: pikap
-    Premium: premium
-    Brazzers: brazzers
-    Full HD: porno-hd
-    Say rượu: pyanyye
-    Tư thế từ phía sau: rakom
-    Nga: russkoye
-    Tóc đỏ: ryzhiye
-    Swinger: svingery
-    Thư ký: sekretarshi
-    Đồ chơi: seks-igrushki
+    Châu Á: aziatskoe-porno
+    Hậu môn: analnoe-porno
+    Ngực lớn: bolshie-siski
+    Dương vật lớn: bolshie-chleny
+    Quan hệ nhóm: gruppovoe-porno
+    Tại nhà: domashnee-porno
+    Trưởng thành: zrelye-zhenshhiny
+    Thử vai: kastingi
+    Xuất tinh: konchayushhie
+    Thủ dâm nữ: drochka-i-masturbaciya
+    Khẩu giao: minet-i-oralnyj-seks
+    Nam da đen: porno-s-negrami-i-mulatkami
+    Tiệc: porno-vecherinki
+    Sao porn: porno-zvyozdy
+    Dưới 35 tuổi: porno-35
+    Phim nhại: porno-parodies
+    Say rượu: seks-po-pyani
+    Nga: russkoe-porno
+    Ngoài trời: seks-na-ulice-i-nudisty
+    Ẩn camera: skrytaya-kamera
     Tinh dịch: sperma
-    Đang ngủ: spyashchiye
-    Strap-on: strapon
-    Sinh viên: studenty
-    Hình xăm: tatuirovannyy
     Đầy đặn: tolstushki
-    Fisting: fisting
-    Mảnh mai: khudyye
-    Nhật Bản: yaponki
-  customs:
-    - name: Hãng phim
-      arg: studio
-      format: "{value}"
-      submenu:
-        Brazzers: Brazzers
-        21Sextury Network: 21Sextury%20Network
-        Babes: Babes
-        Digital Playground: Digital%20Playground
-        Dreams-HD: Dreams-HD
-        Naughty America: Naughty%20America
-        New Sensations: New%20Sensations
-        Passion HD: Passion%20HD
-        Playboy Plus: Playboy%20Plus
-        Porn Pros: Porn%20Pros
-        Team Skeet: Team%20Skeet
-        Wow Girls: Wow%20Girls
-
+    Fetish: fetish-i-prochee
+    Full HD: fullhd
+    4K: ultra-hd-4k-porn
 list:
-  uri: page/{page}/
+  uri: latest-updates/page/{page}/
 
 search:
   uri: search/{search}/page/{page}/
@@ -124,5 +67,10 @@ view:
   related: true
   viewsource: true
   eval: |
-    string[] e = Regex.Match(html, "data-c=\"([^\"]+)\"").Groups[1].Value.Split(';');
-    return $"https://v{e[7]}.cdnde.com/x{e[7]}/upload_{e[0].TrimStart('_')}/{e[4]}/JOPORN_NET_{e[4]}_{e[1]}.mp4?time={e[5]}";
+    string sn = Regex.Match(html, "data-n=\"([^\"]+)\"").Groups[1].Value;
+    string v_id = Regex.Match(html, "id=\"player\"[^>]*data-id=\"([0-9]+)\"").Groups[1].Value;
+    string q = Regex.Match(html, "id=\"player\"[^>]*data-q=\"([^\"]+)\"").Groups[1].Value.Split(',')[0];
+    string[] p = q.Split(';');
+    string v_put = $"{1000 * (int.Parse(v_id) / 1000)}/{v_id}";
+    string prefix = p[0] == "720p" ? "" : "_" + p[0];
+    return $"https://{sn}.vstor.top/whpvid/{p[4]}/{p[5]}/{v_put}/{v_id}{prefix}.mp4";
