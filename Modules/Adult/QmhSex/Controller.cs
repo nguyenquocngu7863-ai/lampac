@@ -401,7 +401,7 @@ public class QmhSexController : BaseSisiController
             ? uri : QmhSexTo.SiteHost + "/" + uri.Trim('/');
 
         string pageHost = new Uri(pageUrl).Host.ToLowerInvariant();
-        if (!pageHost.EndsWith("qmhsex.guru") && !pageHost.EndsWith("qmhsex.shop"))
+        if (!pageHost.EndsWith("qmhsex.cyou") && !pageHost.EndsWith("qmhsex.guru") && !pageHost.EndsWith("qmhsex.shop"))
             return Json(new { items = new object[0], groups = new object[0] });
 
         lock (_infoCache)

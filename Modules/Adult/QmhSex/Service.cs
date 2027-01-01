@@ -9,7 +9,7 @@ namespace QmhSex;
 
 public static class QmhSexTo
 {
-    public const string SiteHost = "https://qmhsex.guru";
+    public const string SiteHost = "https://qmhsex.cyou";
 
     public const string ChromeUA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 
@@ -105,7 +105,7 @@ public static class QmhSexTo
 
     // ===== LIST =====
     // <article data-video-uid="1" data-post-id="15273" ...>
-    //   <a href="https://qmhsex.shop/15273" title="Tên phim">
+    //   <a href="https://qmhsex.cyou/15382" title="Tên phim">
     //     <div class="post-thumbnail"><div class="post-thumbnail-container">
     //       <img ... data-src="https://.../anh.jpg" alt="Tên phim">
     static readonly Regex ArticleRx = new Regex(
@@ -354,7 +354,7 @@ public static class QmhSexTo
             return map;
 
         foreach (Match m in Regex.Matches(html,
-            "<a[^>]+href=\"https://qmhsex\\.shop/tag/(?<s>[a-z0-9\\-]+)\"[^>]*>(?<n>[^<]{1,80})</a>",
+            "<a[^>]+href=\"https://qmhsex\\.cyou/tag/(?<s>[a-z0-9\\-]+)\"[^>]*>(?<n>[^<]{1,80})</a>",
             RegexOptions.IgnoreCase))
         {
             string slug = m.Groups["s"].Value;
@@ -364,7 +364,7 @@ public static class QmhSexTo
         }
 
         foreach (Match m in Regex.Matches(html,
-            "<a[^>]+href=\"https://qmhsex\\.shop/(?!tag/)(?<s>[a-z0-9][a-z0-9\\-]*)\"[^>]*>(?<n>[^<]{1,80})</a>",
+            "<a[^>]+href=\"https://qmhsex\\.cyou/(?!tag/)(?<s>[a-z0-9][a-z0-9\\-]*)\"[^>]*>(?<n>[^<]{1,80})</a>",
             RegexOptions.IgnoreCase))
         {
             string slug = m.Groups["s"].Value;

@@ -1,10 +1,10 @@
-# QmhSex (qmhsex.guru)
+# QmhSex (qmhsex.cyou)
 
-Module Adult route `qmhsex`. Host đổi: `qmhsex.shop` → **`qmhsex.guru`** (2026-11-27).
+Module Adult route `qmhsex`. Host đổi: `qmhsex.shop` → `qmhsex.guru` (2026-11-27) → **`qmhsex.cyou`** (2027-01-01).
 (`qmhsex.vip` / `qmhsex.top` là mirror khác theme, không dùng.)
 
 ## List
-- Home `https://qmhsex.guru/` — WordPress: `<article data-post-id="…"><a href="/<id>" title="…">`
+- Home `https://qmhsex.cyou/` — WordPress: `<article data-post-id="…"><a href="/<id>" title="…">`
   + `div.post-thumbnail`, phân trang `?page=N` / `/page/N`.
 - Popup: `qmhsex/genres?uri=` (chips), `?rel=` (Gợi ý cho bạn).
 
