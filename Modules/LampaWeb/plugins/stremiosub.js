@@ -650,7 +650,7 @@
       var state;
 
       // External Android player (APK Lampa -> Just+ Player): Lampa sends `data.subtitles`
-      // from params to AndroidJS.openPlayer. Search subs FIRST, attach up to 20 http URLs,
+      // from params to AndroidJS.openPlayer. Search subs FIRST, attach up to 5 http URLs,
       // then call the real Player.play. Direct external (no movie/imdb) → play immediately.
       var externalMode = false;
       try {
@@ -668,7 +668,7 @@
         var waitTimer = setTimeout(function () { log('external subs timeout -> play'); playNow(params); }, 4000);
         searchBoth(info, function (subs) {
           clearTimeout(waitTimer);
-          var entries = externalSubEntries(subs).slice(0, 20);
+          var entries = externalSubEntries(subs).slice(0, 5);
           log('external play: subs=' + subs.length + ' attach=' + entries.length);
           try {
             if (entries.length) {
