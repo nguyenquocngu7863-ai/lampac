@@ -134,8 +134,24 @@ public class XNhauController : BaseSisiController
     // Menu = head (Tim kiem + Sắp xếp theo context) + base taxonomy cache
     // + nhom "Tai khoan" (trang thai song, khong cache).
     // Menu khong con 1 key tinh: dong 2 doi theo search/sort/c/t.
-    async Task<List<MenuItem>> MenuAsync(string search, string sort, string c, string t, string sh)
+    async Task<List<MenuItem>> MenuAsync(string search, string sort, string c, string t, string sh, bool domainPage = false)
     {
+        // Trang /xnhau/domain có menu RIÊNG: sisi.js chỉ hỗ trợ 1 mục search_on
+        // (lấy menu.find(search_on) đầu tiên, lọc bỏ các mục search_on còn lại),
+        // nên phải đặt search_on duy nhất ở đây để hiện ô nhập domain.
+        if (domainPage)
+            return new List<MenuItem>(3)
+            {
+                new MenuItem()
+                {
+                    title = "Đổi domain",
+                    search_on = "search_on",
+                    playlist_url = $"{host}/xnhau/domain"
+                },
+                new MenuItem("🌐 Domain hiện tại: " + DomainCurrent(), $"{host}/xnhau/domain"),
+                new MenuItem("← Về XNhau", $"{host}/xnhau")
+            };
+
         var menu = XNhauTo.MenuHead(host, search, sort, c, t, sh);
         string memKey = ipkey("xnhau:menu2");
 
@@ -174,8 +190,12 @@ public class XNhauController : BaseSisiController
         menu.Add(new MenuItem()
         {
             title = "Đổi domain",
-            search_on = "search_on",
-            playlist_url = $"{host}/xnhau/domain"
+            playlist_url = "submenu",
+            submenu = new List<MenuItem>(2)
+            {
+                new MenuItem("🔎 Nhập domain mới", $"{host}/xnhau/domain"),
+                new MenuItem("🌐 Đang dùng: " + DomainCurrent(), $"{host}/xnhau/domain")
+            }
         });
         return menu;
     }
@@ -285,7 +305,7 @@ public class XNhauController : BaseSisiController
             });
         }
 
-        return PlaylistResult(list, false, await MenuAsync(null, null, null, null, null), total_pages: 1);
+        return PlaylistResult(list, false, await MenuAsync(null, null, null, null, null, domainPage: true), total_pages: 1);
     }
 
     /// <summary>Chạy xnhau-domain.sh ở nền (trang trả ngay, không treo UI).</summary>
