@@ -4,7 +4,7 @@ displayname: TrahKino
 rch_access: apk,cors
 stream_access: apk,cors
 rchstreamproxy: web
-host: https://trahkino.me
+host: https://trahkino.cc
 priorityBrowser: http
 kit: false
 rhub: false
@@ -20,52 +20,51 @@ menu:
     Tốt nhất: top-rated
     Phổ biến: most-popular
   categories:
-    Mông lớn: bolshie-popki
-    Nghiệp dư: lyubitelskiy-seks
-    Tóc nâu: bryunetki
-    Người đẹp: krasotki
-    Dương vật lớn: bolshie-hui
-    Ngực lớn: bolshie-siski
-    Góc nhìn thứ nhất: ot-pervogo-lica
-    Khẩu giao: minet
-    Mạnh bạo: hardkor
-    Ngực tự nhiên: naturalnye-siski
-    Tư thế từ phía sau: rakom
+    Mông lớn: big-asses
+    Nghiệp dư: amateur
+    Tóc nâu: brunettes
+    Người đẹp: babes
+    Dương vật lớn: big-dick
+    Ngực lớn: big-tits
+    Góc nhìn thứ nhất: pov
+    Khẩu giao: blowjob-1
+    Mạnh bạo: hardcore
+    Ngực tự nhiên: natural-tits
+    Tư thế từ phía sau: doggy-style
     Fetish: fetish
-    Trẻ: molodye
-    Xuất tinh bên trong: konchayut-vnutr
-    Tinh dịch: sperma
-    Vùng kín cạo sạch: britye-kiski
-    MILF: milfy
-    Mỹ Latinh: latinki
-    Hai nam một nữ: mjm
-    Đồng tính nữ: lesbian
-    Kích thích bằng tay: drochka-chlena
-    Cảnh đẹp: krasivyy-seks
-    Châu Á: aziatki
-    Tuyển tập: podborki
-    Tóc vàng: blondinki
-    Bác sĩ: doktor
-    4k: 4k
-    Nhật Bản: yaponki
-    Ngực đẹp: krasivye-siski
-    Tại nhà: domashka
-    Nơi công cộng: na-publike
-    Đeo kính: v-ochkah
-    Ngoại cỡ: tolstye
-    Trong phòng tắm: v-vannoy
-    Xỏ khuyên: pirsing
-    Giày cao gót: na-kablukah
-    Nhập vai: rolevye-igry
-    Táo bạo: razvrat
-    Pháp: francujenki
-    Hentai: hentay
-
+    Trẻ: teen
+    Xuất tinh bên trong: creampie
+    Tinh dịch: cum
+    Vùng kín cạo sạch: shaved-pussies
+    MILF: milf
+    Mỹ Latinh: latinas
+    Hai nam một nữ: threesome
+    Đồng tính nữ: lesbian-1
+    Kích thích bằng tay: handjob
+    Cảnh đẹp: beautiful-sex
+    Châu Á: asian
+    Tuyển tập: compilation
+    Tóc vàng: blondes
+    Bác sĩ: doctor
+    4k: 4k-1
+    Nhật Bản: japanese
+    Ngực đẹp: beautiful-tits
+    Tại nhà: private-sex
+    Nơi công cộng: public
+    Đeo kính: glasses
+    Ngoại cỡ: bbw
+    Trong phòng tắm: in-the-bathroom
+    Xỏ khuyên: piercing
+    Giày cao gót: high-heels
+    Nhập vai: role-play
+    Táo bạo: kinky
+    Pháp: french
+    Hentai: hentai
 list:
-  uri: latest-updates/{page}/
+  uri: latest-updates-1/{page}/
 
 search:
-  uri: search/{search}/{page}/
+  uri: search-1/?q={search}
 
 contentParse:
   nodes: //div[@class='item ']
