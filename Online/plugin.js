@@ -191,6 +191,10 @@
             break;
           }
         }
+        // Ни один источник не проверен как рабочий (всё ещё проверяются или
+        // не ответили) — берём первый по приоритету: список всё равно
+        // показываем, при выборе бэкенд сообщит "нет ссылки".
+        if (!best && filter_sources.length) best = filter_sources[0];
       }
 
       // ручной выбор в фильтре — держим даже нерабочий (покажет свою ошибку)
@@ -520,7 +524,7 @@
                     title: sources[e].name,
                     source: e,
                     selected: e == balanser,
-                    ghost: !sources[e].show
+                    ghost: false
                   };
                 })
               );
@@ -537,11 +541,7 @@
                 if (pick) {
                   red = true;
                   auto_pick = pick;
-                  resolve(
-                    json.online.filter(function (c) {
-                      return c.show;
-                    })
-                  );
+                  resolve(json.online);
                 } else if (final) {
                   return reject();
                 }
@@ -1174,7 +1174,7 @@
             title: sources[e].name,
             source: e,
             selected: e == balanser,
-            ghost: !sources[e].show
+            ghost: false
           };
         })
       );
