@@ -8,18 +8,150 @@ using Shared.Services;
 using Shared.Services.Utilities;
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
 namespace VsMov;
 
 /// <summary>
-/// VsMov adapter for vsmov.com JSON API. Vietnamese movie source with
+/// VsMov adapter for vsmov.me JSON API. Vietnamese movie source with
 /// free API, CDN streaming, and rich metadata.
 /// </summary>
+/// <summary>
+/// HttpClient for vsmov.me via DNS-over-HTTPS: the site's DNS sometimes fails
+/// on this box (libc returns "No address associated with hostname") while DoH
+/// still returns Cloudflare A records. SocketsHttpHandler.ConnectCallback
+/// resolves the host with DoH and connects to the returned IP — TLS SNI still
+/// uses the original hostname, so Cloudflare accepts the request.
+/// </summary>
+static class DohHttp
+{
+    static readonly Lazy<HttpClient> _client = new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    public static HttpClient Client => _client.Value;
+
+    static HttpClient Create()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.Brotli | DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
+            UseCookies = false,
+            SslOptions = { RemoteCertificateValidationCallback = (s, c, ch, e) => true },
+            ConnectCallback = async (ctx, ct) =>
+            {
+                string host = ctx.DnsEndPoint.Host;
+                int port = ctx.DnsEndPoint.Port;
+
+                // Prefer the OS resolver; fall back to DoH when it fails.
+                IPAddress[] addresses = null;
+                try
+                {
+                    if (IPAddress.TryParse(host, out IPAddress literal))
+                    {
+                        addresses = new[] { literal };
+                    }
+                    else
+                    {
+                        addresses = await Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
+                    }
+                }
+                catch
+                {
+                    addresses = null;
+                }
+
+                if (addresses == null || addresses.Length == 0)
+                    addresses = await ResolveDohAsync(host, ct).ConfigureAwait(false);
+
+                if (addresses == null || addresses.Length == 0)
+                    throw new SocketException((int)SocketError.HostNotFound);
+
+                Exception last = null;
+                foreach (IPAddress ip in addresses)
+                {
+                    var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                    try
+                    {
+                        await socket.ConnectAsync(new IPEndPoint(ip, port), ct).ConfigureAwait(false);
+                        return new NetworkStream(socket, ownsSocket: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        last = ex;
+                        try { socket.Dispose(); } catch { }
+                    }
+                }
+
+                throw last ?? new SocketException((int)SocketError.HostNotFound);
+            }
+        };
+
+        return new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(45)
+        };
+    }
+
+    // DoH (Cloudflare JSON, then Google) -> A records.
+    static async Task<IPAddress[]> ResolveDohAsync(string host, CancellationToken ct)
+    {
+        string[] endpoints =
+        {
+            $"https://cloudflare-dns.com/dns-query?name={Uri.EscapeDataString(host)}&type=A",
+            $"https://dns.google/resolve?name={Uri.EscapeDataString(host)}&type=A"
+        };
+
+        using var dohHandler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.Brotli | DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            SslOptions = { RemoteCertificateValidationCallback = (s, c, ch, e) => true },
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10)
+        };
+        using var doh = new HttpClient(dohHandler) { Timeout = TimeSpan.FromSeconds(15) };
+
+        foreach (string url in endpoints)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                req.Headers.TryAddWithoutValidation("accept", "application/dns-json");
+                using var res = await doh.SendAsync(req, ct).ConfigureAwait(false);
+                if (!res.IsSuccessStatusCode)
+                    continue;
+
+                string text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                var list = new List<IPAddress>(4);
+                foreach (System.Text.RegularExpressions.Match m in Regex.Matches(
+                    text, "\"type\"\\s*:\\s*1\\b[^}]*?\"data\"\\s*:\\s*\"([0-9.]+)\""))
+                {
+                    if (IPAddress.TryParse(m.Groups[1].Value, out IPAddress ip))
+                        list.Add(ip);
+                }
+
+                if (list.Count > 0)
+                    return list.ToArray();
+            }
+            catch
+            {
+                // try next endpoint
+            }
+        }
+
+        return null;
+    }
+}
+
 public class VsMovController : BaseOnlineController
 {
     public VsMovController() : base(ModInit.conf) { }
@@ -134,7 +266,7 @@ public class VsMovController : BaseOnlineController
 
         // Keep the manifest request close to the working Termux curl probe.
         // The full browser header set can make the VSMOV edge return no body.
-        string playlist = await Http.Get(source, timeoutSeconds: 30, headers: PlaylistHeaders, useDefaultHeaders: false);
+        string playlist = await Http.Get(source, timeoutSeconds: 30, headers: PlaylistHeaders, useDefaultHeaders: false, httpClient: DohHttp.Client);
         if (string.IsNullOrWhiteSpace(playlist) || !playlist.Contains("#EXTM3U", StringComparison.OrdinalIgnoreCase))
             return OnError("playlist", refresh_proxy: true);
 
@@ -175,7 +307,7 @@ public class VsMovController : BaseOnlineController
 
         // Segment VsMov là "polyglot": header PNG + payload MPEG-TS phía sau.
         // Trả nguyên file cho player thì demuxer chết => phải tải bytes và cắt header.
-        byte[] data = await Http.Download(source, timeoutSeconds: 60, headers: StreamHeaders(), useDefaultHeaders: false);
+        byte[] data = await DownloadBytes(source, timeoutSeconds: 60, headers: StreamHeaders());
         if (data == null || data.Length == 0)
             return OnError("segment", refresh_proxy: true);
 
@@ -184,6 +316,37 @@ public class VsMovController : BaseOnlineController
             data = data.AsSpan(offset).ToArray();
 
         return File(data, "video/mp2t");
+    }
+
+    /// <summary>Tải bytes qua DohHttp (DNS-over-HTTPS fallback cho vsmov CDN nếu DNS OS lỗi).</summary>
+    async Task<byte[]> DownloadBytes(string url, int timeoutSeconds, IReadOnlyList<HeadersModel> headers)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Max(8, timeoutSeconds)));
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            if (headers != null)
+            {
+                foreach (var h in headers)
+                {
+                    if (!string.IsNullOrWhiteSpace(h.name))
+                        req.Headers.TryAddWithoutValidation(h.name, h.val);
+                }
+            }
+
+            using var res = await DohHttp.Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
+            if (!res.IsSuccessStatusCode)
+                return null;
+
+            await using var stream = await res.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
+            using var ms = new System.IO.MemoryStream(1024 * 128);
+            await stream.CopyToAsync(ms, cts.Token).ConfigureAwait(false);
+            return ms.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>Độ lệch byte đầu tiên của gói TS (segment bọc header PNG), 0 = không có header.</summary>
@@ -225,12 +388,13 @@ public class VsMovController : BaseOnlineController
             string url = $"{ApiBase}/api/tim-kiem?keyword={HttpUtility.UrlEncode(query)}&limit=32";
             // VSMOV accepts a plain direct JSON request. Do not route this public API
             // through a user CORS/RCH/proxy configuration: those relays commonly return
-            // a 503 even though vsmov.com itself is healthy.
+            // a 503 even though vsmov.me itself is healthy.
             var root = await Http.Get<VsSearchResponse>(
                 url,
                 timeoutSeconds: 30,
                 headers: ApiHeaders,
-                useDefaultHeaders: false
+                useDefaultHeaders: false,
+                httpClient: DohHttp.Client
             );
             var items = root?.items;
 
@@ -252,7 +416,8 @@ public class VsMovController : BaseOnlineController
                 url,
                 timeoutSeconds: 30,
                 headers: ApiHeaders,
-                useDefaultHeaders: false
+                useDefaultHeaders: false,
+                httpClient: DohHttp.Client
             );
 
             if (root?.movie == null || root.episodes == null || root.episodes.Count == 0)
@@ -264,17 +429,17 @@ public class VsMovController : BaseOnlineController
 
     static readonly IReadOnlyList<HeadersModel> ApiHeaders = HeadersModel.Init(
         ("accept", "application/json"),
-        ("referer", "https://vsmov.com/")
+        ("referer", "https://vsmov.me/")
     );
 
     static readonly IReadOnlyList<HeadersModel> PlaylistHeaders = HeadersModel.Init(
         ("accept", "*/*"),
-        ("origin", "https://vsmov.com"),
-        ("referer", "https://vsmov.com/")
+        ("origin", "https://vsmov.me"),
+        ("referer", "https://vsmov.me/")
     );
 
     string ApiBase
-        => (init?.apihost ?? init?.host ?? "https://vsmov.com").TrimEnd('/');
+        => (init?.apihost ?? init?.host ?? "https://vsmov.me").TrimEnd('/');
 
     SimilarTpl SearchTemplate(
         IEnumerable<VsMovie> movies,

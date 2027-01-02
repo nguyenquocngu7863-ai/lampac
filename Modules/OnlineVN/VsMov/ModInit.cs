@@ -59,7 +59,7 @@ public class ModInit : IModuleLoaded, IModuleOnline, IModuleOnlineSpider
             "VsMov",
             new OnlinesSettings(
                 "VsMov",
-                "https://vsmov.com",
+                "https://vsmov.me",
                 streamproxy: true,
                 rch_access: "apk,cors",
                 stream_access: "apk,cors,web"
@@ -70,8 +70,8 @@ public class ModInit : IModuleLoaded, IModuleOnline, IModuleOnlineSpider
                 headers_stream = HeadersModel.Init(
                     Http.defaultFullHeaders,
                     ("accept", "*/*"),
-                    ("origin", "https://vsmov.com"),
-                    ("referer", "https://vsmov.com/")
+                    ("origin", "https://vsmov.me"),
+                    ("referer", "https://vsmov.me/")
                 ).ToDictionary()
             }
         );
