@@ -234,6 +234,34 @@ Checklist format (copy nguyên xi):
 
 - Xác định đúng repo nguồn trước khi sửa. Thông thường nguồn là `/data/data/com.termux/files/home/lampac`, runtime là `/data/data/com.termux/files/home/lampac-run`.
 - Đọc `git status --short` và `git diff` trước khi thay đổi. Không `reset`, `checkout`, `clean`, ghi đè file dirty hoặc xóa backup của người dùng.
+- **MODULE MỚI PHẢI XẾP ĐÚNG NHÓM ADMIN PANEL** (thêm/bớt/xoá module nào cũng phải làm
+  luôn, không để rơi vào nhóm `Khác`/`other`):
+  - `Modules/AdminPanel/ConfigSectionGroups.cs` → `Catalog` là nguồn duy nhất của nhóm
+    AdminPanel (`GET /adminpanel/api/groups`). Module mới phải được thêm key vào
+    `GroupSpec.Keys` của đúng nhóm theo thư mục:
+    `OnlineVN` → `src-vn`, `OnlineENG` → `src-eng`, `OnlineRUS` → `src-rus`,
+    `OnlineUKR` → `src-ukr`, `OnlineGEO` → `src-geo`, `OnlineAnime` → `src-anime`,
+    `OnlinePaid` → `src-paid`, `Adult` → `src-adult`, `NextHUB` site YAML → tự động
+    `src-adult-nexthub` (không cần khai báo).
+  - Key phải đúng **tên folder module** (vd `ColeHub`, `VidFast`, `Lift`) — khớp
+    case-insensitive với tên trong `current.conf` (`Build()` đã map
+    `byLower`, nhưng tên trong catalog nên viết đúng như folder).
+  - Module không thuộc nhóm nguồn thì xếp vào nhóm chức năng phù hợp: service cục bộ
+    (`DLNA`, `TorrServer`, `gst`, `DevFetch`…) → `modules`; hệ thống
+    (`DynamicModule`, `lowMemoryMode`) → `runtime`; mạng/proxy → `network`;
+    bảo mật → `security`; log → `diagnostics`; UI → `app`/`client`.
+  - Sau khi sửa: `check.sh Modules/AdminPanel` phải 0 error → copy
+    `ConfigSectionGroups.cs` vào `~/lampac-run/module/AdminPanel/` → `nrestart` →
+    `curl -s -H "Cookie: accspasswd=$(cat ~/lampac-run/passwd)"
+    http://127.0.0.1:9118/adminpanel/api/groups` và xác nhận nhóm `other` không có
+    key module mới nào (hoặc rỗng hẳn).
+  - Nếu thêm một nhóm mới (thay vì gộp vào nhóm sẵn có), thêm cả `GroupSpec` trong
+    `Catalog` và nhớ rằng `ConfigSectionGroups.CatalogRootKeys` tự suy từ `Catalog`.
+  - Lỗi đã gặp: danh sách Adult liệt kê tay 27 mục cũ → 115 module Adult thật rơi
+    vào `Khác`; `src-eng` thiếu `Astra/ColeHub/VidFast/VidNest`; `src-rus` thiếu
+    `Lift/LordFilm/NinePeso`; `DynamicModule/lowMemoryMode/DevFetch` không nhóm nào.
+  - Tuyệt đối không sửa `ConfigSectionGroups` để giấu bước này bằng cách cho mọi
+    key vào nhóm mặc định — phải gán đúng nhóm.
 - Không sửa file runtime như nguồn chính; triển khai bằng cơ chế sync/deploy hiện có sau khi build và kiểm thử.
 - Không commit, amend, push hoặc tạo secret. Không ghi token, cookie, tài khoản hoặc dữ liệu riêng tư vào source, log, fixture.
 - Không thêm code hoặc thay đổi `gst.hdr_to_sdr` nếu không được yêu cầu.

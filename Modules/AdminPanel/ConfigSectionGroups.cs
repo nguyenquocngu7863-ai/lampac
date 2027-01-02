@@ -15,7 +15,7 @@ public static class ConfigSectionGroups
     public static readonly GroupSpec[] Catalog =
     {
         new("runtime", "Hệ thống", "Các trường hệ thống; thường lấy từ current, không bắt buộc trong init.",
-            new[] { "guid", "freeDiskSpace" }),
+            new[] { "guid", "freeDiskSpace", "DynamicModule", "lowMemoryMode" }),
         new("listen", "Máy chủ HTTP (listen)", "Địa chỉ, cổng, giao thức, timeout, compression.",
             new[] { "listen" }),
         new("security", "Bảo mật và quyền truy cập", "WAF, accsdb, danh sách module và middleware lõi.",
@@ -48,7 +48,7 @@ public static class ConfigSectionGroups
                 "PidTor", "TorrServer", "gst", "transcoding", "Catalog", "DLNA", "JacRed",
                 "Sync", "Storage", "TimeCode", "Tracks", "WebLog", "Music", "WatchTogether",
                 "ProxyLimiter", "TelegramAuth", "TelegramAuthBot", "TelegramBot",
-                "ForkPlayerXML", "MsxNative", "Telemetry"
+                "ForkPlayerXML", "MsxNative", "Telemetry", "DevFetch"
             }),
 
         // ── Nguồn theo đúng thư mục Modules/ trên GitHub ──
@@ -58,17 +58,18 @@ public static class ConfigSectionGroups
         new("src-eng", "Nguồn · Tiếng Anh (Modules/OnlineENG)", "Embed/Stremio tiếng Anh. Phần lớn chạy bằng embed; cần disableEng: false để hiện trong Lampa.",
             new[]
             {
-                "AIOStreams", "AIOStreams2", "TorBox", "Autoembed", "Hydraflix", "MovPI", "Playembed", "Rgshows",
-                "Smashystream", "Sootio", "Twoembed", "VaPlayer", "VidCore", "VidLink", "Videasy",
-                "VidNest", "Vidrock", "Vidsrc", "VixSrc", "WebStreamr"
+                "AIOStreams", "AIOStreams2", "Astra", "AutoEmbed", "ColeHub", "HydraFlix", "MovPI", "PlayEmbed",
+                "RgShows", "SmashyStream", "Sootio", "TorBox", "TwoEmbed", "VaPlayer", "VidCore", "VidFast",
+                "VidLink", "VidNest", "VidSrc", "Videasy", "Vidrock", "VixSrc", "WebStreamr"
             }),
 
         new("src-rus", "Nguồn · Nga và CIS (Modules/OnlineRUS)", "Nguồn VOD/CDN Nga.",
             new[]
             {
                 "CDNvideohub", "Collaps", "FanCDN", "FlixCDN", "Gencit", "HDVB", "Kinobase", "Kinogo",
-                "Kinotochka", "LeProduction", "PizdatoeHD", "RusTrio", "RutubeMovie",
-                "Spectre", "VeoVeo", "Vibix", "VideoDB", "Videoseed", "VkMovie", "Zetflix", "ZetflixDB"
+                "Kinotochka", "LeProduction", "Lift", "LordFilm", "NinePeso", "PizdatoeHD", "RusTrio",
+                "RutubeMovie", "Spectre", "VeoVeo", "Vibix", "VideoDB", "Videoseed", "VkMovie",
+                "Zetflix", "ZetflixDB"
 
                 // Mirage/Phantom nằm ở nhóm "Nguồn cần trình duyệt" (cần Chromium).
             }),
@@ -93,15 +94,36 @@ public static class ConfigSectionGroups
                 "iRemux", "KinoPub", "Rezka", "RezkaPrem", "SakhTV", "VoKino"
             }),
 
-        new("src-adult", "Nguồn · 18+ (Modules/Adult + NextHUB)", "Module Adult viết bằng C# và site YAML NextHUB phổ biến. Các site YAML còn lại tự động vào nhóm NextHUB bên dưới.",
+        new("src-adult", "Nguồn · 18+ (Modules/Adult)", "Toàn bộ module Adult trong Modules/Adult (C#). Site YAML NextHUB nằm ở nhóm NextHUB riêng bên dưới.",
             new[]
             {
                 "NextHUB",
-                "BongaCams", "Chaturbate", "Ebalovo", "Eporner", "HQporner", "Po85", "PornHub",
-                "PornHubPremium", "Porntrex", "Runetki", "Spankbang", "Tizam",
-                "TopGai", "Vlxx", "HeoVl", "SexDep", "Phe69", "VNsexTop1",
-                "Xhamster", "Xnxx", "XNhau", "Xvideos", "XvideosRED",
-                "xasiat", "porn4days", "pornobolt"
+                "PornHubPremium",
+                "Analdin", "AnySex", "AsianGirl", "Av01", "Av123", "BeeG",
+                "BigBoss", "BongaCams", "BustyBus", "Cam4", "CamSoda", "Chaturbate",
+                "CheckPorno", "Crocotube", "DuJav", "Ebalovo", "Ebasos", "Ebun",
+                "Eporner", "FamilyPorn", "FapClub", "Fpo", "FreePornVideos", "Gapedk",
+                "GayPornTube", "HQporner", "Hclips", "HellPorno", "HeoVl", "HochuTV",
+                "JAVGG", "JAVSnap", "Jable", "JavBangers", "JavCc", "JavCt",
+                "JavDB", "JavGuru", "JavHDToday", "JavMit", "JavMoi", "JavQuick",
+                "JavSub", "JavTsunami", "JavhdVn", "Javtiful", "JopaOnline", "KawaiJAV",
+                "KissJav", "Lenkino", "Lenporno", "Lon69", "Manko", "Mbbg",
+                "MissAV", "NoodleMagazine", "OMGJAV", "Oxax", "P123Porno", "PerfectGirls",
+                "PerfektDamen", "Phe69", "PhimSexVN88", "PhimSexVi", "PhimSexViet113", "Po85",
+                "Porn4Days", "PornHub", "Porndig", "Pornhat", "Pornk", "Porno365",
+                "Porno666", "PornoAkt", "Pornobolt", "Pornobriz", "Pornokaef", "Pornone",
+                "Porntrex", "Pornve", "PubJav", "QmhSex", "Runetki", "RusPornoNet",
+                "Rusvideos", "SakuraSins", "SevenMM", "SexDep", "SexHihi", "SexNetVc",
+                "SexPhim", "SexPorno", "SexStudentki", "SexTb", "SexVietDam", "SexVietTuyChon",
+                "SexVietop", "Sexgenz2", "Sexxxxhub", "Sieusex", "SinParty", "Sosushka",
+                "Spankbang", "Stripchat", "SunPorno", "Suong3x", "SupJav", "Sxyprn",
+                "TangThon", "TellyHD", "ThichSex", "ThreeMovs", "Tizam", "TopGai",
+                "Txxx", "Upornia", "Uporno", "V24Video", "VNJav", "VNsexTop1",
+                "Veporn", "Viet69Av", "Viet69kz", "Viet69z", "VietSexBlog", "Vietmup",
+                "Vjav", "Vlxx", "VnChich", "Vtrahe", "Watchporn", "XHeoVL",
+                "XNhau", "XViet", "Xasiat", "Xhamster", "Xnxx", "Xozilla",
+                "XszAv", "Xvideos", "XvideosRED", "XxxPerevod", "YouJizz", "Youporn",
+                "Youx",
             }),
     };
 
@@ -123,9 +145,21 @@ public static class ConfigSectionGroups
         var assigned = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<GroupDto>();
 
+        // Case-insensitive index: current.conf keys may use legacy casing
+        // (Autoembed/AutoEmbed, DuJav/dujav, PornHubPremium...) while the
+        // catalog lists the module folder name.
+        var byLower = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var k in inFile)
+            byLower.TryAdd(k, k);
+
         foreach (var g in Catalog)
         {
-            var keys = g.Keys.Where(inFile.Contains).OrderBy(k => k, StringComparer.Ordinal).ToArray();
+            var keys = g.Keys
+                .Select(want => byLower.TryGetValue(want, out var actual) ? actual : null)
+                .Where(k => k != null)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(k => k, StringComparer.Ordinal)
+                .ToArray();
             foreach (var k in keys)
                 assigned.Add(k);
 

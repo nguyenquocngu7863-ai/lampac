@@ -278,3 +278,45 @@ Kiểm tra parser bằng dữ liệu đã lọc cho các trường hợp:
 - URL không thuộc host được phép, link không phải media, link HLS có query và link upstream lỗi.
 
 `dotnet format` trên native Termux có thể lỗi socket `/tmp/CoreFxPipe_*`. Nếu đó là lỗi môi trường, chạy format qua `proot` chỉ cho file cần kiểm tra; không sửa các lỗi whitespace ngoài phạm vi. `make check` có thể dừng ở `format-check` dù build đã pass.
+
+#### 6e. Xếp module vào đúng nhóm Admin Panel (bắt buộc)
+
+`Modules/AdminPanel/ConfigSectionGroups.cs` (`Catalog`) là **nguồn duy nhất** quyết định
+module nằm ở nhóm nào trong `/adminpanel` (`GET /adminpanel/api/groups`). Module mới
+KHÔNG được thêm key vào đây sẽ rơi vào nhóm **Khác** (`other`) — người dùng đã phàn nàn
+vì 115 module Adult + vài OnlineENG/RUS/system bị rơi vào `Khác`.
+
+Bảng nhóm theo thư mục module:
+
+| Thư mục | Group id |
+|---|---|
+| `Modules/OnlineVN` | `src-vn` |
+| `Modules/OnlineENG` | `src-eng` |
+| `Modules/OnlineRUS` | `src-rus` |
+| `Modules/OnlineUKR` | `src-ukr` |
+| `Modules/OnlineGEO` | `src-geo` |
+| `Modules/OnlineAnime` | `src-anime` |
+| `Modules/OnlinePaid` | `src-paid` |
+| `Modules/Adult` | `src-adult` |
+| `Modules/NextHUB/sites/*.yaml` | tự động `src-adult-nexthub` (cuối `Build()`) |
+| service cục bộ (DLNA/TorrServer/gst/DevFetch…) | `modules` |
+| hệ thống (`DynamicModule`, `lowMemoryMode`…) | `runtime` |
+
+Luật:
+
+1. Thêm key (đúng **tên folder** module) vào `GroupSpec.Keys` của nhóm tương ứng.
+2. Khớp key theo case-insensitive: `Build()` map `byLower` để `current.conf` cũ
+   (`Autoembed`/`AutoEmbed`, `dujav`/`DuJav`) vẫn gắn vào nhóm.
+3. Verify sau khi deploy:
+   ```bash
+   PW=$(cat ~/lampac-run/passwd)
+   curl -s -H "Cookie: accspasswd=$PW" http://127.0.0.1:9118/adminpanel/api/groups | python3 -c "
+   import json,sys
+   g=json.load(sys.stdin)
+   for x in g: print(x['id'], len(x['keys']))
+   print('other=', [k for x in g if x['id']=='other' for k in x['keys']])
+   "
+   ```
+   Nhóm `other` phải **không còn** key module mới nào (lý tưởng: rỗng hẳn).
+4. Sửa xong `ConfigSectionGroups.cs`: `check.sh Modules/AdminPanel` → copy sang
+   `~/lampac-run/module/AdminPanel/` → `nrestart`.
