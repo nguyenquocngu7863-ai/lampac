@@ -160,7 +160,7 @@
     var resetKey = 'lampac_plugin_reset_20260906_v7';
     if (Lampa.Storage.get(resetKey, 'false') !== 'true') {
       Lampa.Storage.set('lampac_plugins_backup_20260823', plugins);
-      var lampacPluginPath = /\/(?:dlna|tracks|transcoding|tmdbproxy|cubproxy|online|online-compact|vietnamese|jackett|watchtogether|catalog|dorama|subsense-auto|subsense|subfinder|stremiosub|adminpanel|gst|subsbridge|playerchoice|aioeppick|aioeppick2|torboxeppick|colehubeppick|autotracks|sisi|sisi-layout|sisi-restyle|startpage|sync|timecode|bookmark|ts|backup)\.js(?:[?#]|$)/i;
+      var lampacPluginPath = /\/(?:dlna|tracks|transcoding|tmdbproxy|cubproxy|online|online-compact|vietnamese|jackett|watchtogether|catalog|dorama|subsense-auto|subsense|subfinder|stremiosub|adminpanel|gst|subsbridge|playerchoice|aioeppick|aioeppick2|torboxeppick|colehubeppick|torfasteppick|autotracks|sisi|sisi-layout|sisi-restyle|startpage|sync|timecode|bookmark|ts|backup)\.js(?:[?#]|$)/i;
       var subtitlePluginPath = /\/(?:subsense-auto|subsense|subfinder|stremiosub)\.js(?:[?#]|$)/i;
       plugins.forEach(function (plugin) {
         var url = plugin && plugin.url || '';
@@ -195,17 +195,62 @@
       if (plugin && plugin.url) knownUrls[plugin.url] = true;
     });
 
+    // Lampa.Plugins.add -> push$4 doc _created.find / _blacklist.find.
+    // Hai mang nay chi duoc gan khi Plugins.task()/Plugins.load() chay
+    // (Plugins.loaded() tra _created). Neu syncPlugins() goi
+    // Lampa.Plugins.add truoc do -> TypeError
+    // "Cannot read properties of undefined (reading 'find')"
+    // trong Extensions.push$4 (anh 2027-01-02).
+    function pluginsReady() {
+      // Cần window.appready: Bell.init() chạy trong startApp() khi app ready;
+      // nếu Plugins.add chạy sớm hơn thì updatePluginDB -> httpReq ->
+      // checkVersion(16) -> Bell.push -> Bell undef -> "Cannot read properties
+      // of undefined (reading 'find')" (app.min.js:12403 bell.find, anh 2027-01-02).
+      try {
+        if (!window.appready) return false;
+        var created = Lampa.Plugins.loaded();
+        return !!(Lampa.Plugins && typeof Lampa.Plugins.add === 'function'
+          && created && typeof created.find === 'function');
+      } catch (e) { return false; }
+    }
+
     var plugins_add = {initiale};
     var plugins_push = [];
+    var pluginsReadyNow = pluginsReady();
+
+    function addPluginsToRegistry() {
+      plugins_add.forEach(function(plugin) {
+        if (plugin && plugin.url && !knownUrls[plugin.url]) {
+          try { Lampa.Plugins.add(plugin); } catch (e) { try { console.warn('[lampac] Plugins.add loi', e && e.message); } catch (e2) {} }
+          knownUrls[plugin.url] = true;
+        }
+      });
+    }
+
     plugins_add.forEach(function(plugin) {
       if (plugin && plugin.url && !knownUrls[plugin.url]) {
-        Lampa.Plugins.add(plugin);
         knownUrls[plugin.url] = true;
         plugins_push.push(plugin.url);
       }
     });
 
-    if (plugins_push.length) Lampa.Utils.putScript(plugins_push, function() {}, function() {}, function() {}, true);
+    if (pluginsReadyNow) {
+      addPluginsToRegistry();
+    } else {
+      // Registry chua san sang: cho Tools.load() cua Lampa chay xong
+      // (dang trong Task.queue) roi moi them vao registry.
+      var tries = 0;
+      var waitTimer = setInterval(function () {
+        if (pluginsReady() || ++tries >= 100) {
+          clearInterval(waitTimer);
+          try { if (pluginsReady()) addPluginsToRegistry(); } catch (e) {}
+        }
+      }, 250);
+    }
+
+    if (plugins_push.length) {
+      try { Lampa.Utils.putScript(plugins_push, function() {}, function() {}, function() {}, true); } catch (e) {}
+    }
     return plugins_push.length > 0;
   }
 
@@ -500,6 +545,41 @@
       };
 
       C.__lampacDeadGuard = true;
+      return true;
+    }
+
+    if (patch()) return;
+
+    var timer = setInterval(function () {
+      if (patch() || ++tries >= 240) clearInterval(timer);
+    }, 250);
+  })();
+
+  // === Lampa: Bell.push truoc luc Bell.init() -> "Cannot read properties of
+  // undefined (reading 'find')" (app.min.js Item$1: bell.find('.bell__wrap')).
+  // Xay ra khi lampainit (hoac plugin khac) goi Plugins.add -> updatePluginDB
+  // -> network.native -> httpReq -> checkVersion(16) -> Bell.push tren APK
+  // Lampa ban cu (AndroidJS < 16). Toast chi la thong bao -> nuot loi.
+  (function () {
+    var tries = 0;
+
+    function patch() {
+      var B = (typeof Lampa !== 'undefined' && Lampa.Bell) || null;
+      if (!B || typeof B.push !== 'function') return false;
+      if (B.__lampacBellGuard) return true;
+
+      var orig = B.push;
+
+      B.push = function (params) {
+        try {
+          return orig.apply(this, arguments);
+        } catch (e) {
+          if (window.console && console.warn)
+            console.warn('[lampac] bo qua Bell.push loi:', e && e.message);
+        }
+      };
+
+      B.__lampacBellGuard = true;
       return true;
     }
 
