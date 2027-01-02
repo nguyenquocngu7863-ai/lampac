@@ -94,4 +94,8 @@ public class InitPlugins
 
     /// <summary>Loads SubsBridge — nút "Phát bằng player ngoài" (VLC/MX) kèm sub lampac.</summary>
     public bool subsbridge { get; set; } = false;
+
+    /// <summary>Loads PlayerChoice — chọn player riêng cho Online và SISI
+    /// (SISI mở bằng player Lampa, Online mở bằng player Android).</summary>
+    public bool playerChoice { get; set; } = true;
 }

@@ -804,6 +804,17 @@ public class ApiController : BaseController
     }
     #endregion
 
+    #region PlayerChoice plugin (chon player cho Online / SISI)
+    [HttpGet, AllowAnonymous]
+    [Staticache(20, always: true, setHeadersNoCache: true)]
+    [Route("playerchoice.js")]
+    public ActionResult PlayerChoice()
+    {
+        string script = FileCache.ReadAllText($"{ModInit.modpath}/plugins/playerchoice.js", "playerchoice.js", saveCache: false);
+        return ContentTo(script, "application/javascript; charset=utf-8");
+    }
+    #endregion
+
     #region lampainit.js
     [HttpGet, AllowAnonymous]
     [Staticache(20, always: true, setHeadersNoCache: true)]
@@ -897,6 +908,9 @@ public class ApiController : BaseController
 
             if (ModInit.conf.initPlugins.subsbridge)
                 plugins.Add(new("{localhost}/subsbridge.js", 1, "SubsBridge — phát bằng player ngoài", "lampac"));
+
+            if (ModInit.conf.initPlugins.playerChoice)
+                plugins.Add(new("{localhost}/playerchoice.js", 1, "PlayerChoice — chọn player Online/SISI", "lampac"));
 
             if (ModInit.conf.initPlugins.jackett)
                 plugins.Add(new("{localhost}/jackett.js", 1, "Jackett local", "lampac"));
@@ -1124,6 +1138,9 @@ public class ApiController : BaseController
 
             if (ModInit.conf.initPlugins.subsbridge)
                 send("subsbridge", true);
+
+            if (ModInit.conf.initPlugins.playerChoice)
+                send("playerchoice", false);
 
             if (ModInit.conf.initPlugins.online)
                 send("online", true);
