@@ -80,6 +80,9 @@ public class InitPlugins
     /// <summary>Loads TorBoxEpPick — popup chọn nguồn cho tập phim TorBox.</summary>
     public bool torboxeppick { get; set; } = true;
 
+    /// <summary>Loads ColeHubEpPick — popup chọn nguồn cho tập phim Cole Hub.</summary>
+    public bool colehubeppick { get; set; } = true;
+
     /// <summary>Loads JavdbEpPick — popup chọn nguồn torrent cho module JavDB.</summary>
     public bool javdbeppick { get; set; } = true;
 

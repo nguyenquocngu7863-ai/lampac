@@ -900,6 +900,9 @@ public class ApiController : BaseController
             if (ModInit.conf.initPlugins.torboxeppick)
                 plugins.Add(new("{localhost}/torboxeppick.js", 1, "TorBoxEpPick — chọn nguồn TorBox", "lampac"));
 
+            if (ModInit.conf.initPlugins.colehubeppick)
+                plugins.Add(new("{localhost}/colehubeppick.js", 1, "ColeHubEpPick — chọn nguồn Cole Hub", "lampac"));
+
             if (ModInit.conf.initPlugins.javdbeppick)
                 plugins.Add(new("{localhost}/javdbeppick.js", 1, "JavdbEpPick — chọn nguồn torrent JavDB", "lampac"));
 
@@ -1894,6 +1897,15 @@ public class ApiController : BaseController
     {
         SetHeadersNoCache();
         string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/torboxeppick.js", "torboxeppick.js");
+        return ContentTo(plugin, "application/javascript; charset=utf-8");
+    }
+
+    [HttpGet, AllowAnonymous]
+    [Route("colehubeppick.js")]
+    public ActionResult ColeHubEpPick()
+    {
+        SetHeadersNoCache();
+        string plugin = FileCache.ReadAllText($"{ModInit.modpath}/plugins/colehubeppick.js", "colehubeppick.js");
         return ContentTo(plugin, "application/javascript; charset=utf-8");
     }
 
