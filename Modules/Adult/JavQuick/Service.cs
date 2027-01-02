@@ -193,29 +193,84 @@ public static class JavQuickTo
         return m.Success ? m.Groups[1].Value : null;
     }
 
-    // Danh sach format + part cua trang detail (part dang "?type=FULLHD&p=2")
-    public static List<(string fmt, int part, string href)> Sources(string html)
+    static string StripTags(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        s = Regex.Replace(s, "<[^>]*>", " ");
+        return Regex.Replace(HttpUtility.HtmlDecode(s), "\\s+", " ").Trim();
+    }
+
+    // Danh sach format + part cua trang detail. Markup moi (2027-01): 1 block
+    // video-format, tab chat luong role="tab" (HD / FullHD / Uncensored) + nut part
+    // a.video-source-btn data-source-btn="part-N"; muc dang chon co href="#".
+    // Tra ve part cua format dang chon; otherTabs (neu truyen) nhan URL trang cac
+    // format khac de caller mo them (trang mac dinh chi liet ke part cua format dang chon).
+    public static List<(string fmt, int part, string href)> Sources(string html, string pageUrl = null, List<string> otherTabs = null)
     {
         var res = new List<(string, int, string)>();
         if (string.IsNullOrEmpty(html)) return res;
 
-        string fmt = null;
-        foreach (Match m in Regex.Matches(html,
-            "video-format-header[^>]*>\\s*([^<]{1,40}?)\\s*</h3>"
-            + "|<a class=\"video-source-btn[^\"]*\"[^>]*title=\"([^\"]*)\"[^>]*href=\"([^\"]*)\"",
-            RegexOptions.Singleline))
+        string seg = html;
+        int idx = html.IndexOf("video-source-list", StringComparison.Ordinal);
+        if (idx >= 0)
         {
-            if (m.Groups[1].Success)
+            int end = html.IndexOf("favorite-movie-btn", idx, StringComparison.Ordinal);
+            seg = end > idx ? html.Substring(idx, end - idx) : html.Substring(idx, Math.Min(html.Length - idx, 20000));
+        }
+
+        var tabs = new List<(string fmt, string href)>();
+        var btns = new List<(int part, string href)>();
+
+        foreach (Match m in Regex.Matches(seg, "<a\\b([^>]*)>([\\s\\S]*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        {
+            string attrs = m.Groups[1].Value;
+            string href = Regex.Match(attrs, "\\bhref=\"([^\"]*)\"", RegexOptions.IgnoreCase).Groups[1].Value;
+            if (Regex.IsMatch(attrs, "role=\"tab\"", RegexOptions.IgnoreCase))
             {
-                fmt = HttpUtility.HtmlDecode(m.Groups[1].Value.Trim());
-                continue;
+                string fmt = StripTags(m.Groups[2].Value);
+                if (fmt.Length > 0) tabs.Add((fmt, href));
             }
+            else if (Regex.IsMatch(attrs, "video-source-btn", RegexOptions.IgnoreCase))
+            {
+                string ds = Regex.Match(attrs, "data-source-btn=\"([^\"]*)\"", RegexOptions.IgnoreCase).Groups[1].Value;
+                string label = StripTags(m.Groups[2].Value);
+                var pm = Regex.Match(ds, "(\\d+)");
+                if (!pm.Success) pm = Regex.Match(label, "(\\d+)");
+                int part = pm.Success && int.TryParse(pm.Groups[1].Value, out int pv) ? pv : 1;
+                btns.Add((part, href));
+            }
+        }
 
-            var pm = Regex.Match(m.Groups[2].Value, "part\\s+(\\d+)");
-            if (!pm.Success) continue;
-            if (!int.TryParse(pm.Groups[1].Value, out int part)) continue;
+        var active = tabs.FirstOrDefault(t => string.IsNullOrEmpty(t.href) || t.href == "#");
+        if (active.fmt == null)
+            active = tabs.Count > 0 ? tabs[0] : ("HD", "#");
+        string fmtName = string.IsNullOrEmpty(active.fmt) ? "HD" : active.fmt;
 
-            res.Add((string.IsNullOrEmpty(fmt) ? "Video" : fmt, part, m.Groups[3].Value));
+        string AbsHref(string h)
+        {
+            if (string.IsNullOrEmpty(h) || h == "#") return pageUrl ?? "#";
+            h = HttpUtility.HtmlDecode(h);
+            return h.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? h : SiteHost + h;
+        }
+
+        if (btns.Count > 0)
+        {
+            foreach (var b in btns)
+                res.Add((fmtName, b.part, AbsHref(b.href)));
+        }
+        else if (!string.IsNullOrEmpty(DataId(html)))
+        {
+            res.Add((fmtName, 1, pageUrl ?? "#"));
+        }
+
+        if (otherTabs != null)
+        {
+            foreach (var t in tabs)
+            {
+                if (t == active || string.IsNullOrEmpty(t.href) || t.href == "#") continue;
+                string abs = AbsHref(t.href);
+                if (!otherTabs.Contains(abs)) otherTabs.Add(abs);
+            }
         }
 
         return res;

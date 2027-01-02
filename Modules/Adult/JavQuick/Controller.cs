@@ -505,7 +505,23 @@ public class JavQuickController : BaseSisiController
         if (string.IsNullOrEmpty(html))
             return null;
 
-        var src = JavQuickTo.Sources(html);
+        var otherTabs = new List<string>();
+        var src = JavQuickTo.Sources(html, pageUrl, otherTabs);
+        // Trang mac dinh chi co part cua format dang chon (HD) -> mo them trang
+        // cac tab format khac (FullHD / Uncensored) de lay du part.
+        foreach (string tabUrl in otherTabs.Take(4))
+        {
+            string tabHtml = await FetchHtmlAsync(tabUrl);
+            if (string.IsNullOrEmpty(tabHtml)) continue;
+            src.AddRange(JavQuickTo.Sources(tabHtml, tabUrl));
+        }
+        var uniq = new List<(string fmt, int part, string href)>();
+        var seen = new HashSet<string>();
+        foreach (var s in src)
+        {
+            if (seen.Add(s.fmt + "|" + s.part)) uniq.Add(s);
+        }
+        src = uniq;
         var links = new Dictionary<string, string>();
 
         if (src.Count == 0)
