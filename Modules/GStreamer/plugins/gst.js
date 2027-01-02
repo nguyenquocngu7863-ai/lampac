@@ -339,8 +339,12 @@
     // Chỉ dùng GStreamer khi Lampa dùng player trong ('inner' hoặc chưa đặt).
     // Nếu người dùng chọn player ngoài (Android player -> Just+/VLC/MX), KHÔNG được
     // cướp luồng: gọi e.abort() để Lampa đi tiếp đường external (Android.openPlayer).
-    function isInnerPlayer() {
+    function isInnerPlayer(data) {
         try {
+            // launch_player tường minh (runas / PlayerChoice / context menu)
+            if (data && data.launch_player)
+                return data.launch_player === 'lampa' || data.launch_player === 'inner';
+
             if (typeof Lampa === 'undefined' || !Lampa.Storage || typeof Lampa.Storage.field !== 'function')
                 return true;
             var p = Lampa.Storage.field('player');
@@ -349,7 +353,7 @@
     }
 
     function handlePlayerStart(e) {
-        if (!isInnerPlayer()) {
+        if (!isInnerPlayer(e.data)) {
             console.log('GStreamer', 'skip: external player selected');
             return;
         }
